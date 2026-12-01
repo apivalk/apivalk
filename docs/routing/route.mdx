@@ -18,6 +18,7 @@ A `Route` instance contains the following information:
 * **Filtering**: A collection of `FilterInterface` instances defining allowed filtering fields for the endpoint.
 * **Path Properties**: Typed `AbstractProperty` instances defining each path parameter (e.g. `{id}`, `{user_uuid}`), declared via chained `pathProperty()` calls.
 * **Documentation Exclusion**: A flag set via `excludeFromDocumentation()` that keeps the route out of the generated OpenAPI spec.
+* **Metadata**: Application-defined key/value pairs set via chained `metadata()` calls. Never written into the OpenAPI spec.
 
 ## Path Parameters
 
@@ -283,3 +284,40 @@ This only affects documentation. Routing, authentication, authorization and rate
 </Warning>
 
 The generator can opt back in via `forceIncludeExcludedRoutes()`, for an internal spec generated next to the public one. See [OpenAPI Generator](/documentation/openapi-generator).
+
+## Metadata
+
+`metadata()` attaches a key/value pair to a route without a visible tag, e.g. to mark the endpoints a partner spec should contain:
+
+```php
+public static function getRoute(): Route
+{
+    return Route::get('/v1/partners/{id}')
+                  ->description('Show a partner')
+                  ->metadata('audience', 'partner')
+                  ->metadata('version', 2);
+}
+```
+
+- Values are `string`, `int`, `float` or `bool`, and keep their type through the route cache. Setting a key twice overwrites it. An empty key or a numeric one like `'7'` throws an `InvalidArgumentException`, because PHP would store the latter as an integer key.
+- `getMetadata()` returns all pairs as `array<string, string|int|float|bool>`.
+- Metadata is never written into the OpenAPI document. `OpenAPIGenerator::onlyWithMetadata()` uses it to pick the routes of a spec, see [OpenAPI Generator](/documentation/openapi-generator#filtering-by-metadata).
+
+At runtime, routed middleware read it from the route:
+
+```php
+public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+{
+    $metadata = ApivalkContext::fromRequest($request)->getRoute()->getMetadata();
+
+    if (($metadata['audience'] ?? null) === 'partner') {
+        $this->logger->info('apivalk.partner_request', ['path' => $request->getUri()->getPath()]);
+    }
+
+    return $handler->handle($request);
+}
+```
+
+<Warning>
+Metadata is a label, not access control. Protect partner or internal endpoints with `routeAuthorization()`.
+</Warning>

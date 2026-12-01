@@ -250,6 +250,39 @@ final class RouterTest extends TestCase
         $cache->clear();
     }
 
+    public function testRouteMetadataSurvivesTheCachedRouteIndex(): void
+    {
+        $controllerClass = (new class extends AbstractApivalkController {
+            public static function getRoute(): Route
+            {
+                return Route::get('/partners')
+                    ->metadata('audience', 'partner')
+                    ->metadata('version', 1)
+                    ->metadata('weight', 2.0);
+            }
+
+            public function __invoke(ApivalkRequestInterface $request): NotFoundApivalkResponse
+            {
+                return new NotFoundApivalkResponse();
+            }
+        })::class;
+        $this->classLocator->method('find')->willReturn([
+            ['className' => $controllerClass, 'path' => 'path/to/controller.php']
+        ]);
+        $cache = new FilesystemCache(sys_get_temp_dir() . '/apivalk_router_test_' . uniqid('', true));
+        new Router($this->classLocator, $cache);
+
+        // A second router has no in-memory route and reads the index the first one wrote.
+        $routes = new Router($this->classLocator, $cache)->getRoutes();
+        $match = new Router($this->classLocator, $cache)->match(new ServerRequest('GET', '/partners'));
+        $cache->clear();
+
+        $expected = ['audience' => 'partner', 'version' => 1, 'weight' => 2.0];
+        $this->assertSame($expected, $routes[0]['route']->getMetadata());
+        $this->assertInstanceOf(RouteMatch::class, $match);
+        $this->assertSame($expected, $match->route->getMetadata());
+    }
+
     public function testAWarmRouteIndexIsServedFromMemory(): void
     {
         $cache = $this->createMock(CacheInterface::class);

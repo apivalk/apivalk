@@ -235,6 +235,169 @@ final class OpenAPIGeneratorTest extends TestCase
         $generator->onlyWithTags(['']);
     }
 
+    public function testOnlyRoutesWithTheGivenMetadataPairAreDocumented(): void
+    {
+        $data = json_decode(
+            $this->createMetadataGenerator()->onlyWithMetadata(['audience' => 'partner'])->generate(),
+            true
+        );
+
+        $this->assertSame(['/partners', '/partners/beta', '/partners/legacy'], array_keys($data['paths']));
+    }
+
+    public function testEveryGivenMetadataPairHasToMatch(): void
+    {
+        $data = json_decode(
+            $this->createMetadataGenerator()->onlyWithMetadata(['audience' => 'partner', 'beta' => true])->generate(),
+            true
+        );
+
+        $this->assertSame(['/partners/beta'], array_keys($data['paths']));
+    }
+
+    public function testARouteMissingOneOfTheGivenMetadataKeysIsDropped(): void
+    {
+        $data = json_decode(
+            $this->createMetadataGenerator()->onlyWithMetadata(['version' => 2])->generate(),
+            true
+        );
+
+        $this->assertSame(['/partners'], array_keys($data['paths']));
+    }
+
+    public function testMetadataValuesAreComparedStrictly(): void
+    {
+        $generator = $this->createMetadataGenerator();
+
+        $integer = json_decode($generator->onlyWithMetadata(['version' => 1])->generate(), true);
+        $string = json_decode($generator->onlyWithMetadata(['version' => '1'])->generate(), true);
+
+        $this->assertSame(['/internal'], array_keys($integer['paths']));
+        $this->assertSame(['/partners/legacy'], array_keys($string['paths']));
+    }
+
+    public function testMetadataAndTagFiltersBothHaveToPass(): void
+    {
+        $data = json_decode(
+            $this->createMetadataGenerator()
+                ->onlyWithMetadata(['audience' => 'partner'])
+                ->onlyWithTags(['Beta'])
+                ->generate(),
+            true
+        );
+
+        $this->assertSame(['/partners/beta'], array_keys($data['paths']));
+    }
+
+    public function testEmptyMetadataFilterDocumentsEveryRoute(): void
+    {
+        $data = json_decode($this->createMetadataGenerator()->onlyWithMetadata([])->generate(), true);
+
+        $this->assertSame(
+            ['/partners', '/partners/beta', '/partners/legacy', '/internal', '/plain'],
+            array_keys($data['paths'])
+        );
+    }
+
+    public function testMetadataIsNotWrittenIntoTheDocument(): void
+    {
+        $json = $this->createMetadataGenerator()->generate();
+
+        $this->assertStringNotContainsString('audience', $json);
+        $this->assertStringNotContainsString('metadata', $json);
+    }
+
+    public function testUnknownMetadataKeyIsRejectedInsteadOfProducingAnEmptyDocument(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('Unknown route metadata key(s) "audiance"');
+
+        $this->createMetadataGenerator()->onlyWithMetadata(['audiance' => 'partner'])->generate();
+    }
+
+    public function testMetadataKeyCarriedOnlyByAnExcludedRouteIsRejected(): void
+    {
+        $controllerClass = $this->defineTestController();
+
+        $generator = $this->createGeneratorForRoutes([
+            ['route' => Route::get('/plain'), 'controllerClass' => $controllerClass],
+            [
+                'route' => Route::get('/hidden')->metadata('audience', 'internal')->excludeFromDocumentation(),
+                'controllerClass' => $controllerClass
+            ],
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('Unknown route metadata key(s) "audience"');
+
+        $generator->onlyWithMetadata(['audience' => 'internal'])->generate();
+    }
+
+    private function createMetadataGenerator(): OpenAPIGenerator
+    {
+        $controllerClass = $this->defineTestController();
+
+        return $this->createGeneratorForRoutes([
+            [
+                'route' => Route::get('/partners')->metadata('audience', 'partner')->metadata('version', 2),
+                'controllerClass' => $controllerClass
+            ],
+            [
+                'route' => Route::get('/partners/beta')
+                    ->tags([new TagObject('Beta')])
+                    ->metadata('audience', 'partner')
+                    ->metadata('beta', true),
+                'controllerClass' => $controllerClass
+            ],
+            [
+                'route' => Route::get('/partners/legacy')->metadata('audience', 'partner')->metadata('version', '1'),
+                'controllerClass' => $controllerClass
+            ],
+            [
+                'route' => Route::get('/internal')
+                    ->tags([new TagObject('Beta')])
+                    ->metadata('audience', 'internal')
+                    ->metadata('version', 1),
+                'controllerClass' => $controllerClass
+            ],
+            ['route' => Route::get('/plain'), 'controllerClass' => $controllerClass],
+        ]);
+    }
+
+    public function testDefaultOutputIsCompactWithUnescapedSlashesAndUnicode(): void
+    {
+        $json = $this->createGeneratorWithUmlautDescription()->generate();
+
+        $this->assertStringNotContainsString("\n", $json);
+        $this->assertStringContainsString('"/animals":{', $json);
+        $this->assertStringContainsString('Tiergröße', $json);
+        $this->assertStringNotContainsString('\/', $json);
+        $this->assertStringNotContainsString('\\u00f6', $json);
+    }
+
+    public function testPrettyPrintIndentsTheOutput(): void
+    {
+        $json = $this->createGeneratorWithUmlautDescription()->prettyPrint()->generate();
+
+        $this->assertStringStartsWith("{\n    \"openapi\": \"3.2.0\",\n", $json);
+        $this->assertStringContainsString('"/animals": {', $json);
+        $this->assertStringContainsString('Tiergröße', $json);
+    }
+
+    public function testPrettyPrintFalseSwitchesBackToCompactWithTheSameJsonValue(): void
+    {
+        $generator = $this->createGeneratorWithUmlautDescription();
+
+        $pretty = $generator->prettyPrint()->generate();
+        $compact = $generator->prettyPrint(false)->generate();
+
+        $this->assertStringNotContainsString("\n", $compact);
+        $this->assertSame(
+            json_decode($pretty, true, 512, JSON_THROW_ON_ERROR),
+            json_decode($compact, true, 512, JSON_THROW_ON_ERROR)
+        );
+    }
+
     public function testGenerateUnsupportedFormat(): void
     {
         $apivalk = $this->createStub(Apivalk::class);
@@ -256,6 +419,16 @@ final class OpenAPIGeneratorTest extends TestCase
         $apivalk->method('getRouter')->willReturn($router);
 
         return new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0'));
+    }
+
+    private function createGeneratorWithUmlautDescription(): OpenAPIGenerator
+    {
+        return $this->createGeneratorForRoutes([
+            [
+                'route' => Route::get('/animals')->description('Tiere mit Tiergröße'),
+                'controllerClass' => $this->defineTestController()
+            ],
+        ]);
     }
 
     public function testSecuritySchemesComeFromTheApivalkConfiguration(): void

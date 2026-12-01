@@ -68,7 +68,8 @@ class RouteCacheFactory
 
             $this->store($cache, new CacheItem(
                 $routeCacheKey,
-                json_encode(RouteJsonSerializer::serialize($route), JSON_THROW_ON_ERROR),
+                // Without the zero fraction, a float like 2.0 comes back from the cache as int 2.
+                json_encode(RouteJsonSerializer::serialize($route), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
                 $cache->getDefaultCacheLifetime() + self::ROUTE_CACHE_LIFETIME_BUFFER
             ));
 
