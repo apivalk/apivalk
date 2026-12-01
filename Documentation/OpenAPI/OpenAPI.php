@@ -178,8 +178,10 @@ class OpenAPI
         ]);
     }
 
-    public function toJson(): string
+    public function toJson(bool $prettyPrint = false): string
     {
-        return json_encode($this->toArray(), JSON_THROW_ON_ERROR);
+        $flags = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+
+        return json_encode($this->toArray(), $prettyPrint ? $flags | JSON_PRETTY_PRINT : $flags);
     }
 }

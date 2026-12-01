@@ -66,9 +66,9 @@ $servers = [
     new ServerObject('http://localhost:8080', 'Local'),
 ];
 
-// 4. Generate
+// 4. Generate, indented so diffs of the committed file stay readable
 $generator = new OpenAPIGenerator($apivalk, $info, $servers);
-$json = $generator->generate('json');
+$json = $generator->prettyPrint()->generate('json');
 
 // 5. Write to disk
 $outputPath = $rootDir . '/public/openapi.json';
