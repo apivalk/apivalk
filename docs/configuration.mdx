@@ -132,6 +132,8 @@ $config->enableTraceIdInResponseHeaders('X-Request-Id');    // or a name of your
 
 It is off by default. When on, every response carries it, the 404, 405, 500 and the 400 for a malformed request included.
 
+What Apivalk logs, and how to build an access log, metrics and traces around the id: [Observability](/core/observability).
+
 ## Trusted Proxies
 
 Apivalk resolves the client IP once per request with `apivalk\apivalk\Util\IpResolver`. Controllers and middleware read it via `$request->getIp()` (`null` when it can't be resolved), and `IpRateLimit` uses it as its key. Which address counts as the client depends on whether you list trusted proxies.

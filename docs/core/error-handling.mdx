@@ -33,7 +33,7 @@ $config = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...)
 
 ### Custom Exception Handling
 
-Any `callable(\Throwable, ServerRequestInterface): AbstractApivalkResponse` works. Apivalk passes the PSR-7 request being handled as the second argument; a handler that only takes the throwable keeps working. Use it for environment-specific error details or a different status for your own exception types. Logging is already done, so error tracking belongs in the PSR-3 logger.
+Any `callable(\Throwable, ServerRequestInterface): AbstractApivalkResponse` works. Apivalk passes the PSR-7 request being handled as the second argument; a handler that only takes the throwable keeps working. Use it for environment-specific error details or a different status for your own exception types. Logging is already done, so error tracking belongs in the PSR-3 logger. A tracker without a PSR-3 integration reports from the handler, see [Error reporting](/core/observability#error-reporting).
 
 ```php
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;

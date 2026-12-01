@@ -111,6 +111,7 @@
             "group": "Core System",
             "pages": [
               "core/error-handling",
+              "core/observability",
               "core/events",
               "util"
             ]
