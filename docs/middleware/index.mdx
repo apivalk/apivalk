@@ -63,6 +63,8 @@ final readonly class AccessLogMiddleware implements MiddlewareInterface
 $configuration->getGlobalMiddlewareStack()->add(new AccessLogMiddleware($logger));
 ```
 
+Metrics per route, tracing and which stack to use for what: [Observability](/core/observability).
+
 ### What reaches the controller
 
 The typed request is populated before the routed middleware run, so a `withHeader()` or `withAttribute()` there does not change its bags. The controller still sees it: `$request->getServerRequest()` returns the PSR-7 request as the last middleware handed it on, e.g. `$request->getServerRequest()->getAttribute('request_id')`.
