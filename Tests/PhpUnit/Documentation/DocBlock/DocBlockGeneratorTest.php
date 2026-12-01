@@ -514,6 +514,30 @@ PHP);
         }
     }
 
+    public function testAnAbstractControllerIsSkipped(): void
+    {
+        $controllerClass = 'AbstractBaseController_' . str_replace('.', '_', uniqid('', true));
+        $controllerFile = $this->tempDir . '/' . $controllerClass . '.php';
+        file_put_contents($controllerFile, <<<PHP
+<?php
+
+namespace TestNamespace;
+
+use apivalk\\apivalk\\Http\\Controller\\AbstractApivalkController;
+
+abstract class {$controllerClass} extends AbstractApivalkController
+{
+}
+PHP);
+        require_once $controllerFile;
+
+        ob_start();
+        new DocBlockGenerator()->run($this->tempDir, 'TestNamespace');
+        $output = (string)ob_get_clean();
+
+        $this->assertStringNotContainsString($controllerClass, $output);
+    }
+
     private function writeControllerFor(string $requestClass, string $suffix): void
     {
         require_once $this->tempDir . '/Request/' . $requestClass . '.php';

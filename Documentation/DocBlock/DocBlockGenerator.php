@@ -36,6 +36,10 @@ class DocBlockGenerator
                 continue;
             }
 
+            if (new \ReflectionClass($className)->isAbstract()) {
+                continue;
+            }
+
             try {
                 /** @var class-string<AbstractApivalkController> $className */
 
