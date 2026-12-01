@@ -16,6 +16,7 @@ class OpenAPIGenerator
 {
     private readonly OpenAPI $openApi;
     private bool $forceIncludeExcludedRoutes = false;
+    private bool $prettyPrint = false;
     /** @var string[] */
     private array $onlyWithTags = [];
 
@@ -67,6 +68,16 @@ class OpenAPIGenerator
     }
 
     /**
+     * Indent the generated JSON, e.g. for a spec committed to the repository where diffs are read.
+     */
+    public function prettyPrint(bool $prettyPrint = true): self
+    {
+        $this->prettyPrint = $prettyPrint;
+
+        return $this;
+    }
+
+    /**
      * Restrict the document to routes carrying at least one of the given tag names.
      *
      * Tag names are matched exactly and case sensitively. An empty list (default) documents
@@ -92,7 +103,7 @@ class OpenAPIGenerator
         $this->generatePaths();
 
         if ($format === self::FORMAT_JSON) {
-            return $this->openApi->toJson();
+            return $this->openApi->toJson($this->prettyPrint);
         }
 
         throw new \InvalidArgumentException(\sprintf('Format "%s" not supported', $format));

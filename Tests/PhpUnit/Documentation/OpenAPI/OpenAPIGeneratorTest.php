@@ -235,6 +235,40 @@ final class OpenAPIGeneratorTest extends TestCase
         $generator->onlyWithTags(['']);
     }
 
+    public function testDefaultOutputIsCompactWithUnescapedSlashesAndUnicode(): void
+    {
+        $json = $this->createGeneratorWithUmlautDescription()->generate();
+
+        $this->assertStringNotContainsString("\n", $json);
+        $this->assertStringContainsString('"/animals":{', $json);
+        $this->assertStringContainsString('Tiergröße', $json);
+        $this->assertStringNotContainsString('\/', $json);
+        $this->assertStringNotContainsString('\\u00f6', $json);
+    }
+
+    public function testPrettyPrintIndentsTheOutput(): void
+    {
+        $json = $this->createGeneratorWithUmlautDescription()->prettyPrint()->generate();
+
+        $this->assertStringStartsWith("{\n    \"openapi\": \"3.2.0\",\n", $json);
+        $this->assertStringContainsString('"/animals": {', $json);
+        $this->assertStringContainsString('Tiergröße', $json);
+    }
+
+    public function testPrettyPrintFalseSwitchesBackToCompactWithTheSameJsonValue(): void
+    {
+        $generator = $this->createGeneratorWithUmlautDescription();
+
+        $pretty = $generator->prettyPrint()->generate();
+        $compact = $generator->prettyPrint(false)->generate();
+
+        $this->assertStringNotContainsString("\n", $compact);
+        $this->assertSame(
+            json_decode($pretty, true, 512, JSON_THROW_ON_ERROR),
+            json_decode($compact, true, 512, JSON_THROW_ON_ERROR)
+        );
+    }
+
     public function testGenerateUnsupportedFormat(): void
     {
         $apivalk = $this->createStub(Apivalk::class);
@@ -256,6 +290,16 @@ final class OpenAPIGeneratorTest extends TestCase
         $apivalk->method('getRouter')->willReturn($router);
 
         return new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0'));
+    }
+
+    private function createGeneratorWithUmlautDescription(): OpenAPIGenerator
+    {
+        return $this->createGeneratorForRoutes([
+            [
+                'route' => Route::get('/animals')->description('Tiere mit Tiergröße'),
+                'controllerClass' => $this->defineTestController()
+            ],
+        ]);
     }
 
     public function testSecuritySchemesComeFromTheApivalkConfiguration(): void

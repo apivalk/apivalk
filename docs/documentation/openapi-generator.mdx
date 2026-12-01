@@ -56,6 +56,20 @@ $json = new OpenAPIGenerator($apivalk, $info)
 - A tag name that no documented route carries throws an `InvalidArgumentException` naming the known tags. Without that check a typo would silently produce a document without `paths`, which is not a valid OpenAPI document.
 - A matching tag never brings an excluded route back on its own. It still needs `forceIncludeExcludedRoutes()`, and a tag that only excluded routes carry counts as unknown until that option is on.
 
+## Output Format
+
+The generator writes compact JSON on a single line. `prettyPrint()` indents it, which is what you want for a spec committed to your repository, so a changed route shows up as a readable diff:
+
+```php
+$json = new OpenAPIGenerator($apivalk, $info)
+    ->prettyPrint()
+    ->generate();
+```
+
+Like `forceIncludeExcludedRoutes()`, it takes an optional boolean, and `prettyPrint(false)` switches back to compact output.
+
+Slashes and non-ASCII characters are never escaped, pretty or not: a path is written as `"/animals"`, not `"\/animals"`, and an umlaut as `ö`, not `\u00f6`. Earlier versions escaped both. The JSON value is the same, only the bytes differ, so a committed spec shows a one-time diff when you regenerate it.
+
 ## Core Logic
 
 ### The `OpenAPI` Object
