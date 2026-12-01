@@ -12,6 +12,7 @@ use apivalk\apivalk\Router\RateLimit\IpRateLimit;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\RouteJsonSerializer;
 use apivalk\apivalk\Security\RouteAuthorization;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class RouteTest extends TestCase
@@ -78,6 +79,69 @@ final class RouteTest extends TestCase
     {
         $this->assertFalse(Route::get('/users')->isExcludedFromDocumentation());
         $this->assertTrue(Route::get('/internal')->excludeFromDocumentation()->isExcludedFromDocumentation());
+    }
+
+    public function testMetadataIsEmptyByDefault(): void
+    {
+        $this->assertSame([], Route::get('/users')->getMetadata());
+    }
+
+    public function testMetadataKeepsEveryPairWithItsType(): void
+    {
+        $route = Route::get('/partners')
+            ->metadata('audience', 'partner')
+            ->metadata('version', 1)
+            ->metadata('weight', 1.5)
+            ->metadata('beta', false);
+
+        $this->assertSame(
+            ['audience' => 'partner', 'version' => 1, 'weight' => 1.5, 'beta' => false],
+            $route->getMetadata()
+        );
+    }
+
+    public function testSettingAMetadataKeyTwiceOverwritesIt(): void
+    {
+        $route = Route::get('/partners')->metadata('audience', 'partner')->metadata('audience', 'internal');
+
+        $this->assertSame(['audience' => 'internal'], $route->getMetadata());
+    }
+
+    public function testEmptyMetadataKeyIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Route::get('/partners')->metadata('', 'partner');
+    }
+
+    /**
+     * @return \Iterator<string, array{string}>
+     */
+    public static function numericMetadataKeyProvider(): \Iterator
+    {
+        yield 'zero' => ['0'];
+        yield 'positive integer' => ['7'];
+        yield 'negative integer' => ['-3'];
+    }
+
+    #[DataProvider('numericMetadataKeyProvider')]
+    public function testNumericMetadataKeyIsRejectedBecausePhpWouldStoreItAsInt(string $key): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains(\sprintf('Route metadata key "%s" is numeric', $key));
+
+        Route::get('/partners')->metadata($key, 'partner');
+    }
+
+    public function testNumericLookingMetadataKeyThatStaysAStringIsAccepted(): void
+    {
+        $route = Route::get('/partners')
+            ->metadata('07', 'a')
+            ->metadata('-0', 'b')
+            ->metadata('1.5', 'c')
+            ->metadata('v2', 'd');
+
+        $this->assertSame(['07' => 'a', '-0' => 'b', '1.5' => 'c', 'v2' => 'd'], $route->getMetadata());
     }
 
     public function testPathPropertyJsonRoundTrip(): void

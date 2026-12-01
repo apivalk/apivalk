@@ -448,6 +448,26 @@ final class RouteJsonSerializerTest extends TestCase
         $this->assertFalse($deserialized->isExcludedFromDocumentation());
     }
 
+    public function testMetadataRoundTripKeepsTheValueTypes(): void
+    {
+        $route = Route::get('/partners')
+            ->metadata('audience', 'partner')
+            ->metadata('version', 1)
+            ->metadata('legacy_version', '1')
+            ->metadata('weight', 1.5)
+            ->metadata('beta', false);
+
+        $this->assertSame($route->getMetadata(), $this->serializeAndDeserialize($route)->getMetadata());
+    }
+
+    public function testDeserializeCacheEntryWithoutMetadata(): void
+    {
+        $serialized = RouteJsonSerializer::serialize(Route::get('/users'));
+        unset($serialized['metadata']);
+
+        $this->assertSame([], RouteJsonSerializer::deserialize(json_encode($serialized))->getMetadata());
+    }
+
     /**
      * @param FilterInterface[] $filters
      */
