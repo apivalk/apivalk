@@ -33,6 +33,8 @@ class Route
     /** @var AbstractProperty[] */
     private array $pathProperties = [];
     private bool $excludedFromDocumentation = false;
+    /** @var array<string, string|int|float|bool> */
+    private array $metadata = [];
 
     /**
      * @param TagObject[]             $tags
@@ -183,6 +185,36 @@ class Route
         $this->excludedFromDocumentation = true;
 
         return $this;
+    }
+
+    /**
+     * Attach an application-defined key/value pair, e.g. an audience, without a visible tag.
+     * It is not written into the OpenAPI document; `OpenAPIGenerator::onlyWithMetadata()` and
+     * middleware (via `ApivalkContext::fromRequest($request)->getRoute()`) read it.
+     */
+    public function metadata(string $key, string|int|float|bool $value): self
+    {
+        if ($key === '') {
+            throw new \InvalidArgumentException('Route metadata key must not be empty.');
+        }
+
+        // PHP stores a key like "7" as int 7, which would break the string keys getMetadata() promises.
+        if ((string) (int) $key === $key) {
+            throw new \InvalidArgumentException(\sprintf(
+                'Route metadata key "%s" is numeric, PHP would store it as an integer. Use a name instead.',
+                $key
+            ));
+        }
+
+        $this->metadata[$key] = $value;
+
+        return $this;
+    }
+
+    /** @return array<string, string|int|float|bool> */
+    public function getMetadata(): array
+    {
+        return $this->metadata;
     }
 
     public function getSummary(): ?string

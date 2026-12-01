@@ -55,7 +55,8 @@ class RouteJsonSerializer
      *          property: SerializedProperty
      *     }>|null,
      *     pathProperties: list<SerializedProperty>|null,
-     *     excludedFromDocumentation: bool
+     *     excludedFromDocumentation: bool,
+     *     metadata: array<string, string|int|float|bool>
      * }
      */
     public static function serialize(Route $route): array
@@ -125,6 +126,7 @@ class RouteJsonSerializer
             'queryEnabled' => $route->isQueryEnabled(),
             'pathProperties' => $pathPropertiesData ?? null,
             'excludedFromDocumentation' => $route->isExcludedFromDocumentation(),
+            'metadata' => $route->getMetadata(),
         ];
     }
 
@@ -241,6 +243,10 @@ class RouteJsonSerializer
 
         if ($jsonArray['queryEnabled'] ?? false) {
             $route->enableQuery();
+        }
+
+        foreach ($jsonArray['metadata'] ?? [] as $key => $value) {
+            $route->metadata($key, $value);
         }
 
         return $route;
