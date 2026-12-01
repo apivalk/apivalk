@@ -7,18 +7,18 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Response;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Response\DeletedApivalkResponse;
 
-class DeletedApivalkResponseTest extends TestCase
+final class DeletedApivalkResponseTest extends TestCase
 {
     public function testResponse(): void
     {
         $response = new DeletedApivalkResponse();
-        $this->assertEquals(204, $response->getStatusCode());
+        $this->assertSame(204, $response->getStatusCode());
         $this->assertEquals([], $response->toArray());
     }
 
     public function testGetDocumentation(): void
     {
         $doc = DeletedApivalkResponse::getDocumentation();
-        $this->assertEquals('Deleted', $doc->getDescription());
+        $this->assertSame('Deleted', $doc->getDescription());
     }
 }

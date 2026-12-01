@@ -8,7 +8,7 @@ use apivalk\apivalk\Cache\CacheInterface;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Cache\CacheItem;
 
-class CacheItemTest extends TestCase
+final class CacheItemTest extends TestCase
 {
     public function testGetters(): void
     {
@@ -19,9 +19,9 @@ class CacheItemTest extends TestCase
 
         $item = new CacheItem($key, $value, $ttl, $createdAt);
 
-        $this->assertEquals($key, $item->getKey());
+        $this->assertSame($key, $item->getKey());
         $this->assertEquals($value, $item->getValue());
-        $this->assertEquals($ttl, $item->getTtl());
+        $this->assertSame($ttl, $item->getTtl());
         $this->assertEquals($createdAt, $item->getCreatedAt());
     }
 
@@ -54,9 +54,9 @@ class CacheItemTest extends TestCase
 
         $newItem = CacheItem::byJson($json);
         $this->assertInstanceOf(CacheItem::class, $newItem);
-        $this->assertEquals($key, $newItem->getKey());
+        $this->assertSame($key, $newItem->getKey());
         $this->assertEquals($value, $newItem->getValue());
-        $this->assertEquals($ttl, $newItem->getTtl());
+        $this->assertSame($ttl, $newItem->getTtl());
         $this->assertEquals($createdAt, $newItem->getCreatedAt());
     }
 
@@ -74,5 +74,10 @@ class CacheItemTest extends TestCase
     {
         $this->assertNull(CacheItem::byJson('invalid json'));
         $this->assertNull(CacheItem::byJson('{"key":"missing_fields"}'));
+    }
+
+    public function testByJsonReturnsNullForAnUnreadableCreatedAt(): void
+    {
+        $this->assertNull(CacheItem::byJson('{"key":"k","ttl":60,"value":1,"createdAt":"yesterday"}'));
     }
 }

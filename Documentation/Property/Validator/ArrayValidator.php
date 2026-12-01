@@ -8,6 +8,8 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class ArrayValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getValue();
@@ -16,7 +18,7 @@ class ArrayValidator extends AbstractValidator
         }
 
         if (!\is_string($value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_AN_ARRAY);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAnArray);
         }
 
         $array = json_decode($value, true);
@@ -25,6 +27,6 @@ class ArrayValidator extends AbstractValidator
             return new ValidatorResult(true);
         }
 
-        return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_AN_ARRAY);
+        return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAnArray);
     }
 }

@@ -11,7 +11,7 @@ class SortBag implements \IteratorAggregate, \Countable
 {
     /** @var Sort[] */
     private array $sorts = [];
-    /** @var null|Sort[] */
+    /** @var list<Sort>|null */
     private ?array $requested = null;
 
     public function set(Sort $sort): void
@@ -59,11 +59,13 @@ class SortBag implements \IteratorAggregate, \Countable
     /**
      * @return \Iterator<int|string, Sort>
      */
+    #[\Override]
     public function getIterator(): \Iterator
     {
         return new \ArrayIterator($this->sorts);
     }
 
+    #[\Override]
     public function count(): int
     {
         return \count($this->sorts);
@@ -76,8 +78,6 @@ class SortBag implements \IteratorAggregate, \Countable
      *
      * In requests, you can access it like this:
      * $request->sorting()->status -> Sort|null
-     *
-     * @return Sort|null
      */
     public function __get(string $key): ?Sort
     {

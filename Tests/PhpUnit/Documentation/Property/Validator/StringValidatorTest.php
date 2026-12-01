@@ -9,9 +9,9 @@ use apivalk\apivalk\Documentation\Property\Validator\StringValidator;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class StringValidatorTest extends TestCase
+final class StringValidatorTest extends TestCase
 {
-    public function testStringValidator()
+    public function testStringValidator(): void
     {
         $property = new StringProperty('test');
         $validator = new StringValidator($property);

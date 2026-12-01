@@ -4,28 +4,29 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Request\Population\Strategy;
 
-use apivalk\apivalk\Http\Method\MethodInterface;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use apivalk\apivalk\Http\Request\Parameter\ParameterBagFactory;
 use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 use apivalk\apivalk\Router\Route\Filter\FilterBag;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
-use apivalk\apivalk\Router\Route\Filter\Operator;
-use apivalk\apivalk\Router\Route\Route;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 
 class FilteringPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $filterBag = new FilterBag();
         $route = $context->getRoute();
-        $body = $this->readQueryBody($route);
+        $body = $this->readQueryBody($context);
+        $queryParams = $context->getServerRequest()->getQueryParams();
 
         foreach ($route->getFilters() as $filter) {
             $field = $filter->getField();
             $clonedFilter = clone $filter;
 
-            if ($body !== null && isset($_GET[$field])) {
+            if ($body !== null && isset($queryParams[$field])) {
                 // Both transports on one request is a contradiction, not something to merge.
                 $filterBag->addViolation($field, '');
                 $filterBag->set($clonedFilter);
@@ -33,13 +34,13 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
                 continue;
             }
 
-            $supplied = $body !== null ? ($body[$field] ?? null) : ($_GET[$field] ?? null);
+            $supplied = $body !== null ? ($body[$field] ?? null) : ($queryParams[$field] ?? null);
 
-            if ($this->isFlatList($supplied) && $clonedFilter->getDefaultOperator() === Operator::IN) {
+            if ($this->isFlatList($supplied) && $clonedFilter->getDefaultOperator() === OperatorEnum::In) {
                 // A list has no string keys, so it can never be an operator map. Flat notation
                 // resolves to the first declared operator the same way a scalar does, which
                 // lets `{"status": ["a", "b"]}` and `?status=a,b` mean the same thing.
-                $this->setCondition($clonedFilter, Operator::IN, $supplied);
+                $this->setCondition($clonedFilter, OperatorEnum::In, $supplied);
             } elseif (\is_array($supplied)) {
                 $this->populateFromOperatorMap($clonedFilter, $filterBag, $supplied);
             } elseif (\is_scalar($supplied)) {
@@ -63,28 +64,20 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
     /**
      * The JSON body of an RFC 10008 QUERY request, or null when this is not one.
      *
-     * @return array<string, mixed>|null
+     * @return array<array-key, mixed>|null
      */
-    private function readQueryBody(Route $route): ?array
+    private function readQueryBody(RequestPopulationContext $context): ?array
     {
-        if (!$route->isQueryEnabled()) {
+        if (!$context->getRoute()->isQueryEnabled()) {
             return null;
         }
 
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== MethodInterface::METHOD_QUERY) {
+        // The request method is the route's (GET), the wire method tells a QUERY request apart.
+        if ($context->getServerRequest()->getMethod() !== HttpMethodEnum::Query->value) {
             return null;
         }
 
-        $body = json_decode((string)file_get_contents('php://input'), true);
-        $body = \is_array($body) ? $body : [];
-
-        // Same overlay ParameterBagFactory::createBodyBag() applies, so a form-encoded
-        // body reaches filters the way a JSON one does.
-        foreach ($_POST as $key => $value) {
-            $body[$key] = $value;
-        }
-
-        return $body;
+        return $context->getBodyValues();
     }
 
     /**
@@ -95,15 +88,17 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
         FilterBag $filterBag,
         array $supplied
     ): void {
-        foreach ($supplied as $operator => $value) {
-            if (!\is_string($operator) || !$filter->allows($operator)) {
-                $filterBag->addViolation($filter->getField(), (string)$operator);
+        foreach ($supplied as $wireOperator => $value) {
+            $operator = \is_string($wireOperator) ? OperatorEnum::tryFrom($wireOperator) : null;
+
+            if ($operator === null || !$filter->allows($operator)) {
+                $filterBag->addViolation($filter->getField(), (string)$wireOperator);
 
                 continue;
             }
 
-            if (!\is_scalar($value) && !($operator === Operator::IN && \is_array($value))) {
-                $filterBag->addViolation($filter->getField(), $operator);
+            if (!\is_scalar($value) && ($operator !== OperatorEnum::In || !\is_array($value))) {
+                $filterBag->addViolation($filter->getField(), $operator->value);
 
                 continue;
             }
@@ -115,7 +110,7 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
     /**
      * @param scalar|array<mixed, mixed> $rawValue
      */
-    private function setCondition(FilterInterface $filter, string $operator, $rawValue): void
+    private function setCondition(FilterInterface $filter, OperatorEnum $operator, $rawValue): void
     {
         $filter->setCondition(
             $operator,
@@ -129,23 +124,29 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
      *
      * @return mixed
      */
-    private function castValue(FilterInterface $filter, string $operator, $rawValue)
+    private function castValue(FilterInterface $filter, OperatorEnum $operator, $rawValue)
     {
-        if ($operator === Operator::NULL) {
-            return \is_bool($rawValue)
-                ? $rawValue
-                : filter_var((string)$rawValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($operator === OperatorEnum::Null) {
+            if (\is_bool($rawValue)) {
+                return $rawValue;
+            }
+
+            // A list can never mean true or false; null makes the validator report it.
+            return \is_scalar($rawValue)
+                ? filter_var((string)$rawValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                : null;
         }
 
         $property = $filter->getProperty();
 
-        if ($operator === Operator::IN) {
+        if ($operator === OperatorEnum::In) {
             $items = \is_array($rawValue)
                 ? $rawValue
-                : array_map('trim', explode(',', (string)$rawValue));
+                : array_map(trim(...), explode(',', (string)$rawValue));
 
             return array_map(
-                static fn($item) => ParameterBagFactory::typeCastValueByProperty($item, $property),
+                static fn($item): bool|float|int|\DateTimeImmutable|string|array|null
+                    => ParameterBagFactory::typeCastValueByProperty($item, $property),
                 array_values($items)
             );
         }

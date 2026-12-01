@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Http\Request\File;
 
+use Nyholm\Psr7\Stream;
+use Nyholm\Psr7\UploadedFile;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\UploadedFileInterface;
 use apivalk\apivalk\Http\Request\File\File;
 
-class FileTest extends TestCase
+final class FileTest extends TestCase
 {
     /** @var string[] */
     private array $tmpFiles = [];
@@ -25,79 +28,102 @@ class FileTest extends TestCase
 
     public function testGetters(): void
     {
-        $file = new File('name.txt', 'text/plain', '/tmp/php123', UPLOAD_ERR_OK, 1024);
+        $uploadedFile = new UploadedFile(Stream::create('x'), 1024, UPLOAD_ERR_OK, 'name.txt', 'text/plain');
+        $file = new File($uploadedFile);
 
-        $this->assertEquals('name.txt', $file->getName());
-        $this->assertEquals('text/plain', $file->getType());
-        $this->assertEquals('/tmp/php123', $file->getTmpName());
-        $this->assertEquals(UPLOAD_ERR_OK, $file->getError());
-        $this->assertEquals(1024, $file->getSize());
+        $this->assertSame('name.txt', $file->getName());
+        $this->assertSame('text/plain', $file->getType());
+        $this->assertSame(UPLOAD_ERR_OK, $file->getError());
+        $this->assertSame(1024, $file->getSize());
         $this->assertTrue($file->isValid());
         $this->assertNull($file->getFieldName());
+        $this->assertSame($uploadedFile, $file->getUploadedFile());
+    }
+
+    public function testMissingClientValuesBecomeEmptyStringsAndZero(): void
+    {
+        // The PSR-7 interface allows null for all three, nyholm never returns it, other implementations do.
+        $uploadedFile = $this->createStub(UploadedFileInterface::class);
+        $uploadedFile->method('getClientFilename')->willReturn(null);
+        $uploadedFile->method('getClientMediaType')->willReturn(null);
+        $uploadedFile->method('getSize')->willReturn(null);
+        $file = new File($uploadedFile);
+
+        $this->assertSame('', $file->getName());
+        $this->assertSame('', $file->getType());
+        $this->assertSame(0, $file->getSize());
     }
 
     public function testInvalid(): void
     {
-        $file = new File('name.txt', 'text/plain', '/tmp/php123', UPLOAD_ERR_INI_SIZE, 0);
+        $file = new File(new UploadedFile('/tmp/php123', 0, UPLOAD_ERR_INI_SIZE, 'name.txt', 'text/plain'));
+
         $this->assertFalse($file->isValid());
-        $this->assertEquals(UPLOAD_ERR_INI_SIZE, $file->getError());
+        $this->assertSame(UPLOAD_ERR_INI_SIZE, $file->getError());
     }
 
     public function testFieldName(): void
     {
-        $file = new File('avatar.png', 'image/png', '/tmp/php123', UPLOAD_ERR_OK, 1024, 'avatar');
+        $file = new File(new UploadedFile(Stream::create('x'), 1, UPLOAD_ERR_OK, 'avatar.png', 'image/png'), 'avatar');
 
-        $this->assertEquals('avatar', $file->getFieldName());
+        $this->assertSame('avatar', $file->getFieldName());
     }
 
     public function testGetContentsReturnsTheUploadedBytes(): void
     {
-        $tmpFile = $this->createTmpFile('%PDF-1.7 contents');
-        $file = new File('invoice.pdf', 'application/pdf', $tmpFile, UPLOAD_ERR_OK, 17, 'file');
+        $file = $this->uploadedFromDisk('%PDF-1.7 contents', 'application/pdf');
 
-        $this->assertEquals('%PDF-1.7 contents', $file->getContents());
+        $this->assertSame('%PDF-1.7 contents', $file->getContents());
     }
 
     public function testGetContentsThrowsForAFailedUpload(): void
     {
-        $file = new File('invoice.pdf', 'application/pdf', '/tmp/php123', UPLOAD_ERR_INI_SIZE, 0, 'file');
+        $file = new File(new UploadedFile('/tmp/php123', 0, UPLOAD_ERR_INI_SIZE, 'invoice.pdf', 'application/pdf'));
 
         $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageIsOrContains('Upload of file "invoice.pdf" failed with error code 1');
 
         $file->getContents();
     }
 
-    public function testGetContentsThrowsForAnUnreadableFile(): void
+    public function testMoveToStoresTheFile(): void
     {
-        $file = new File('invoice.pdf', 'application/pdf', '/tmp/does-not-exist-42', UPLOAD_ERR_OK, 10, 'file');
+        $file = $this->uploadedFromDisk('%PDF-1.7 contents', 'application/pdf');
+        $target = sys_get_temp_dir() . '/apivalk-file-test-moved-' . uniqid();
+        $this->tmpFiles[] = $target;
 
-        $this->expectException(\RuntimeException::class);
+        $file->moveTo($target);
 
-        $file->getContents();
+        $this->assertSame('%PDF-1.7 contents', file_get_contents($target));
     }
 
     public function testGetDetectedMediaTypeIgnoresTheClientSuppliedType(): void
     {
-        $tmpFile = $this->createTmpFile('%PDF-1.7 contents');
-        $file = new File('invoice.pdf', 'text/plain', $tmpFile, UPLOAD_ERR_OK, 17, 'file');
+        $file = $this->uploadedFromDisk('%PDF-1.7 contents', 'text/plain');
 
-        $this->assertEquals('application/pdf', $file->getDetectedMediaType());
+        $this->assertSame('application/pdf', $file->getDetectedMediaType());
+    }
+
+    public function testGetDetectedMediaTypeOfAnUploadThatIsNotOnDisk(): void
+    {
+        $file = new File(new UploadedFile(Stream::create('%PDF-1.7 contents'), 17, UPLOAD_ERR_OK, 'invoice.pdf', 'text/plain'));
+
+        $this->assertSame('application/pdf', $file->getDetectedMediaType());
     }
 
     public function testGetDetectedMediaTypeIsNullForAFailedUpload(): void
     {
-        $file = new File('invoice.pdf', 'application/pdf', '/tmp/php123', UPLOAD_ERR_NO_FILE, 0, 'file');
+        $file = new File(new UploadedFile('/tmp/php123', 0, UPLOAD_ERR_NO_FILE, 'invoice.pdf', 'application/pdf'));
 
         $this->assertNull($file->getDetectedMediaType());
     }
 
-    private function createTmpFile(string $contents): string
+    private function uploadedFromDisk(string $contents, string $clientType): File
     {
         $tmpFile = (string)tempnam(sys_get_temp_dir(), 'apivalk-file-test');
         file_put_contents($tmpFile, $contents);
-
         $this->tmpFiles[] = $tmpFile;
 
-        return $tmpFile;
+        return new File(new UploadedFile($tmpFile, \strlen($contents), UPLOAD_ERR_OK, 'invoice.pdf', $clientType), 'file');
     }
 }

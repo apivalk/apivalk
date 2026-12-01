@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\ComponentsObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\SchemaObject;
 
-class ComponentsObjectTest extends TestCase
+final class ComponentsObjectTest extends TestCase
 {
     public function testToArray(): void
     {

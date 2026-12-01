@@ -5,65 +5,88 @@ description: "Apivalk provides a centralized mechanism to handle unhandled excep
 
 ## The Exception Handling Flow
 
-1. **Occurrence**: An exception or error is thrown during the request lifecycle (routing, middleware, or controller).
-2. **Catch**: If the exception is not caught by your code, it is intercepted by the global exception handler registered during bootstrapping.
-3. **Response**: The exception handler generates an `InternalServerErrorApivalkResponse` (HTTP 500) and renders it using the `JsonRenderer`.
+1. **Occurrence**: An exception or error is thrown during the request lifecycle (global middleware, routing, middleware, or controller).
+2. **Catch**: If your code does not catch it, Apivalk does. A throwable from routing, the routed middleware or the controller is caught by the `RoutingHandler`, inside the global middleware stack. Only a throwable from a global middleware itself is caught by `Apivalk::handle()`.
+3. **Log**: The throwable is logged at `error` level via the configured PSR-3 logger, with the throwable under the `exception` context key and the request's [trace id](/configuration#trace-id) under `apivalk_trace_id`. A custom exception handler reads the same id with `ApivalkTraceId::fromRequest($request)`, e.g. to show it in its response.
+4. **Response**: The exception handler turns the throwable into a typed response, an `InternalServerErrorApivalkResponse` (HTTP 500) by default. The `Responder` turns that into the PSR-7 response, and it gets the `Content-Language` header like every other response.
+
+Because the 500 is produced inside the global middleware stack, global middleware such as CORS or a request id see it and decorate it like any other response. Once `RateLimitMiddleware` has counted the request, the 500 carries the `X-RateLimit-*` headers too.
 
 ## Built-in Exception Handler
 
 Apivalk includes a standard `ApivalkExceptionHandler` class that provides a safe fallback for all unhandled errors.
 
-### `ApivalkExceptionHandler::handle(\Throwable $t)`
+### `ApivalkExceptionHandler::handle(\Throwable $throwable, ?ServerRequestInterface $request = null): AbstractApivalkResponse`
 
-This static method is designed to be used with PHP's `set_exception_handler`. It performs the following actions:
-
-1. Creates a new instance of `InternalServerErrorApivalkResponse`.
-2. Uses the `JsonRenderer` to output the response directly to the client.
+Returns a new `InternalServerErrorApivalkResponse` with the default message. It reveals nothing about the failure, the throwable is already logged when it runs.
 
 ## Configuring the Exception Handler
 
-By default, Apivalk does not register an exception handler unless you provide one in the `ApivalkConfiguration`.
-
-### Using the Built-in Handler
-
-To use the built-in handler, pass it as a callable to the configuration:
+`ApivalkExceptionHandler::handle(...)` is the default, you get it without passing anything. Pass it explicitly if you prefer:
 
 ```php
 use apivalk\apivalk\ApivalkConfiguration;
 use apivalk\apivalk\ApivalkExceptionHandler;
 
-$config = new ApivalkConfiguration(
-    $router,
-    null, // default renderer
-    [ApivalkExceptionHandler::class, 'handle']
-);
+$config = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...));
 ```
 
 ### Custom Exception Handling
 
-You can provide any `callable` as an exception handler. This is useful for adding logging, Sentry/Flare integration, or environment-specific error details.
+Any `callable(\Throwable, ServerRequestInterface): AbstractApivalkResponse` works. Apivalk passes the PSR-7 request being handled as the second argument; a handler that only takes the throwable keeps working. Use it for environment-specific error details or a different status for your own exception types. Logging is already done, so error tracking belongs in the PSR-3 logger.
 
 ```php
+use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
+use apivalk\apivalk\Http\Response\InternalServerErrorApivalkResponse;
+
 $config = new ApivalkConfiguration(
     $router,
-    null,
-    function (\Throwable $e) {
-        // Log the error
-        error_log($e->getMessage());
-
-        // Return a custom response
+    function (\Throwable $e): AbstractApivalkResponse {
         $response = new InternalServerErrorApivalkResponse();
-        
+
         // In development, you might want to show the message
         if (getenv('APP_ENV') === 'development') {
             $response->setErrorMessage($e->getMessage());
             $response->setContext(['trace' => $e->getTraceAsString()]);
         }
 
-        (new JsonRenderer())->render($response);
+        return $response;
     }
 );
 ```
+
+The handler also receives the request. Its [trace id](/configuration#trace-id) is the one the error log line carries, so a client can quote it and support finds the log line:
+
+```php
+use apivalk\apivalk\Http\ApivalkTraceId;
+use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
+use apivalk\apivalk\Http\Response\InternalServerErrorApivalkResponse;
+use Psr\Http\Message\ServerRequestInterface;
+
+$config = new ApivalkConfiguration(
+    $router,
+    static function (\Throwable $throwable, ServerRequestInterface $request): AbstractApivalkResponse {
+        return new InternalServerErrorApivalkResponse()->setErrorMessage(\sprintf(
+            'Something went wrong. Please quote %s when you contact us.',
+            ApivalkTraceId::fromRequest($request)
+        ));
+    }
+);
+```
+
+### A failing exception handler
+
+A handler that throws, returns something that is not an `AbstractApivalkResponse`, or returns a response the `Responder` cannot render (`NAN` in the body, a line break in a header value) is logged at `critical` level with its own throwable under `exception`, and the default 500 of `ApivalkExceptionHandler` goes out instead. One failure never turns into a second, escaping one.
+
+## Malformed requests
+
+`run()` builds the PSR-7 request from PHP's globals. A request nyholm/psr7 cannot represent, for example a `Host` header with a port above 65535, is answered with a `BadRequestApivalkResponse` (400) in the default locale and logged at `warning` level. It never reaches your middleware or the exception handler.
+
+## Long-running workers
+
+`handle()` answers application failures with a response, and `run()` answers malformed requests with a 400, so a failing request does not end a FrankenPHP worker. See [Run in FrankenPHP worker mode](/how-to/frankenphp-worker).
+
+Two things still escape `run()`: the `LogicException` the `SapiEmitter` throws when headers were already sent or the output buffer holds bytes, and an exception thrown by your PSR-3 logger.
 
 ## InternalServerErrorApivalkResponse
 
@@ -81,6 +104,5 @@ This specialized response object is used for 500 errors. It ensures that even er
 
 ## Best Practices
 
-* **Always Register a Handler**: In production, always register an exception handler to prevent leaking sensitive server information via PHP's default error output.
-* **Contextual Logging**: Use a custom handler to log the full stack trace of exceptions to your logging service before rendering the generic error response to the user.
-* **Graceful Degradation**: Ensure your exception handler itself is extremely robust and does not throw further exceptions.
+* **Pass a Logger**: Without one, unhandled throwables go to a `NullLogger` and are lost. The logger gets the full throwable, so it can record the stack trace while the client only sees the generic message.
+* **Graceful Degradation**: Keep your exception handler simple. If it fails, the client gets the default 500 and your custom response is lost.

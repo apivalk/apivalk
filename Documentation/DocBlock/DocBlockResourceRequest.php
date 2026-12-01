@@ -5,36 +5,24 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Documentation\DocBlock;
 
 use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
+use apivalk\apivalk\Http\Request\Resource\ResourceRequest;
 use apivalk\apivalk\Router\Route\Filter\FilterBag;
 use apivalk\apivalk\Router\Route\Sort\SortBag;
 
 class DocBlockResourceRequest
 {
-    private DocBlockShape $pathShape;
-    private DocBlockShape $sortingShape;
-    private DocBlockShape $filteringShape;
-    private ?string $paginatorClass;
-    private string $baseRequestClass;
-    /** @var DocBlockShape[] */
-    private array $filterFieldShapes;
-
     /**
-     * @param DocBlockShape[] $filterFieldShapes
+     * @param class-string<ResourceRequest> $baseRequestClass
+     * @param DocBlockShape[]               $filterFieldShapes
      */
     public function __construct(
-        DocBlockShape $pathShape,
-        DocBlockShape $sortingShape,
-        DocBlockShape $filteringShape,
-        ?string $paginatorClass,
-        string $baseRequestClass,
-        array $filterFieldShapes = []
+        private readonly DocBlockShape $pathShape,
+        private readonly DocBlockShape $sortingShape,
+        private readonly DocBlockShape $filteringShape,
+        private readonly ?string $paginatorClass,
+        private readonly string $baseRequestClass,
+        private readonly array $filterFieldShapes = []
     ) {
-        $this->filterFieldShapes = $filterFieldShapes;
-        $this->pathShape = $pathShape;
-        $this->sortingShape = $sortingShape;
-        $this->filteringShape = $filteringShape;
-        $this->paginatorClass = $paginatorClass;
-        $this->baseRequestClass = $baseRequestClass;
     }
 
     /** @return DocBlockShape[] */
@@ -58,6 +46,7 @@ class DocBlockResourceRequest
         return $this->filteringShape;
     }
 
+    /** @return class-string<ResourceRequest> */
     public function getBaseRequestClass(): string
     {
         return $this->baseRequestClass;

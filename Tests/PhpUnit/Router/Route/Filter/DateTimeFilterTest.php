@@ -6,10 +6,10 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Route\Filter;
 
 use apivalk\apivalk\Documentation\Property\DateTimeProperty;
 use apivalk\apivalk\Router\Route\Filter\DateTimeFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use PHPUnit\Framework\TestCase;
 
-class DateTimeFilterTest extends TestCase
+final class DateTimeFilterTest extends TestCase
 {
     private function property(string $name = 'field'): DateTimeProperty
     {
@@ -18,22 +18,22 @@ class DateTimeFilterTest extends TestCase
 
     public function testSupportedOperators(): void
     {
-        $this->assertSame([Operator::EQ, Operator::NEQ, Operator::IN, Operator::GT, Operator::GTE, Operator::LT, Operator::LTE, Operator::NULL], DateTimeFilter::supportedOperators());
+        $this->assertSame([OperatorEnum::Eq, OperatorEnum::Neq, OperatorEnum::In, OperatorEnum::Gt, OperatorEnum::Gte, OperatorEnum::Lt, OperatorEnum::Lte, OperatorEnum::Null], DateTimeFilter::supportedOperators());
     }
 
     public function testDeclaredOperatorsAreKeptInOrder(): void
     {
-        $filter = new DateTimeFilter($this->property(), Operator::NEQ, Operator::EQ);
+        $filter = new DateTimeFilter($this->property(), OperatorEnum::Neq, OperatorEnum::Eq);
 
-        $this->assertSame([Operator::NEQ, Operator::EQ], $filter->getAllowedOperators());
-        $this->assertSame(Operator::NEQ, $filter->getDefaultOperator());
-        $this->assertTrue($filter->allows(Operator::EQ));
+        $this->assertSame([OperatorEnum::Neq, OperatorEnum::Eq], $filter->getAllowedOperators());
+        $this->assertSame(OperatorEnum::Neq, $filter->getDefaultOperator());
+        $this->assertTrue($filter->allows(OperatorEnum::Eq));
     }
 
     public function testRejectsAnEmptyOperatorList(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('declares no operator');
+        $this->expectExceptionMessageIsOrContains('declares no operator');
 
         new DateTimeFilter($this->property());
     }
@@ -41,67 +41,67 @@ class DateTimeFilterTest extends TestCase
     public function testRejectsAnUnsupportedOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not supported by');
+        $this->expectExceptionMessageIsOrContains('is not supported by');
 
-        new DateTimeFilter($this->property(), Operator::LIKE);
+        new DateTimeFilter($this->property(), OperatorEnum::Like);
     }
 
     public function testRejectsADuplicateOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('duplicate operator');
+        $this->expectExceptionMessageIsOrContains('duplicate operator');
 
-        new DateTimeFilter($this->property(), Operator::EQ, Operator::EQ);
+        new DateTimeFilter($this->property(), OperatorEnum::Eq, OperatorEnum::Eq);
     }
 
     public function testConditionRoundTrip(): void
     {
-        $filter = new DateTimeFilter($this->property('created'), Operator::EQ);
+        $filter = new DateTimeFilter($this->property('created'), OperatorEnum::Eq);
 
-        $this->assertFalse($filter->has(Operator::EQ));
-        $this->assertNull($filter->raw(Operator::EQ));
+        $this->assertFalse($filter->has(OperatorEnum::Eq));
+        $this->assertNull($filter->raw(OperatorEnum::Eq));
 
-        $filter->setCondition(Operator::EQ, new \DateTime('2026-01-15T10:00:00+00:00'), '2026-01-15T10:00:00+00:00');
+        $filter->setCondition(OperatorEnum::Eq, new \DateTime('2026-01-15T10:00:00+00:00'), '2026-01-15T10:00:00+00:00');
 
-        $this->assertTrue($filter->has(Operator::EQ));
+        $this->assertTrue($filter->has(OperatorEnum::Eq));
         $this->assertEquals(new \DateTime('2026-01-15T10:00:00+00:00'), $filter->equal);
-        $this->assertSame('2026-01-15T10:00:00+00:00', $filter->raw(Operator::EQ));
+        $this->assertSame('2026-01-15T10:00:00+00:00', $filter->raw(OperatorEnum::Eq));
         $this->assertSame('created', $filter->getField());
     }
 
     public function testSetConditionRejectsAnUndeclaredOperator(): void
     {
-        $filter = new DateTimeFilter($this->property(), Operator::EQ);
+        $filter = new DateTimeFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not allowed on field');
+        $this->expectExceptionMessageIsOrContains('is not allowed on field');
 
-        $filter->setCondition(Operator::NEQ, new \DateTime('2026-01-15T10:00:00+00:00'), '2026-01-15T10:00:00+00:00');
+        $filter->setCondition(OperatorEnum::Neq, new \DateTime('2026-01-15T10:00:00+00:00'), '2026-01-15T10:00:00+00:00');
     }
 
     public function testReadingAnUndeclaredOperatorThrows(): void
     {
-        $filter = new DateTimeFilter($this->property(), Operator::EQ);
+        $filter = new DateTimeFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('is not declared on field');
+        $this->expectExceptionMessageIsOrContains('is not declared on field');
 
         $filter->notEqual;
     }
 
     public function testReadingAnUnknownAccessorThrows(): void
     {
-        $filter = new DateTimeFilter($this->property(), Operator::EQ);
+        $filter = new DateTimeFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Unknown filter accessor');
+        $this->expectExceptionMessageIsOrContains('Unknown filter accessor');
 
         $filter->nonsense;
     }
 
     public function testIssetReflectsTheDeclaredOperators(): void
     {
-        $filter = new DateTimeFilter($this->property(), Operator::EQ);
+        $filter = new DateTimeFilter($this->property(), OperatorEnum::Eq);
 
         $this->assertTrue(isset($filter->equal));
         $this->assertFalse(isset($filter->notEqual));
@@ -110,17 +110,17 @@ class DateTimeFilterTest extends TestCase
     public function testGetPropertyKeepsTheDeclaredProperty(): void
     {
         $property = $this->property();
-        $filter = new DateTimeFilter($property, Operator::EQ);
+        $filter = new DateTimeFilter($property, OperatorEnum::Eq);
 
         $this->assertSame($property, $filter->getProperty());
     }
 
     public function testInIsAList(): void
     {
-        $filter = new DateTimeFilter($this->property(), Operator::IN);
+        $filter = new DateTimeFilter($this->property(), OperatorEnum::In);
         $this->assertSame([], $filter->in);
 
-        $filter->setCondition(Operator::IN, [new \DateTime('2026-01-15T10:00:00+00:00')], '2026-01-15T10:00:00+00:00');
+        $filter->setCondition(OperatorEnum::In, [new \DateTime('2026-01-15T10:00:00+00:00')], '2026-01-15T10:00:00+00:00');
         $this->assertCount(1, $filter->in);
         $this->assertInstanceOf(\DateTime::class, $filter->in[0]);
     }

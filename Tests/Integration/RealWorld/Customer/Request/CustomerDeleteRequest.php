@@ -13,8 +13,7 @@ use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
  * @method \apivalk\apivalk\Http\Request\Parameter\ParameterBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerDeleteRequestPathShape path()
  * @method \apivalk\apivalk\Http\Request\Parameter\ParameterBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerDeleteRequestBodyShape body()
  * @method \apivalk\apivalk\Router\Route\Sort\SortBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerDeleteRequestSortingShape sorting()
- * @method \apivalk\apivalk\Router\Route\Filter\FilterBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerDeleteRequestFilteringShape filtering()
- * @method \null paginator()
+ * @method \Tests\Integration\RealWorld\Customer\Request\Shape\CustomerDeleteRequestFilteringShape filtering()
  */
 class CustomerDeleteRequest extends AbstractApivalkRequest
 {

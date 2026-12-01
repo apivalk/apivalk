@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Request;
 
-use apivalk\apivalk\Http\Method\MethodInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
 use apivalk\apivalk\Http\Request\File\FileBag;
 use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
@@ -21,7 +22,6 @@ use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Router\Route\Route;
 use PHPUnit\Framework\TestCase;
 
@@ -53,9 +53,9 @@ class FactoryTestRequest implements ApivalkRequestInterface
         return $doc;
     }
 
-    public function populate(Route $route, ApivalkRequestDocumentation $documentation): void {}
+    public function populate(Route $route, ApivalkRequestDocumentation $documentation, ServerRequestInterface $serverRequest): void {}
     public function getRuntimeDocumentation(): ApivalkRequestDocumentation { return self::getDocumentation(); }
-    public function getMethod(): MethodInterface { return new GetMethod(); }
+    public function getMethod(): HttpMethodEnum { return HttpMethodEnum::Get; }
     public function header(): ParameterBag { return new ParameterBag(); }
     public function query(): ParameterBag { return new ParameterBag(); }
     public function body(): ParameterBag { return new ParameterBag(); }
@@ -70,7 +70,25 @@ class FactoryTestRequest implements ApivalkRequestInterface
     public function setLocale(Locale $locale): void {}
     public function sorting(): SortBag { return new SortBag(); }
     public function filtering(): FilterBag { return new FilterBag(); }
-    public function paginator() { return null; }
+    public function paginator(): null { return null; }
+    public function getServerRequest(): ServerRequestInterface
+    {
+        throw new \LogicException('not used by this test');
+    }
+
+    public function setServerRequest(ServerRequestInterface $serverRequest): void
+    {
+    }
+
+    public function getApivalkTraceId(): string
+    {
+        return 'test-trace-id';
+    }
+
+    public function setApivalkTraceId(string $apivalkTraceId): void
+    {
+    }
+
     public function setIp(?string $ip): void {}
 }
 
@@ -89,7 +107,7 @@ class FactoryTestController extends AbstractApivalkController
     }
 }
 
-class RequestDocumentationFactoryTest extends TestCase
+final class RequestDocumentationFactoryTest extends TestCase
 {
     public function testBuildRuntimeDocumentationMergesRoutePathProperties(): void
     {

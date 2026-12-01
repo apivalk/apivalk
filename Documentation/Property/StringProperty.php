@@ -11,11 +11,13 @@ class StringProperty extends AbstractProperty
     private ?int $maxLength = null;
     private ?string $pattern = null;
 
+    #[\Override]
     public function getType(): string
     {
         return 'string';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'string';
@@ -92,6 +94,7 @@ class StringProperty extends AbstractProperty
         return substr($pattern, 1, $closingPos - 1);
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [

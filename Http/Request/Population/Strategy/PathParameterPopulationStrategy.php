@@ -10,12 +10,14 @@ use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 
 class PathParameterPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $request->setPathParameterBag(
             ParameterBagFactory::createPathBag(
                 $context->getRoute(),
-                $context->getDocumentation()->getPathProperties()
+                $context->getDocumentation()->getPathProperties(),
+                $context->getServerRequest()->getUri()->getPath() ?: '/'
             )
         );
     }

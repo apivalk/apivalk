@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\i18n;
 
+use Psr\Http\Message\ServerRequestInterface;
+
 class LocaleResolver
 {
-    public static function resolve(LocalizationConfiguration $localizationConfiguration): Locale
-    {
-        $acceptLanguageHeader = self::getAcceptLanguageHeaderFromCurrentRequest();
+    #[\NoDiscard]
+    public static function resolve(
+        LocalizationConfiguration $localizationConfiguration,
+        ServerRequestInterface $serverRequest
+    ): Locale {
+        $acceptLanguageHeader = $serverRequest->getHeaderLine('Accept-Language');
 
-        if ($acceptLanguageHeader === null || trim($acceptLanguageHeader) === '') {
+        if (trim($acceptLanguageHeader) === '') {
             return $localizationConfiguration->getDefaultLocale();
         }
 
@@ -20,27 +25,12 @@ class LocaleResolver
             $locale = new Locale($tag);
             $matchedLocale = self::matchSupportedLocale($locale, $supportedLocales);
 
-            if ($matchedLocale !== null) {
+            if ($matchedLocale instanceof Locale) {
                 return $matchedLocale;
             }
         }
 
         return $localizationConfiguration->getDefaultLocale();
-    }
-
-    private static function getAcceptLanguageHeaderFromCurrentRequest(): ?string
-    {
-        if (!isset($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
-            return null;
-        }
-
-        $acceptLanguageHeader = $_SERVER['HTTP_ACCEPT_LANGUAGE'];
-
-        if (!\is_string($acceptLanguageHeader)) {
-            return null;
-        }
-
-        return $acceptLanguageHeader;
     }
 
     /**
@@ -78,13 +68,18 @@ class LocaleResolver
             foreach ($segments as $segment) {
                 $segment = trim($segment);
 
-                if (strncmp($segment, 'q=', 2) === 0) {
+                if (str_starts_with($segment, 'q=')) {
                     $value = substr($segment, 2);
 
                     if (is_numeric($value)) {
                         $quality = (float)$value;
                     }
                 }
+            }
+
+            // RFC 9110 section 12.4.2: q=0 means "not acceptable", not "least preferred".
+            if ($quality <= 0.0) {
+                continue;
             }
 
             $weightedLocales[] = [

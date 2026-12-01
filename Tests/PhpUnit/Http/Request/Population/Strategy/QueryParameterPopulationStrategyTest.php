@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Http\Request\Population\Strategy;
 
+use apivalk\apivalk\Http\Request\Parameter\Parameter;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
@@ -11,23 +12,25 @@ use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
 use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 use apivalk\apivalk\Http\Request\Population\Strategy\QueryParameterPopulationStrategy;
 use apivalk\apivalk\Router\Route\Route;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class QueryParameterPopulationStrategyTest extends TestCase
+final class QueryParameterPopulationStrategyTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        $_GET = [];
-    }
+    /** @var array<string, mixed> */
+    private array $query = [];
 
-    protected function tearDown(): void
+    /** @var array<string, string> */
+    private array $serverParams = [];
+
+    private function serverRequest(): ServerRequest
     {
-        $_GET = [];
+        return new ServerRequest('GET', '/', [], null, '1.1', $this->serverParams)->withQueryParams($this->query);
     }
 
     public function testKnownQueryPropertyIsPopulated(): void
     {
-        $_GET['search'] = 'cat';
+        $this->query['search'] = 'cat';
 
         $doc = new ApivalkRequestDocumentation();
         $doc->addQueryProperty(new StringProperty('search'));
@@ -36,36 +39,36 @@ class QueryParameterPopulationStrategyTest extends TestCase
 
         $request = $this->makeRequest();
         $strategy = new QueryParameterPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, $doc));
+        $strategy->populate($request, new RequestPopulationContext($route, $doc, $this->serverRequest()));
 
-        self::assertNotNull($request->query()->get('search'));
-        self::assertSame('cat', $request->query()->get('search')->getValue());
+        $this->assertInstanceOf(Parameter::class, $request->query()->get('search'));
+        $this->assertSame('cat', $request->query()->get('search')->getValue());
     }
 
     public function testUnknownQueryParameterIsIgnored(): void
     {
-        $_GET['unknown'] = 'foo';
+        $this->query['unknown'] = 'foo';
 
         $route = Route::get('/api/v1/animals');
 
         $request = $this->makeRequest();
         $strategy = new QueryParameterPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertNull($request->query()->get('unknown'));
+        $this->assertNull($request->query()->get('unknown'));
     }
 
     public function testOrderByIsNoLongerHandledByQueryBag(): void
     {
-        $_GET['order_by'] = 'name';
+        $this->query['order_by'] = 'name';
 
         $route = Route::get('/api/v1/animals');
 
         $request = $this->makeRequest();
         $strategy = new QueryParameterPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertNull($request->query()->get('order_by'));
+        $this->assertNull($request->query()->get('order_by'));
     }
 
     private function makeRequest(): AbstractApivalkRequest

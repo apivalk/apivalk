@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Router;
 
-use PHPUnit\Framework\MockObject\MockObject;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
+use PHPUnit\Framework\MockObject\Stub;
 use apivalk\apivalk\Apivalk;
 use apivalk\apivalk\Cache\CacheInterface;
 use apivalk\apivalk\Cache\CacheItem;
 use apivalk\apivalk\Cache\FilesystemCache;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
 use apivalk\apivalk\Http\Controller\ApivalkControllerFactoryInterface;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\MethodNotAllowedApivalkResponse;
@@ -23,39 +23,36 @@ use apivalk\apivalk\Router\Route\RouteJsonSerializer;
 use apivalk\apivalk\Router\Route\RouteRegexFactory;
 use apivalk\apivalk\Router\Router;
 use apivalk\apivalk\Util\ClassLocator;
+use Nyholm\Psr7\ServerRequest;
+use apivalk\apivalk\Router\RouteMatch;
 use PHPUnit\Framework\TestCase;
 
-class RouterTest extends TestCase
+final class RouterTest extends TestCase
 {
-    private MockObject $cache;
-    private MockObject $classLocator;
-    private MockObject $controllerFactory;
+    private Stub&CacheInterface $cache;
+    private Stub&ClassLocator $classLocator;
 
     protected function setUp(): void
     {
-        $this->cache = $this->createMock(CacheInterface::class);
-        $this->classLocator = $this->createMock(ClassLocator::class);
-        $this->controllerFactory = $this->createMock(ApivalkControllerFactoryInterface::class);
+        $this->cache = $this->createStub(CacheInterface::class);
+        $this->classLocator = $this->createStub(ClassLocator::class);
 
         // Stub Cache to avoid building cache in constructor
-        $this->cache->method('get')->with(AbstractRouter::CACHE_INDEX_KEY)
+        $this->cache->method('get')
             ->willReturn(new CacheItem(AbstractRouter::CACHE_INDEX_KEY, '[]'));
     }
 
-    public function testDispatchNotFound(): void
+    public function testMatchNotFound(): void
     {
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/not-found';
-
-        $router = new Router($this->classLocator, $this->cache, $this->controllerFactory);
-        $response = $router->dispatch(new MiddlewareStack());
+        $router = new Router($this->classLocator, $this->cache);
+        $response = $router->match(new ServerRequest('GET', '/not-found'));
 
         $this->assertInstanceOf(NotFoundApivalkResponse::class, $response);
     }
 
-    public function testDispatchMethodNotAllowed(): void
+    public function testMatchMethodNotAllowed(): void
     {
-        $route = new Route('/test', new GetMethod());
+        $route = new Route('/test', HttpMethodEnum::Get);
         $controllerClass = 'TestController';
 
         $indexData = [
@@ -67,8 +64,8 @@ class RouterTest extends TestCase
             ]
         ];
 
-        $cache = $this->createMock(CacheInterface::class);
-        $cache->method('get')->willReturnCallback(function ($key) use ($indexData, $route) {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(function (string $key) use ($indexData, $route): ?CacheItem {
             if ($key === AbstractRouter::CACHE_INDEX_KEY) {
                 return new CacheItem(AbstractRouter::CACHE_INDEX_KEY, json_encode($indexData));
             }
@@ -78,18 +75,18 @@ class RouterTest extends TestCase
             return null;
         });
 
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_SERVER['REQUEST_URI'] = '/test';
 
-        $router = new Router($this->classLocator, $cache, $this->controllerFactory);
-        $response = $router->dispatch(new MiddlewareStack());
+        $router = new Router($this->classLocator, $cache);
+        $response = $router->match(new ServerRequest('POST', '/test'));
 
         $this->assertInstanceOf(MethodNotAllowedApivalkResponse::class, $response);
+        // RFC 9110 section 15.5.6: a 405 names the methods the resource supports.
+        $this->assertSame(['Allow' => 'GET'], $response->getHeaders());
     }
 
-    public function testDispatchSuccess(): void
+    public function testMatchReturnsTheCachedRouteAndItsController(): void
     {
-        $route = new Route('/test', new GetMethod());
+        $route = new Route('/test', HttpMethodEnum::Get);
 
         // Use a concrete controller class for mocking since static methods are hard to mock in PHPUnit 7
         if (!class_exists('TestControllerForRouterTest')) {
@@ -103,7 +100,7 @@ class RouterTest extends TestCase
 
                 class TestControllerForRouterTest extends apivalk\apivalk\Http\Controller\AbstractApivalkController {
                 public function __invoke(\apivalk\apivalk\Http\Request\ApivalkRequestInterface $request): \apivalk\apivalk\Http\Response\AbstractApivalkResponse { return new apivalk\apivalk\Http\Response\NotFoundApivalkResponse(); }
-                public static function getRoute(): \apivalk\apivalk\Router\Route\Route { return new \apivalk\apivalk\Router\Route\Route("/", new \apivalk\apivalk\Http\Method\GetMethod()); }
+                public static function getRoute(): \apivalk\apivalk\Router\Route\Route { return new \apivalk\apivalk\Router\Route\Route("/", ' . HttpMethodEnum::class . '::Get); }
             }'
             );
         }
@@ -118,8 +115,8 @@ class RouterTest extends TestCase
             ]
         ];
 
-        $cache = $this->createMock(CacheInterface::class);
-        $cache->method('get')->willReturnCallback(function ($key) use ($indexData, $route) {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(function (string $key) use ($indexData, $route): ?CacheItem {
             if ($key === AbstractRouter::CACHE_INDEX_KEY) {
                 return new CacheItem(AbstractRouter::CACHE_INDEX_KEY, json_encode($indexData));
             }
@@ -129,25 +126,20 @@ class RouterTest extends TestCase
             return null;
         });
 
-        $this->controllerFactory->method('create')->with($controllerClass)->willReturn(new $controllerClass());
+        // Building the controller is the dispatch handler's job, matching never does it.
 
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/test';
+        $router = new Router($this->classLocator, $cache);
 
-        $expectedResponse = $this->createMock(AbstractApivalkResponse::class);
-        $middlewareStack = $this->createMock(MiddlewareStack::class);
-        $middlewareStack->method('handle')->willReturn($expectedResponse);
+        $match = $router->match(new ServerRequest('GET', '/test'));
 
-        $router = new Router($this->classLocator, $cache, $this->controllerFactory);
-        $router->setApivalk($this->createMock(Apivalk::class));
-        $response = $router->dispatch($middlewareStack);
-
-        $this->assertSame($expectedResponse, $response);
+        $this->assertInstanceOf(RouteMatch::class, $match);
+        $this->assertSame($controllerClass, $match->controllerClass);
+        $this->assertSame($route->getUrl(), $match->route->getUrl());
     }
 
-    public function testDispatchSuccessWithDotInPathProperty(): void
+    public function testMatchAcceptsADotInAPathParameter(): void
     {
-        $route = new Route('/test/{path_property}', new GetMethod());
+        $route = new Route('/test/{path_property}', HttpMethodEnum::Get);
 
         // Use a concrete controller class for mocking since static methods are hard to mock in PHPUnit 7
         if (!class_exists('TestControllerForRouterTest')) {
@@ -161,7 +153,7 @@ class RouterTest extends TestCase
 
                 class TestControllerForRouterTest extends apivalk\apivalk\Http\Controller\AbstractApivalkController {
                 public function __invoke(\apivalk\apivalk\Http\Request\ApivalkRequestInterface $request): \apivalk\apivalk\Http\Response\AbstractApivalkResponse { return new apivalk\apivalk\Http\Response\NotFoundApivalkResponse(); }
-                public static function getRoute(): \apivalk\apivalk\Router\Route\Route { return new \apivalk\apivalk\Router\Route\Route("/", new \apivalk\apivalk\Http\Method\GetMethod()); }
+                public static function getRoute(): \apivalk\apivalk\Router\Route\Route { return new \apivalk\apivalk\Router\Route\Route("/", ' . HttpMethodEnum::class . '::Get); }
             }'
             );
         }
@@ -176,8 +168,8 @@ class RouterTest extends TestCase
             ]
         ];
 
-        $cache = $this->createMock(CacheInterface::class);
-        $cache->method('get')->willReturnCallback(function ($key) use ($indexData, $route) {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(function (string $key) use ($indexData, $route): ?CacheItem {
             if ($key === AbstractRouter::CACHE_INDEX_KEY) {
                 return new CacheItem(AbstractRouter::CACHE_INDEX_KEY, json_encode($indexData));
             }
@@ -187,25 +179,20 @@ class RouterTest extends TestCase
             return null;
         });
 
-        $this->controllerFactory->method('create')->with($controllerClass)->willReturn(new $controllerClass());
+        // Building the controller is the dispatch handler's job, matching never does it.
 
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/test/foo.bar.foo';
+        $router = new Router($this->classLocator, $cache);
 
-        $expectedResponse = $this->createMock(AbstractApivalkResponse::class);
-        $middlewareStack = $this->createMock(MiddlewareStack::class);
-        $middlewareStack->method('handle')->willReturn($expectedResponse);
+        $match = $router->match(new ServerRequest('GET', '/test/foo.bar.foo'));
 
-        $router = new Router($this->classLocator, $cache, $this->controllerFactory);
-        $router->setApivalk($this->createMock(Apivalk::class));
-        $response = $router->dispatch($middlewareStack);
-
-        $this->assertSame($expectedResponse, $response);
+        $this->assertInstanceOf(RouteMatch::class, $match);
+        $this->assertSame($controllerClass, $match->controllerClass);
+        $this->assertSame($route->getUrl(), $match->route->getUrl());
     }
 
     public function testGetRoutes(): void
     {
-        $route = new Route('/test', new GetMethod());
+        $route = new Route('/test', HttpMethodEnum::Get);
         $controllerClass = 'TestController';
 
         $indexData = [
@@ -217,8 +204,8 @@ class RouterTest extends TestCase
             ]
         ];
 
-        $cache = $this->createMock(CacheInterface::class);
-        $cache->method('get')->willReturnCallback(static function ($key) use ($indexData, $route) {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(static function (string $key) use ($indexData, $route): ?CacheItem {
             if ($key === AbstractRouter::CACHE_INDEX_KEY) {
                 return new CacheItem(AbstractRouter::CACHE_INDEX_KEY, json_encode($indexData));
             }
@@ -228,7 +215,7 @@ class RouterTest extends TestCase
             return null;
         });
 
-        $router = new Router($this->classLocator, $cache, $this->controllerFactory);
+        $router = new Router($this->classLocator, $cache);
         $routes = $router->getRoutes();
 
         $this->assertCount(1, $routes);
@@ -238,18 +225,18 @@ class RouterTest extends TestCase
 
     public function testGetRoutesRebuildsExpiredIndex(): void
     {
-        $controllerClass = \get_class(new class extends AbstractApivalkController {
-            public static function getRoute(): Route { return new Route('/test', new GetMethod()); }
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse {
+        $controllerClass = (new class extends AbstractApivalkController {
+            public static function getRoute(): Route { return new Route('/test', HttpMethodEnum::Get); }
+            public function __invoke(ApivalkRequestInterface $request): NotFoundApivalkResponse {
                 return new NotFoundApivalkResponse();
             }
-        });
+        })::class;
         $this->classLocator->method('find')->willReturn([
             ['className' => $controllerClass, 'path' => 'path/to/controller.php']
         ]);
 
         $cache = new FilesystemCache(sys_get_temp_dir() . '/apivalk_router_test_' . uniqid('', true));
-        $router = new Router($this->classLocator, $cache, $this->controllerFactory);
+        $router = new Router($this->classLocator, $cache);
 
         // Simulates the index expiring during the router's lifetime.
         $cache->delete(AbstractRouter::CACHE_INDEX_KEY);
@@ -258,8 +245,42 @@ class RouterTest extends TestCase
 
         $this->assertCount(1, $routes);
         $this->assertEquals('/test', $routes[0]['route']->getUrl());
-        $this->assertNotNull($cache->get(AbstractRouter::CACHE_INDEX_KEY));
+        $this->assertInstanceOf(CacheItem::class, $cache->get(AbstractRouter::CACHE_INDEX_KEY));
 
         $cache->clear();
+    }
+
+    public function testAWarmRouteIndexIsServedFromMemory(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        // once in the constructor, once for the first match, then from memory
+        $cache->expects($this->exactly(2))
+            ->method('get')
+            ->willReturn(new CacheItem(AbstractRouter::CACHE_INDEX_KEY, '[]', 600));
+        $router = new Router($this->classLocator, $cache);
+
+        $router->match(new ServerRequest('GET', '/a'));
+        $router->match(new ServerRequest('GET', '/b'));
+    }
+
+    /** A long-running worker would otherwise serve a stale route index forever. */
+    public function testAnExpiredRouteIndexIsReadFromTheCacheAgain(): void
+    {
+        $expiredIndex = new CacheItem(AbstractRouter::CACHE_INDEX_KEY, '[]', 60, new \DateTimeImmutable('-2 minutes'));
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects($this->exactly(3))->method('get')->willReturn($expiredIndex);
+        $router = new Router($this->classLocator, $cache);
+
+        $router->match(new ServerRequest('GET', '/a'));
+        $router->match(new ServerRequest('GET', '/b'));
+    }
+
+    public function testAControllerFactoryPassedThe3xWayFailsLoudly(): void
+    {
+        $this->expectException(\ArgumentCountError::class);
+        $this->expectExceptionMessageIsOrContains('ApivalkConfiguration::setControllerFactory()');
+
+        // the 3.x call this guards against
+        new Router($this->classLocator, $this->cache, $this->createStub(ApivalkControllerFactoryInterface::class));
     }
 }

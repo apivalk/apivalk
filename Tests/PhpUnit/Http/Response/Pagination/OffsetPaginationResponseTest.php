@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Response\Pagination;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Response\Pagination\OffsetPaginationResponse;
 
-class OffsetPaginationResponseTest extends TestCase
+final class OffsetPaginationResponseTest extends TestCase
 {
     public function testToArray(): void
     {
@@ -23,7 +23,7 @@ class OffsetPaginationResponseTest extends TestCase
 
     public function testToArrayOnFirstPageKeepsZeroOffsetAndHasMoreFalse(): void
     {
-        $response = new OffsetPaginationResponse(20, 0, false, null);
+        $response = new OffsetPaginationResponse(20, 0, false);
 
         $this->assertSame(
             ['limit' => 20, 'offset' => 0, 'has_more' => false],
@@ -44,7 +44,7 @@ class OffsetPaginationResponseTest extends TestCase
         $this->assertCount(4, $properties);
         $this->assertEquals('limit', $properties[0]->getPropertyName());
         $this->assertEquals('offset', $properties[1]->getPropertyName());
-        $this->assertEquals('total_items', $properties[2]->getPropertyName());
+        $this->assertEquals('total', $properties[2]->getPropertyName());
         $this->assertEquals('has_more', $properties[3]->getPropertyName());
     }
 }

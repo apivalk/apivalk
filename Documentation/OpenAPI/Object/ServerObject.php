@@ -13,13 +13,8 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class ServerObject implements ObjectInterface
 {
-    private string $url;
-    private ?string $description;
-
-    public function __construct(string $url, ?string $description = null)
+    public function __construct(private readonly string $url, private readonly ?string $description = null)
     {
-        $this->url = $url;
-        $this->description = $description;
     }
 
     public function getUrl(): string
@@ -32,6 +27,7 @@ class ServerObject implements ObjectInterface
         return $this->description;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

@@ -4,109 +4,86 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Middleware;
 
-use PHPUnit\Framework\MockObject\MockObject;
-use apivalk\apivalk\Cache\CacheItem;
 use apivalk\apivalk\Cache\CacheInterface;
-use apivalk\apivalk\Http\Controller\AbstractApivalkController;
+use apivalk\apivalk\Cache\CacheItem;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
-use apivalk\apivalk\Http\Response\TooManyRequestsApivalkResponse;
 use apivalk\apivalk\Middleware\RateLimitMiddleware;
 use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
+use apivalk\apivalk\Router\RateLimit\RateLimitResult;
 use apivalk\apivalk\Router\Route\Route;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class RateLimitMiddlewareTest extends TestCase
+final class RateLimitMiddlewareTest extends TestCase
 {
-    private MockObject $cache;
+    use MiddlewareTestTrait;
+
+    private Stub&CacheInterface $cache;
     private RateLimitMiddleware $middleware;
 
     protected function setUp(): void
     {
-        $this->cache = $this->createMock(CacheInterface::class);
+        $this->cache = $this->createStub(CacheInterface::class);
         $this->middleware = new RateLimitMiddleware($this->cache);
     }
 
-    public function testProcessWithoutRateLimit(): void
+    public function testARouteWithoutRateLimitIsHandedOn(): void
     {
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $response = $this->createMock(AbstractApivalkResponse::class);
-        
-        $route = $this->createMock(Route::class);
+        $typedRequest = $this->createMock(ApivalkRequestInterface::class);
+        $typedRequest->expects($this->never())->method('setRateLimitResult');
+
+        $route = $this->createStub(Route::class);
         $route->method('getRateLimit')->willReturn(null);
 
-        $controller = new class($route) extends AbstractApivalkController {
-            private static $routeInstance;
-            public function __construct($route) { self::$routeInstance = $route; }
-            public static function getRoute(): Route { return self::$routeInstance; }
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse { return $this->createMock(AbstractApivalkResponse::class); }
-        };
-
-        $next = (fn($req) => $response);
-
-        $result = $this->middleware->process($request, $controller, $next);
-
-        $this->assertSame($response, $result);
+        $this->assertSame(self::HANDED_ON, $this->runMiddleware($this->middleware, $typedRequest, $route)->getStatusCode());
     }
 
-    public function testProcessWithRateLimitAllowed(): void
+    public function testARequestWithinTheLimitIsHandedOnAndRecordsTheResult(): void
     {
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $response = $this->createMock(AbstractApivalkResponse::class);
-        
-        $rateLimit = $this->createMock(RateLimitInterface::class);
-        $rateLimit->method('getKey')->willReturn('key');
-        $rateLimit->method('getMaxAttempts')->willReturn(10);
-        $rateLimit->method('getWindowInSeconds')->willReturn(60);
+        $typedRequest = $this->createMock(ApivalkRequestInterface::class);
+        $typedRequest->method('getMethod')->willReturn(HttpMethodEnum::Get);
+        $typedRequest->expects($this->once())->method('setRateLimitResult')->with($this->isInstanceOf(RateLimitResult::class));
+        $this->cache->method('increment')->willReturn(new CacheItem('key', 1, 60));
 
-        $route = $this->createMock(Route::class);
-        $route->method('getRateLimit')->willReturn($rateLimit);
+        $response = $this->runMiddleware($this->middleware, $typedRequest, $this->routeLimitedTo(10));
 
-        $controller = new class($route) extends AbstractApivalkController {
-            private static $routeInstance;
-            public function __construct($route) { self::$routeInstance = $route; }
-            public static function getRoute(): Route { return self::$routeInstance; }
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse { return $this->createMock(AbstractApivalkResponse::class); }
-        };
-
-        $this->cache->method('get')->willReturn(null);
-
-        $next = (fn($req) => $response);
-
-        $result = $this->middleware->process($request, $controller, $next);
-
-        $this->assertSame($response, $result);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
-    public function testProcessWithRateLimitExceeded(): void
+    public function testTheRequestThatReachesTheLimitIsHandedOn(): void
     {
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        
-        $rateLimit = $this->createMock(RateLimitInterface::class);
+        $typedRequest = $this->createStub(ApivalkRequestInterface::class);
+        $typedRequest->method('getMethod')->willReturn(HttpMethodEnum::Get);
+        $this->cache->method('increment')->willReturn(new CacheItem('key', 1, 60));
+
+        $response = $this->runMiddleware($this->middleware, $typedRequest, $this->routeLimitedTo(1));
+
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
+    }
+
+    public function testARequestOverTheLimitIsAnswered429(): void
+    {
+        $typedRequest = $this->createStub(ApivalkRequestInterface::class);
+        $typedRequest->method('getMethod')->willReturn(HttpMethodEnum::Get);
+        $this->cache->method('increment')->willReturn(new CacheItem('key', 2, 60));
+
+        $response = $this->runMiddleware($this->middleware, $typedRequest, $this->routeLimitedTo(1));
+
+        $this->assertSame(429, $response->getStatusCode());
+        $this->assertSame(['error' => 'Too many requests'], $this->jsonOf($response));
+    }
+
+    private function routeLimitedTo(int $maxAttempts): Route
+    {
+        $rateLimit = $this->createStub(RateLimitInterface::class);
         $rateLimit->method('getKey')->willReturn('key');
-        $rateLimit->method('getMaxAttempts')->willReturn(1);
+        $rateLimit->method('getMaxAttempts')->willReturn($maxAttempts);
         $rateLimit->method('getWindowInSeconds')->willReturn(60);
 
-        $route = $this->createMock(Route::class);
+        $route = $this->createStub(Route::class);
         $route->method('getRateLimit')->willReturn($rateLimit);
 
-        $controller = new class($route) extends AbstractApivalkController {
-            private static $routeInstance;
-            public function __construct($route) { self::$routeInstance = $route; }
-            public static function getRoute(): Route { return self::$routeInstance; }
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse { return $this->createMock(AbstractApivalkResponse::class); }
-        };
-
-        // Mock cache to return item that makes value exceed limit
-        $cacheItem = new CacheItem('key', 1, 60);
-        $this->cache->method('get')->willReturn($cacheItem);
-
-        $next = function ($req) {
-            $this->fail('Next should not be called');
-        };
-
-        $result = $this->middleware->process($request, $controller, $next);
-
-        $this->assertInstanceOf(TooManyRequestsApivalkResponse::class, $result);
+        return $route;
     }
 }

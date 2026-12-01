@@ -1,0 +1,16 @@
+{
+	auto_https off
+	admin off
+}
+
+:8080 {
+	root /app/Tests/Smoke/FrankenPhp
+
+	php_server {
+		try_files {path} worker.php
+		worker {
+			file /app/Tests/Smoke/FrankenPhp/worker.php
+			num 1
+		}
+	}
+}

@@ -9,7 +9,7 @@ use apivalk\apivalk\Documentation\Property\FileProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use PHPUnit\Framework\TestCase;
 
-class ApivalkRequestDocumentationTest extends TestCase
+final class ApivalkRequestDocumentationTest extends TestCase
 {
     private ApivalkRequestDocumentation $requestDocumentation;
 

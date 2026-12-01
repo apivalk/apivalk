@@ -29,9 +29,9 @@ use apivalk\apivalk\Documentation\Property\BooleanProperty;
 use apivalk\apivalk\Documentation\Property\ArrayProperty;
 use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
 
-class ValidatorFactoryTest extends TestCase
+final class ValidatorFactoryTest extends TestCase
 {
-    public function testValidatorFactory()
+    public function testValidatorFactory(): void
     {
         $this->assertInstanceOf(StringValidator::class, ValidatorFactory::create(new StringProperty('test')));
         $this->assertInstanceOf(EnumValidator::class, ValidatorFactory::create(new EnumProperty('test', '', ['a', 'b'])));
@@ -46,7 +46,7 @@ class ValidatorFactoryTest extends TestCase
         $booleanProp = new BooleanProperty('test', '', true);
         $this->assertInstanceOf(BooleanValidator::class, ValidatorFactory::create($booleanProp));
 
-        $objProp = $this->createMock(AbstractObjectProperty::class);
+        $objProp = $this->createStub(AbstractObjectProperty::class);
         $this->assertInstanceOf(ObjectValidator::class, ValidatorFactory::create($objProp));
 
         $arrayProp = new ArrayProperty('test', '', $objProp);

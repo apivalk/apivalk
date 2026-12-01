@@ -8,17 +8,19 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class ObjectValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getValue();
         if (!\is_string($value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_AN_OBJECT);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAnObject);
         }
 
         $decoded = json_decode($value, true);
 
         if (!\is_array($decoded)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_AN_OBJECT);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAnObject);
         }
 
         //Todo: finish validator for object

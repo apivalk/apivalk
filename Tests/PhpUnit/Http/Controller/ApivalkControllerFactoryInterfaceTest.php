@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Controller;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Controller\ApivalkControllerFactoryInterface;
 
-class ApivalkControllerFactoryInterfaceTest extends TestCase
+final class ApivalkControllerFactoryInterfaceTest extends TestCase
 {
     public function testInterfaceExists(): void
     {

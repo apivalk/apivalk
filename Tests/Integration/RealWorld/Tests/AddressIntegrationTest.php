@@ -7,15 +7,15 @@ namespace Tests\Integration\RealWorld\Tests;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 
-class AddressIntegrationTest extends TestCase
+final class AddressIntegrationTest extends TestCase
 {
     use RequestTrait;
 
-    private const CUSTOMER_ID = 42;
-    private const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
-    private const NOT_FOUND_UUID = '00000000-0000-4000-8000-000000000000';
+    private const int CUSTOMER_ID = 42;
+    private const string VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
+    private const string NOT_FOUND_UUID = '00000000-0000-4000-8000-000000000000';
 
-    private const VALID_ADDRESS_BODY = [
+    private const array VALID_ADDRESS_BODY = [
         'street'  => '123 Main St',
         'city'    => 'Springfield',
         'zip'     => '12345',
@@ -65,7 +65,7 @@ class AddressIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', $this->listUrl(42), [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertSame(42, $data['data'][0]['customer_id']);
     }
 
@@ -148,7 +148,7 @@ class AddressIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('POST', $this->listUrl(42), [], self::VALID_ADDRESS_BODY, 'admin-token');
         $this->assertSame(201, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertSame(42, $data['data']['customer_id']);
     }
 
@@ -271,7 +271,7 @@ class AddressIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', $this->itemUrl(42, self::VALID_UUID), [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertSame(42, $data['data']['customer_id']);
         $this->assertSame(self::VALID_UUID, $data['data']['address_uuid']);
     }
@@ -331,7 +331,7 @@ class AddressIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('PATCH', $this->itemUrl(42, self::VALID_UUID), [], self::VALID_ADDRESS_BODY, 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertSame(42, $data['data']['customer_id']);
         $this->assertSame(self::VALID_UUID, $data['data']['address_uuid']);
     }

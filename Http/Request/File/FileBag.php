@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Request\File;
 
+/**
+ * @implements \IteratorAggregate<array-key, File>
+ */
 class FileBag implements \IteratorAggregate, \Countable
 {
     /** @var File[] */
@@ -29,11 +32,13 @@ class FileBag implements \IteratorAggregate, \Countable
     }
 
     /** @return \Iterator<string, File> */
+    #[\Override]
     public function getIterator(): \Iterator
     {
         return new \ArrayIterator($this->files);
     }
 
+    #[\Override]
     public function count(): int
     {
         return \count($this->files);

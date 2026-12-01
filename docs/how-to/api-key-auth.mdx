@@ -25,22 +25,16 @@ use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 
 final class ApiKeyIdentity extends AbstractAuthIdentity
 {
-    /** @var string */
-    private $accountId;
-    /** @var string[] */
-    private $scopes;
-    /** @var string[] */
-    private $permissions;
-
     /**
      * @param string[] $scopes
      * @param string[] $permissions
      */
-    public function __construct(string $accountId, array $scopes, array $permissions = [])
+    public function __construct(
+        private readonly string $accountId,
+        private readonly array $scopes,
+        private readonly array $permissions = []
+    )
     {
-        $this->accountId = $accountId;
-        $this->scopes = $scopes;
-        $this->permissions = $permissions;
     }
 
     public function getAccountId(): string
@@ -124,41 +118,31 @@ declare(strict_types=1);
 
 namespace App\Security;
 
-use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
-use apivalk\apivalk\Middleware\MiddlewareInterface;
+use apivalk\apivalk\Http\ApivalkContext;
 use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
-final class ApiKeyMiddleware implements MiddlewareInterface
+final readonly class ApiKeyMiddleware implements MiddlewareInterface
 {
-    /** @var AuthenticatorInterface */
-    private $authenticator;
-
-    public function __construct(AuthenticatorInterface $authenticator)
+    public function __construct(private AuthenticatorInterface $authenticator)
     {
-        $this->authenticator = $authenticator;
     }
 
-    public function process(
-        ApivalkRequestInterface $request,
-        AbstractApivalkController $controller,
-        callable $next
-    ): AbstractApivalkResponse {
-        foreach (['X-Api-Key', 'x-api-key', 'X-API-KEY'] as $candidate) {
-            if ($request->header()->has($candidate)) {
-                $raw = (string)$request->header()->get($candidate)->getValue();
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $apiKey = $request->getHeaderLine('X-Api-Key');
 
-                $identity = $this->authenticator->authenticate($raw);
-                if ($identity !== null) {
-                    $request->setAuthIdentity($identity);
-                }
-
-                break;
+        if ($apiKey !== '') {
+            $identity = $this->authenticator->authenticate($apiKey);
+            if ($identity !== null) {
+                ApivalkContext::fromRequest($request)->getRequest()->setAuthIdentity($identity);
             }
         }
 
-        return $next($request);
+        return $handler->handle($request);
     }
 }
 ```
@@ -166,7 +150,8 @@ final class ApiKeyMiddleware implements MiddlewareInterface
 Notes:
 
 - **Passive, like `AuthenticationMiddleware`.** Invalid or missing keys don't short-circuit — we let `SecurityMiddleware` decide based on the route's `RouteAuthorization`. This keeps public routes public.
-- **Header name variants.** `ParameterBag::has()` is case-sensitive. If your web server normalises headers you may only need one variant, but covering three common casings is cheap insurance.
+- **Header names are case-insensitive.** `getHeaderLine()` on the PSR-7 request matches `X-Api-Key`, `x-api-key` and `X-API-KEY` alike. On the typed request the header bag keys are upper case with underscores: `ApivalkContext::fromRequest($request)->getRequest()->header()->X_API_KEY`.
+- **Routed stack only.** `ApivalkContext::fromRequest()` needs the routed request, so add this to `getMiddlewareStack()`, not the global stack.
 
 ## 4. Register it in place of `AuthenticationMiddleware`
 
@@ -186,9 +171,10 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\SecuritySchemeObject;
 
 $configuration->addSecurityScheme(
     SecuritySchemeObject::apiKey(
-        'ApiKeyAuth',  // name — link to routes
-        'header',      // in
-        'API key'      // description
+        'ApiKeyAuth',                // name, what routes reference
+        'header',                    // in
+        'API key',                   // description
+        parameterName: 'X-Api-Key'   // the header the key is sent in
     )
 );
 ```
@@ -219,7 +205,7 @@ $configuration->getMiddlewareStack()->add(new SecurityMiddleware($configuration-
 
 Because both are passive, a request carrying *neither* credential still falls through as a guest — the route's `RouteAuthorization` decides whether that's allowed.
 
-Register both schemes (`BearerAuth` and `ApiKeyAuth`) on the configuration. Different routes can require different schemes; the `SecuritySchemeObject.name` passed to `RouteAuthorization` picks which one the middleware enforces and OpenAPI displays.
+Register both schemes (`BearerAuth` and `ApiKeyAuth`) on the configuration. Different routes can require different schemes; the `SecuritySchemeObject.name` passed to `RouteAuthorization` picks which one OpenAPI displays, and which audiences and `WWW-Authenticate` challenge the middleware uses. It does not check which credential produced the identity: a JWT identity with the required scopes and permissions passes an `ApiKeyAuth` route too. Give the schemes audiences, or check the identity class yourself, if that matters.
 
 ## Rotating keys
 

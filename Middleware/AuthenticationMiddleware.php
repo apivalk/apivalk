@@ -4,52 +4,35 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Middleware;
 
-use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
+use apivalk\apivalk\Http\ApivalkContext;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
 
-class AuthenticationMiddleware implements MiddlewareInterface
+final readonly class AuthenticationMiddleware implements MiddlewareInterface
 {
-    private AuthenticatorInterface $authenticator;
-
-    public function __construct(AuthenticatorInterface $authenticator)
+    public function __construct(private AuthenticatorInterface $authenticator)
     {
-        $this->authenticator = $authenticator;
     }
 
-    public function process(
-        ApivalkRequestInterface $request,
-        AbstractApivalkController $controller,
-        callable $next
-    ): AbstractApivalkResponse {
-        $authorizationValue = null;
+    #[\Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        // Read first, so a middleware placed in the global stack fails on every request, not only on
+        // authenticated ones.
+        $typedRequest = ApivalkContext::fromRequest($request)->getRequest();
 
-        if ($request->header()->has('Authorization')) {
-            $authorizationValue = $request->header()->get('Authorization')->getValue();
-        }
+        if (preg_match('/^Bearer\s+(\S+)$/i', $request->getHeaderLine('Authorization'), $matches) === 1) {
+            $identity = $this->authenticator->authenticate($matches[1]);
 
-        if ($request->header()->has('AUTHORIZATION')) {
-            $authorizationValue = $request->header()->get('AUTHORIZATION')->getValue();
-        }
-
-        if ($request->header()->has('authorization')) {
-            $authorizationValue = $request->header()->get('authorization')->getValue();
-        }
-
-        if ($authorizationValue === null || $authorizationValue === '') {
-            return $next($request);
-        }
-
-        if (preg_match('/Bearer\s+(.*)$/i', (string)$authorizationValue, $matches)) {
-            $bearerToken = $matches[1];
-            $identity = $this->authenticator->authenticate($bearerToken);
-
-            if ($identity) {
-                $request->setAuthIdentity($identity);
+            if ($identity instanceof AbstractAuthIdentity) {
+                $typedRequest->setAuthIdentity($identity);
             }
         }
 
-        return $next($request);
+        return $handler->handle($request);
     }
 }

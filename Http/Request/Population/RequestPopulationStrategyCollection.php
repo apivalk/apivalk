@@ -9,7 +9,6 @@ use apivalk\apivalk\Http\Request\Population\Strategy\BodyParameterPopulationStra
 use apivalk\apivalk\Http\Request\Population\Strategy\FilePopulationStrategy;
 use apivalk\apivalk\Http\Request\Population\Strategy\FilteringPopulationStrategy;
 use apivalk\apivalk\Http\Request\Population\Strategy\HeaderPopulationStrategy;
-use apivalk\apivalk\Http\Request\Population\Strategy\IpPopulationStrategy;
 use apivalk\apivalk\Http\Request\Population\Strategy\MethodPopulationStrategy;
 use apivalk\apivalk\Http\Request\Population\Strategy\PaginationPopulationStrategy;
 use apivalk\apivalk\Http\Request\Population\Strategy\PathParameterPopulationStrategy;
@@ -31,7 +30,6 @@ class RequestPopulationStrategyCollection
         $this->strategies[] = new BodyParameterPopulationStrategy();
         $this->strategies[] = new FilePopulationStrategy();
         $this->strategies[] = new AuthIdentityPopulationStrategy();
-        $this->strategies[] = new IpPopulationStrategy();
         $this->strategies[] = new SortingPopulationStrategy();
         $this->strategies[] = new FilteringPopulationStrategy();
         $this->strategies[] = new PaginationPopulationStrategy();

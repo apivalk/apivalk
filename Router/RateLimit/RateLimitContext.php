@@ -10,21 +10,12 @@ use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 
 class RateLimitContext
 {
-    private ?string $ip;
-    private AbstractAuthIdentity $authIdentity;
-    private string $route;
-    private string $method;
-
     public function __construct(
-        ?string $ip,
-        AbstractAuthIdentity $authIdentity,
-        string $route,
-        string $method
+        private readonly ?string $ip,
+        private readonly AbstractAuthIdentity $authIdentity,
+        private readonly string $route,
+        private readonly string $method
     ) {
-        $this->ip = $ip;
-        $this->authIdentity = $authIdentity;
-        $this->route = $route;
-        $this->method = $method;
     }
 
     public static function byRequest(Route $route, ApivalkRequestInterface $abstractApivalkRequest): self
@@ -33,7 +24,7 @@ class RateLimitContext
             $abstractApivalkRequest->getIp(),
             $abstractApivalkRequest->getAuthIdentity(),
             $route->getUrl(),
-            $abstractApivalkRequest->getMethod()->getName()
+            $abstractApivalkRequest->getMethod()->value
         );
     }
 

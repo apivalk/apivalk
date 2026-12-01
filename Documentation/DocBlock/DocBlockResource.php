@@ -28,7 +28,7 @@ class DocBlockResource
 
         foreach ($this->properties as $property) {
             $type = $property->getPhpType();
-            if (strpos($type, '\\') !== false && $type[0] !== '\\') {
+            if (str_contains($type, '\\') && $type[0] !== '\\') {
                 $type = '\\' . $type;
             }
 
@@ -46,7 +46,7 @@ class DocBlockResource
             $lines[] = $line;
         }
 
-        if (empty($lines)) {
+        if ($lines === []) {
             $body = ' * (no properties)';
         } else {
             $body = ' * ' . implode("\n * ", $lines);

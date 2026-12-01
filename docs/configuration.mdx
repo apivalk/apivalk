@@ -1,6 +1,6 @@
 ---
 title: "Configuration"
-description: "Apivalk is configured via the `ApivalkConfiguration` class. This class holds the router, renderer, exception handler, and the optional PSR-11 container."
+description: "Apivalk is configured via the `ApivalkConfiguration` class. This class holds the router, the exception handler, the middleware stacks, and the optional PSR-11 container, PSR-3 logger and PSR-17 factories."
 ---
 
 <Tip>Looking for a step-by-step walkthrough? The [Configure Apivalk](/how-to/configure) how-to covers the same ground with a recommended middleware order and a section on growing your configuration as the app expands.</Tip>
@@ -12,7 +12,9 @@ To bootstrap Apivalk, you need to create an instance of `ApivalkConfiguration` a
 ```php
 use apivalk\apivalk\Apivalk;
 use apivalk\apivalk\ApivalkConfiguration;
+use apivalk\apivalk\ApivalkExceptionHandler;
 use apivalk\apivalk\Cache\FilesystemCache;
+use apivalk\apivalk\Middleware\RequestValidationMiddleware;
 use apivalk\apivalk\Router\Router;
 use apivalk\apivalk\Util\ClassLocator;
 
@@ -22,17 +24,19 @@ $routerCache = new FilesystemCache(__DIR__ . '/cache');
 $router = new Router($classLocator, $routerCache);
 
 // 2. Create Base Configuration
-$configuration = new ApivalkConfiguration($router, null, [ApivalkExceptionHandler::class, 'handle']);
+$configuration = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...));
 
 // 3. Add Middlewares
 $configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 
-// 4. Run the App
-$apivalk = new Apivalk($configuration);
-$response = $apivalk->run();
+// 4. Run the App: reads the request from PHP's globals and sends the response
+new Apivalk($configuration)->run();
+```
 
-// 5. Render response
-$apivalk->getRenderer()->render($response);
+`Apivalk` implements PSR-15's `RequestHandlerInterface`. In a PSR-15 host or a runtime that hands you a PSR-7 request, skip `run()` and call `handle()`:
+
+```php
+$response = $apivalk->handle($serverRequest); // Psr\Http\Message\ResponseInterface
 ```
 
 ## Dependency Injection (PSR-11 Container)
@@ -46,13 +50,20 @@ use App\ContainerFactory; // Your own factory
 $container = ContainerFactory::create();
 $config = new ApivalkConfiguration(
     $router,
-    null, // default renderer (JsonRenderer)
     null, // default exception handler
     $container
 );
 ```
 
-When a container is provided, Apivalk will use it to instantiate your controllers. If no container is provided, it will simply use `new $controllerClass()`.
+When a container is provided, Apivalk asks it for every controller the container `has()`. A controller the container doesn't know, or every controller when no container is provided, is built with `new $controllerClass()`, so it needs a constructor without required arguments.
+
+### Controller factory
+
+To build controllers yourself, implement `ApivalkControllerFactoryInterface` and set it on the configuration. It replaces the default `ApivalkControllerFactory`, and the configuration's container is then not used for controllers:
+
+```php
+$config->setControllerFactory(new MyControllerFactory());
+```
 
 ## Localization
 
@@ -70,7 +81,6 @@ $localization->addSupportedLocale(Locale::deDe());
 
 $config = new ApivalkConfiguration(
     $router,
-    null,              // renderer
     null,              // exception handler
     null,              // container
     null,              // logger
@@ -80,17 +90,85 @@ $config = new ApivalkConfiguration(
 
 If no `LocalizationConfiguration` is provided, Apivalk defaults to English (`en`). See the [Localization](/http/localization) guide for full details.
 
-## Middleware Stack
+## Middleware Stacks
 
-You can register global middlewares via the configuration.
+Both stacks take any PSR-15 middleware (`Psr\Http\Server\MiddlewareInterface`).
 
 ```php
+// Runs once the request is routed, around the controller. ApivalkContext::fromRequest($request) works here.
 $config->getMiddlewareStack()->add(new MyAuthMiddleware());
+
+// Runs before routing, for every request including 404, 405 and 500, e.g. CORS preflight. No ApivalkContext yet.
+$config->getGlobalMiddlewareStack()->add(new MyCorsMiddleware());
 ```
+
+## PSR-17 Factories
+
+Responses are built with nyholm/psr7's `Psr17Factory` by default. A host that ships another PSR-7 implementation swaps it:
+
+```php
+$config->setResponseFactory($responseFactory); // Psr\Http\Message\ResponseFactoryInterface
+$config->setStreamFactory($streamFactory);     // Psr\Http\Message\StreamFactoryInterface
+```
+
+## Set everything before `new Apivalk()`
+
+`new Apivalk($configuration)` reads the trusted proxies, the PSR-17 factories and the controller factory once, in its constructor. Call `setTrustedProxies()`, `setResponseFactory()`, `setStreamFactory()` and `setControllerFactory()` before that; a later call has no effect on the instance you already built.
+
+## Trace id
+
+Every request `Apivalk::handle()` receives gets an `ApivalkTraceId`: a UUIDv7, created before the global middleware run. It is always generated, never taken from the client, so nobody can choose the id their request is logged under.
+
+- Controllers read it with `$request->getApivalkTraceId()`, routed middleware with `ApivalkContext::fromRequest($request)->getApivalkTraceId()`.
+- Global middleware and the exception handler, where there is no context, read it with `ApivalkTraceId::fromRequest($request)`.
+- The log lines of `Apivalk::handle()` and `run()` (unhandled throwable, failing exception handler, malformed request) carry it under the context key `apivalk_trace_id`. The JWKS warnings of `JwtAuthenticator` are about the key set, not one request, and don't.
+
+To send it back to the client, so support can match a complaint to the log lines, turn on the response header:
+
+```php
+$config->enableTraceIdInResponseHeaders();                  // X-Apivalk-Trace-Id
+$config->enableTraceIdInResponseHeaders('X-Request-Id');    // or a name of your choice
+```
+
+It is off by default. When on, every response carries it, the 404, 405, 500 and the 400 for a malformed request included.
+
+## Trusted Proxies
+
+Apivalk resolves the client IP once per request with `apivalk\apivalk\Util\IpResolver`. Controllers and middleware read it via `$request->getIp()` (`null` when it can't be resolved), and `IpRateLimit` uses it as its key. Which address counts as the client depends on whether you list trusted proxies.
+
+### Without trusted proxies (default, as in apivalk 3)
+
+The first **public** address in `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, `Client-IP` or `Forwarded` (`for=`) wins, in that order, otherwise a public `REMOTE_ADDR`. Private and reserved addresses are skipped, so a request from a private network without such headers has no IP.
+
+Any client can send those headers and so choose its own IP. Fine for development or when nothing depends on the IP; behind a load balancer and with IP based rate limits, list your proxies.
+
+### With trusted proxies
+
+```php
+$config->setTrustedProxies(['10.0.0.0/8', '2001:db8::/32', '203.0.113.7']);
+```
+
+Entries are IPv4 or IPv6 addresses or CIDR ranges. An invalid entry throws `InvalidArgumentException` right here, not on the first request.
+
+Then:
+
+- A request whose `REMOTE_ADDR` is **not** a trusted proxy is its own client: `REMOTE_ADDR` is the IP, every forwarding header is ignored.
+- A request from a trusted proxy is resolved from **`X-Forwarded-For` only**. It is read right to left, trusted proxies are skipped, and the first address that is not one of them is the client.
+- If every hop is a trusted proxy, the request started inside your network and the leftmost address is the client.
+- If an entry on the way is not a valid IP, the IP is `null`. Your proxies only append valid addresses, so that entry came from the client.
+- Private addresses count as clients in this mode.
+
+`REMOTE_ADDR` and the `X-Forwarded-For` entries are compared and returned in plain form: an IPv4-mapped IPv6 address (`::ffff:10.0.0.1`, what a dual-stack listener reports) is read as `10.0.0.1`, so a trusted `10.0.0.0/8` matches it, and a port some load balancers append to an entry (`203.0.113.9:5678`, `[2001:db8::1]:443`) is dropped. A `REMOTE_ADDR` in IPv4-mapped form is read as IPv4 without trusted proxies too.
+
+`CF-Connecting-IP`, `X-Real-IP`, `Client-IP` and `Forwarded` are not read in this mode. Behind Cloudflare, list [Cloudflare's IP ranges](https://www.cloudflare.com/ips/) (plus your own load balancer) as trusted proxies; Cloudflare appends the client to `X-Forwarded-For`.
+
+### Requests without an IP
+
+`IpRateLimit` keys on the IP as it is, so every request whose IP is `null` shares one bucket per rate limit. Make sure your proxy setup resolves an IP for real traffic, or key the limit on something else with a [custom rate limit](/routing/rate-limit#custom-rate-limits).
 
 ## Exception Handling
 
-You can provide a custom exception handler callable to format error responses.
+You can provide a custom exception handler callable, `callable(\Throwable, ServerRequestInterface): AbstractApivalkResponse`, as the second constructor argument. A handler that only takes the throwable works as well. Apivalk logs the throwable via the configured logger and returns whatever response the handler builds. The default, `ApivalkExceptionHandler::handle(...)`, returns a 500.
 
 ```php
 use apivalk\apivalk\ApivalkConfiguration;
@@ -98,8 +176,7 @@ use apivalk\apivalk\ApivalkExceptionHandler;
 
 $config = new ApivalkConfiguration(
     $router,
-    null,
-    [ApivalkExceptionHandler::class, 'handle']
+    ApivalkExceptionHandler::handle(...)
 );
 ```
 

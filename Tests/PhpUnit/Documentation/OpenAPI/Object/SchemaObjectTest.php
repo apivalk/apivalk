@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\SchemaObject;
 use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
 
-class SchemaObjectTest extends TestCase
+final class SchemaObjectTest extends TestCase
 {
     public function testSchemaObjectToArray(): void
     {
@@ -27,16 +28,16 @@ class SchemaObjectTest extends TestCase
         $this->assertArrayHasKey('pagination', $result['properties']);
         $this->assertEquals('string', $result['properties']['name']['type']);
         
-        $this->assertEquals('object', $schema->getType());
+        $this->assertSame('object', $schema->getType());
         $this->assertTrue($schema->isRequired());
         $this->assertCount(1, $schema->getProperties());
-        $this->assertNotNull($schema->getPagination());
+        $this->assertInstanceOf(Pagination::class, $schema->getPagination());
     }
 
     public function testSchemaObjectRendersSimpleArrayPropertyItems(): void
     {
-        $required = new SimpleArrayProperty('ids', 'Selected IDs', SimpleArrayProperty::TYPE_INT);
-        $optional = (new SimpleArrayProperty('tags', 'Labels', SimpleArrayProperty::TYPE_STRING))
+        $required = new SimpleArrayProperty('ids', 'Selected IDs', SimpleArrayItemTypeEnum::Int);
+        $optional = new SimpleArrayProperty('tags', 'Labels', SimpleArrayItemTypeEnum::String)
             ->setIsRequired(false);
 
         $schema = new SchemaObject('object', true, [$required, $optional]);

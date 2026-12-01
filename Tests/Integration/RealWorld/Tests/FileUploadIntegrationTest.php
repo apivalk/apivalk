@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\RealWorld\Tests;
 
-use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 use Tests\Integration\RealWorld\Customer\Document\Request\DocumentUploadRequest;
@@ -13,12 +13,12 @@ use Tests\Integration\RealWorld\Customer\Document\Request\DocumentUploadRequest;
  * Drives a real multipart request through the whole stack: routing, authentication, security, file validation
  * and the controller reading the upload from the file bag by its form field name.
  */
-class FileUploadIntegrationTest extends TestCase
+final class FileUploadIntegrationTest extends TestCase
 {
     use RequestTrait;
 
-    private const PATH = '/v1/api/customers/42/documents';
-    private const PDF_CONTENTS = '%PDF-1.7 integration test contents';
+    private const string PATH = '/v1/api/customers/42/documents';
+    private const string PDF_CONTENTS = '%PDF-1.7 integration test contents';
 
     /** @var string[] */
     private array $tmpFiles = [];
@@ -59,7 +59,7 @@ class FileUploadIntegrationTest extends TestCase
                 'detected_media_type' => 'application/pdf',
                 'contents_md5' => md5(self::PDF_CONTENTS),
             ],
-            $response->toArray()['data']
+            $this->json($response)['data']
         );
     }
 
@@ -93,8 +93,8 @@ class FileUploadIntegrationTest extends TestCase
 
         $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(
-            [['parameter' => 'file', 'message' => 'This field is required.', 'key' => ValidatorResult::FIELD_IS_REQUIRED]],
-            $response->toArray()['errors']
+            [['parameter' => 'file', 'message' => 'This field is required.', 'key' => ValidationErrorEnum::FieldIsRequired->value]],
+            $this->json($response)['errors']
         );
     }
 
@@ -115,8 +115,8 @@ class FileUploadIntegrationTest extends TestCase
 
         $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(
-            ValidatorResult::FILE_MEDIA_TYPE_IS_NOT_ALLOWED,
-            $response->toArray()['errors'][0]['key']
+            ValidationErrorEnum::FileMediaTypeIsNotAllowed->value,
+            $this->json($response)['errors'][0]['key']
         );
     }
 
@@ -136,8 +136,8 @@ class FileUploadIntegrationTest extends TestCase
 
         $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(
-            ValidatorResult::FILE_IS_LARGER_THAN_MAX_SIZE,
-            $response->toArray()['errors'][0]['key']
+            ValidationErrorEnum::FileIsLargerThanMaxSize->value,
+            $this->json($response)['errors'][0]['key']
         );
     }
 
@@ -162,8 +162,8 @@ class FileUploadIntegrationTest extends TestCase
 
         $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(
-            ValidatorResult::FILE_IS_LARGER_THAN_MAX_SIZE,
-            $response->toArray()['errors'][0]['key']
+            ValidationErrorEnum::FileIsLargerThanMaxSize->value,
+            $this->json($response)['errors'][0]['key']
         );
     }
 
@@ -180,7 +180,7 @@ class FileUploadIntegrationTest extends TestCase
         );
 
         $this->assertSame(422, $response->getStatusCode());
-        $this->assertSame('document_type', $response->toArray()['errors'][0]['parameter']);
+        $this->assertSame('document_type', $this->json($response)['errors'][0]['parameter']);
     }
 
     public function testUpload_withoutToken_returns401(): void

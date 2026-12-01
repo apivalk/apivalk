@@ -11,6 +11,7 @@ class BinaryProperty extends AbstractProperty
     private ?int $maxLength = null;
     private ?string $pattern = null;
 
+    #[\Override]
     public function getType(): string
     {
         return 'string';
@@ -21,6 +22,7 @@ class BinaryProperty extends AbstractProperty
         return 'binary';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'string';
@@ -74,6 +76,7 @@ class BinaryProperty extends AbstractProperty
         return $this->pattern;
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [

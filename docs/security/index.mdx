@@ -3,7 +3,7 @@ title: "Overview"
 description: "Apivalk features a robust, OpenAPI-compliant security and authorization system."
 ---
 
-The security system in Apivalk is designed to be extensible, type-safe, and fully compatible with OpenAPI 3.0 standards. It handles everything from identifying the requester to enforcing granular permissions via scopes.
+The security system in Apivalk is designed to be extensible, type-safe, and fully compatible with OpenAPI 3.2 standards. It handles everything from identifying the requester to enforcing granular permissions via scopes.
 
 ## Core Concepts
 
@@ -23,7 +23,7 @@ The security layer consists of four main pillars:
 
 ## Route Security Levels
 
-Apivalk supports three levels of route security. The level is determined by whether a `RouteAuthorization` is present and what scopes/permissions it requires.
+Apivalk supports four levels of route security. The level is determined by whether a `RouteAuthorization` is present and what scopes/permissions it requires.
 
 ### 1. Public Route (No Authentication)
 
@@ -80,15 +80,17 @@ use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Security\RouteAuthorization;
 
 $configuration->addSecurityScheme(
-    SecuritySchemeObject::http('BearerAuth', 'bearer', 'Internal tooling token', 'JWT', 'internal-tools')
+    SecuritySchemeObject::http('InternalTools', 'bearer', 'Internal tooling token', 'JWT', 'internal-tools')
 );
 
 $route = Route::post('/admin/exports')
     ->description('Trigger an export')
     ->routeAuthorization(
-        new RouteAuthorization('BearerAuth', ['admin'], ['admin:export:create'], 'internal-tools')
+        new RouteAuthorization('InternalTools', ['admin'], ['admin:export:create'])
     );
 ```
+
+Use a scheme of its own for this, next to `BearerAuth`: the audiences apply to every route that references the scheme, and registering a second scheme under an existing name throws a `LogicException`.
 
 ### Connection to OpenAPI
 
@@ -126,7 +128,7 @@ $authenticator = new JwtAuthenticator(
     'my-api-audience'
 );
 
-$configuration->addMiddleware(new AuthenticationMiddleware($authenticator));
+$configuration->getMiddlewareStack()->add(new AuthenticationMiddleware($authenticator));
 ```
 
 ### 2. Security Middleware
@@ -138,10 +140,10 @@ The [Security Middleware](/middleware/security) enforces the scopes defined on y
 ```php
 use apivalk\apivalk\Middleware\SecurityMiddleware;
 
-$configuration->addMiddleware(new SecurityMiddleware($configuration->getSecuritySchemes()));
+$configuration->getMiddlewareStack()->add(new SecurityMiddleware($configuration->getSecuritySchemes()));
 ```
 
-### Full Example: All Three Security Levels
+### Full Example: All Four Security Levels
 
 Here is how you would define routes with different security requirements:
 
@@ -164,11 +166,11 @@ $scopedRoute = Route::post('/orders')
         new RouteAuthorization('BearerAuth', ['order'], ['order:create'])
     );
 
-// AUDIENCE-RESTRICTED: the "BearerAuth" scheme only accepts tokens issued for 'internal-tools'
+// AUDIENCE-RESTRICTED: the "InternalTools" scheme only accepts tokens issued for 'internal-tools'
 $internalRoute = Route::post('/admin/exports')
     ->description('Trigger an export')
     ->routeAuthorization(
-        new RouteAuthorization('BearerAuth', ['admin'], ['admin:export:create'])
+        new RouteAuthorization('InternalTools', ['admin'], ['admin:export:create'])
     );
 ```
 

@@ -1,30 +1,30 @@
 ---
 title: "Write a custom middleware"
-description: "Implement MiddlewareInterface, understand the onion execution order, and know when to choose middleware over a controller decorator."
+description: "Implement PSR-15 middleware, pick the right stack, understand the onion execution order, and know when to choose middleware over a controller decorator."
 ---
 
-A middleware in Apivalk is any class implementing `MiddlewareInterface`. It sits in the `MiddlewareStack` between the router and the controller, gets a typed request + the resolved controller + a `$next` callable, and must return an `AbstractApivalkResponse`.
+A middleware in Apivalk is any [PSR-15](https://www.php-fig.org/psr/psr-15/) middleware: a class implementing `Psr\Http\Server\MiddlewareInterface`. It gets the PSR-7 request and a handler for the rest of the pipeline, and returns a PSR-7 response. Third-party PSR-15 middleware plugs in the same way.
 
 ## The contract
 
 ```php
-namespace apivalk\apivalk\Middleware;
+namespace Psr\Http\Server;
 
 interface MiddlewareInterface
 {
     public function process(
-        ApivalkRequestInterface $request,
-        AbstractApivalkController $controller,
-        callable $next
-    ): AbstractApivalkResponse;
+        ServerRequestInterface $request,
+        RequestHandlerInterface $handler
+    ): ResponseInterface;
 }
 ```
 
-Three things to know:
+Four things to know:
 
-1. **Call `$next($request)` exactly once** to continue the pipeline. Return its value (or a wrapper) to the caller.
-2. **Short-circuit by returning a response without calling `$next`.** That's how auth, rate limit, validation failures, feature flags, etc. bail out.
-3. **The stack is onion-shaped.** Middlewares added last wrap the controller innermost. See the order rules below.
+1. **Call `$handler->handle($request)` exactly once** to continue the pipeline. Return its response (or a modified copy) to the caller.
+2. **Short-circuit by returning a response without calling the handler.** That's how auth, rate limit, validation failures, feature flags, etc. bail out.
+3. **The stack is onion-shaped.** The first middleware you add sees the request first and the response last. See the order rules below.
+4. **Pick the stack.** `getMiddlewareStack()` runs after routing, around the controller, and gives you `ApivalkContext::fromRequest($request)`: the route, the controller class, the typed request and `respond()` for typed responses. `getGlobalMiddlewareStack()` runs before routing for every request, 404, 405 and 500 included, and has no `ApivalkContext`.
 
 ## Example: log request + response
 
@@ -35,37 +35,32 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
-use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
-use apivalk\apivalk\Middleware\MiddlewareInterface;
+use apivalk\apivalk\Http\ApivalkContext;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
-final class AccessLogMiddleware implements MiddlewareInterface
+final readonly class AccessLogMiddleware implements MiddlewareInterface
 {
-    /** @var LoggerInterface */
-    private $logger;
-
-    public function __construct(LoggerInterface $logger)
+    public function __construct(private LoggerInterface $logger)
     {
-        $this->logger = $logger;
     }
 
-    public function process(
-        ApivalkRequestInterface $request,
-        AbstractApivalkController $controller,
-        callable $next
-    ): AbstractApivalkResponse {
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
         $startedAt = \microtime(true);
+        $context = ApivalkContext::fromRequest($request);
 
-        $response = $next($request);
+        $response = $handler->handle($request);
 
         $this->logger->info('apivalk.request', [
-            'method'      => $request->getMethod()->getName(),
-            'controller'  => \get_class($controller),
-            'status'      => $response::getStatusCode(),
+            'method' => $request->getMethod(),
+            'controller' => $context->getControllerClass(),
+            'status' => $response->getStatusCode(),
             'duration_ms' => (int)((\microtime(true) - $startedAt) * 1000),
-            'identity'    => $request->getAuthIdentity()->isAuthenticated() ? 'user' : 'guest',
+            'identity' => $context->getRequest()->getAuthIdentity()->isAuthenticated() ? 'user' : 'guest',
         ]);
 
         return $response;
@@ -82,74 +77,68 @@ $configuration->getMiddlewareStack()->add(new AccessLogMiddleware($logger));
 ## Example: short-circuit feature flag
 
 ```php
-final class FeatureFlagMiddleware implements MiddlewareInterface
+final readonly class FeatureFlagMiddleware implements MiddlewareInterface
 {
-    /** @var FeatureFlagService */
-    private $flags;
-
-    public function __construct(FeatureFlagService $flags)
+    public function __construct(private FeatureFlagService $flags)
     {
-        $this->flags = $flags;
     }
 
-    public function process(
-        ApivalkRequestInterface $request,
-        AbstractApivalkController $controller,
-        callable $next
-    ): AbstractApivalkResponse {
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $context = ApivalkContext::fromRequest($request);
+
         // e.g. only let traffic through when a flag is on
-        if (!$this->flags->isEnabled('new_api', $request->getAuthIdentity())) {
-            return new NotFoundApivalkResponse();
+        if (!$this->flags->isEnabled('new_api', $context->getRequest()->getAuthIdentity())) {
+            return $context->respond(new NotFoundApivalkResponse());
         }
 
-        return $next($request);
+        return $handler->handle($request);
     }
 }
 ```
 
-Returning without calling `$next()` stops the pipeline. Everything *outside* this middleware still runs on the response — notably, the `MiddlewareStack` still appends `Content-Language` and (if applicable) `X-RateLimit-*` headers after all middlewares return.
+Returning without calling the handler stops the pipeline. Everything *outside* this middleware still runs on the response. Notably, Apivalk still adds the `X-RateLimit-*` headers (if applicable) once the middleware stack returns, and `Content-Language` to every response.
 
-## Example: mutate the request
+## Example: request id in the global stack
 
 ```php
 final class RequestIdMiddleware implements MiddlewareInterface
 {
-    public function process(
-        ApivalkRequestInterface $request,
-        AbstractApivalkController $controller,
-        callable $next
-    ): AbstractApivalkResponse {
-        if (!$request->header()->has('X-Request-Id')) {
-            // You'd typically set this on a logger/context store, not on the bag directly —
-            // ParameterBag is read-mostly in Apivalk.
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $requestId = $request->getHeaderLine('X-Request-Id');
+        if ($requestId === '') {
+            $requestId = \bin2hex(\random_bytes(8));
+            $request = $request->withHeader('X-Request-Id', $requestId);
         }
 
-        $response = $next($request);
-
-        $response->addHeaders(['X-Request-Id' => \bin2hex(\random_bytes(8))]);
-
-        return $response;
+        return $handler->handle($request)->withHeader('X-Request-Id', $requestId);
     }
 }
 ```
 
-Middlewares are the right place to stamp correlation IDs onto outbound responses, because they're the only layer that sees every response uniformly.
+```php
+$configuration->getGlobalMiddlewareStack()->add(new RequestIdMiddleware());
+```
+
+The global stack sees every response, 404, 405 and 500 included, so it's the right place to stamp correlation IDs. The typed request is built after the global stack, so the controller reads the id as `$request->header()->X_REQUEST_ID` (header bag keys are upper case, `-` becomes `_`). In the routed stack the typed request already exists: a `withHeader()` there does not reach its header bag. The controller reads such changes from `$request->getServerRequest()`, the PSR-7 request after every middleware, or you change the typed request from `ApivalkContext::fromRequest($request)->getRequest()`.
 
 ## Order rules
 
-`MiddlewareStack::handle()` reverses the list internally, so the **last** middleware you `add()` is the **innermost** layer (closest to the controller). Practical consequences:
+In each stack the **first** middleware you `add()` is the **outermost** layer and the **last** one is the innermost (closest to the controller). The whole global stack wraps the routed stack. Practical consequences:
 
 - **Authentication → Security.** Add `AuthenticationMiddleware` before `SecurityMiddleware`, so the identity is populated before `SecurityMiddleware` reads it.
 - **Rate limit early.** Add `RateLimitMiddleware` early so 429s don't do expensive work. You still want it *after* any middleware that sets the identity if your `RateLimitInterface::getKey()` reads identity.
 - **Validate last.** `RequestValidationMiddleware` touches the actual request body and should be closest to the controller.
-- **Cross-cutting observability (log, request id, metrics).** Add first — they wrap everything, see both entry and exit of the whole stack.
+- **Cross-cutting observability (log, request id, metrics).** Add first, they wrap everything and see both entry and exit of the whole stack. Put them in the global stack if they must see 404, 405 and 500 too.
 
 Recommended default order:
 
 ```php
+$configuration->getGlobalMiddlewareStack()->add(new RequestIdMiddleware());   // sees every request
+
 $stack = $configuration->getMiddlewareStack();
-$stack->add(new AccessLogMiddleware($logger));              // outermost
-$stack->add(new RequestIdMiddleware());
+$stack->add(new AccessLogMiddleware($logger));              // outermost of the routed stack
 $stack->add(new AuthenticationMiddleware($authenticator));
 $stack->add(new SecurityMiddleware($configuration->getSecuritySchemes()));
 $stack->add(new RateLimitMiddleware($cache));

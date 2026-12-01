@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\OpenAPI\Object;
 
-use apivalk\apivalk\Http\Method\DeleteMethod;
-use apivalk\apivalk\Http\Method\GetMethod;
-use apivalk\apivalk\Http\Method\MethodInterface;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Security\RouteAuthorization;
 
@@ -19,53 +17,25 @@ use apivalk\apivalk\Security\RouteAuthorization;
  */
 class OperationObject implements ObjectInterface
 {
-    /** @var TagObject[] */
-    private array $tags;
-    private ?string $summary;
-    private ?string $description;
-    private ?string $operationId;
-    /** @var ParameterObject[] */
-    private array $parameters;
-    private ?RequestBodyObject $requestBody;
-    /** @var ResponseObject[] */
-    private array $responses;
-    private ?RouteAuthorization $routeAuthorization;
-    private MethodInterface $method;
-
     /**
-     * @param MethodInterface $method
      * @param TagObject[] $tags
-     * @param string|null $summary
-     * @param string|null $description
-     * @param string|null $operationId
      * @param ParameterObject[] $parameters
-     * @param RequestBodyObject|null $requestBody
      * @param ResponseObject[] $responses
-     * @param RouteAuthorization|null $routeAuthorization
      */
     public function __construct(
-        MethodInterface $method,
-        array $tags = [],
-        ?string $summary = null,
-        ?string $description = null,
-        ?string $operationId = null,
-        array $parameters = [],
-        ?RequestBodyObject $requestBody = null,
-        array $responses = [],
-        ?RouteAuthorization $routeAuthorization
+        private readonly HttpMethodEnum $method,
+        private readonly array $tags,
+        private readonly ?string $summary,
+        private readonly ?string $description,
+        private readonly ?string $operationId,
+        private readonly array $parameters,
+        private readonly ?RequestBodyObject $requestBody,
+        private readonly array $responses,
+        private readonly ?RouteAuthorization $routeAuthorization
     ) {
-        $this->method = $method;
-        $this->tags = $tags;
-        $this->summary = $summary;
-        $this->description = $description;
-        $this->operationId = $operationId;
-        $this->parameters = $parameters;
-        $this->requestBody = $requestBody;
-        $this->responses = $responses;
-        $this->routeAuthorization = $routeAuthorization;
     }
 
-    public function getMethod(): MethodInterface
+    public function getMethod(): HttpMethodEnum
     {
         return $this->method;
     }
@@ -133,6 +103,7 @@ class OperationObject implements ObjectInterface
      *     x-scopes: string[]
      * }
      */
+    #[\Override]
     public function toArray(): array
     {
         $parameters = [];
@@ -142,7 +113,7 @@ class OperationObject implements ObjectInterface
             // `?status=a&status=b` for a parameter the server reads as `?status=a,b`.
             $parameters[] = array_filter(
                 $parameter->toArray(),
-                static fn($value) => $value !== null
+                static fn($value): bool => $value !== null
             );
         }
 
@@ -156,11 +127,11 @@ class OperationObject implements ObjectInterface
         $permissions = [];
         $scopes = [];
 
-        if ($this->routeAuthorization !== null) {
-            $securities[] = (new SecurityRequirementObject(
+        if ($this->routeAuthorization instanceof RouteAuthorization) {
+            $securities[] = new SecurityRequirementObject(
                 $this->routeAuthorization->getSecuritySchemeName(),
                 $this->routeAuthorization->getRequiredScopes()
-            ))->toArray();
+            )->toArray();
 
             $permissions = $this->routeAuthorization->getRequiredPermissions();
             $scopes = $this->routeAuthorization->getRequiredScopes();
@@ -179,8 +150,8 @@ class OperationObject implements ObjectInterface
             'parameters' => $parameters,
             'requestBody' =>
                 $this->requestBody instanceof RequestBodyObject
-                && !$this->method instanceof GetMethod
-                && !$this->method instanceof DeleteMethod ? array_filter(
+                && $this->method !== HttpMethodEnum::Get
+                && $this->method !== HttpMethodEnum::Delete ? array_filter(
                     $this->requestBody->toArray()
                 ) : null,
             'responses' => $responses,

@@ -9,9 +9,9 @@ use apivalk\apivalk\Documentation\Property\Validator\BooleanValidator;
 use apivalk\apivalk\Documentation\Property\BooleanProperty;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class BooleanValidatorTest extends TestCase
+final class BooleanValidatorTest extends TestCase
 {
-    public function testBooleanValidator()
+    public function testBooleanValidator(): void
     {
         $property = new BooleanProperty('test', '', true);
         $validator = new BooleanValidator($property);

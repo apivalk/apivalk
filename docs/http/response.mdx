@@ -22,11 +22,8 @@ use apivalk\apivalk\Documentation\Property\StringProperty;
 
 class GetPetResponse extends AbstractApivalkResponse
 {
-    private $pet;
-
-    public function __construct(array $pet)
+    public function __construct(private array $pet)
     {
-        $this->pet = $pet;
     }
 
     public static function getStatusCode(): int
@@ -93,17 +90,19 @@ $response->setHeaders([
 $response->addHeaders(['APP-ID' => '213']);
 ```
 
+`setHeaders()` replaces every header set before, `addHeaders()` adds or overwrites single ones. On JSON responses the `Responder` always sets `Content-Type: application/json`, so a `Content-Type` of your own is overwritten. Use a `FileApivalkResponse` for other content types.
+
 ### Automatic Rate Limit Headers
 
-When the [Rate Limit Middleware](/middleware/rate-limit) is active, Apivalk automatically appends rate limit information to the response headers. This ensures that clients are always aware of their current quota and remaining requests.
+When the [Rate Limit Middleware](/middleware/rate-limit) is active and the route has a rate limit, Apivalk automatically appends rate limit information to the response headers. This ensures that clients are always aware of their current quota and remaining requests. The headers go on every response that passed the middleware, error responses from later middleware or the controller included.
 
 The following headers are automatically added:
 
 * `X-RateLimit-Limit`: The maximum number of requests allowed in the current window.
-* `X-RateLimit-Remaining`: The number of requests left for the current window.
-* `X-RateLimit-Reset`: The time at which the current rate limit window resets (UTC timestamp).
+* `X-RateLimit-Remaining`: The number of requests left for the current window, never below 0.
+* `X-RateLimit-Reset`: The time at which the current rate limit window resets (Unix timestamp in seconds). Left out when the cache reports no expiry.
 
-If the rate limit is exceeded (429 Too Many Requests), the `Retry-After` header is also included.
+If the rate limit is exceeded (429 Too Many Requests), the `Retry-After` header is also included, as the number of seconds to wait.
 
 ## Pagination
 
@@ -137,7 +136,7 @@ return FileApivalkResponse::fromContent($csv, 'export.csv', 'text/csv');
 return new FileApivalkResponse($stream, 'backup.zip', 'application/zip');
 ```
 
-Mime detection uses `ext-fileinfo` and sniffs the content, not the extension. CSV and JSON files are detected as `text/plain`, so pass the mime type explicitly for those.
+Mime detection uses `ext-fileinfo` and sniffs the content, not the extension. CSV files are detected as `text/plain`, and the result for other text formats such as JSON depends on the installed libmagic, so pass the mime type explicitly for those. When detection fails, the type is `application/octet-stream`.
 
 The response sets `Content-Type`, `Content-Disposition` (RFC 6266, UTF-8 file names supported), `X-Content-Type-Options: nosniff` and, when the stream size is known, `Content-Length`. The status code is `200`.
 
@@ -159,10 +158,12 @@ final class InvoicePdfResponse extends FileApivalkResponse
 
 ## Rendering
 
-The `JsonRenderer` is the default renderer. It takes the array from `toArray()` and converts it to a JSON string, handling headers and status codes automatically.
+The `Responder` (`$apivalk->getResponder()`) turns a typed response into a PSR-7 response. It JSON-encodes the array from `toArray()`, appends the `pagination` block when one is attached, and sets the status code, your headers and `Content-Type: application/json`. Invalid UTF-8 in the body, e.g. client input echoed in a validation error, is replaced with U+FFFD instead of failing the response.
 
-`$apivalk->getRenderer()` routes `FileApivalkResponse` to the `FileStreamRenderer` and everything else to the renderer from your configuration. Error responses on a download route (404, 401, 422, ...) therefore still render as JSON.
+A `204` or `304`, such as `DeletedApivalkResponse`, goes out without a body and without `Content-Type`, as RFC 9110 requires. Its own headers are kept.
 
-If anything was output before the file (a notice, a BOM, a debug `echo`), the `FileStreamRenderer` throws a `LogicException` instead of sending a corrupt download. The stream is closed either way.
+A `FileApivalkResponse` keeps its own stream and headers instead. Error responses on a download route (404, 401, 422, ...) are ordinary responses and therefore still go out as JSON.
+
+`run()` sends the PSR-7 response through the `SapiEmitter`, which writes the body in 8 KB chunks. If anything was output before (a notice, a BOM, a debug `echo`), it throws a `LogicException` instead of sending a corrupt response. The body stream is closed either way. A response header replaces a header PHP already queued under the same name, except `Set-Cookie`: cookies set with `setcookie()` or `session_start()` go out next to the response's own.
 
 If output buffering is active (`ob_start()`), the whole file ends up in the buffer before it is sent. Disable it for download routes when serving large files.

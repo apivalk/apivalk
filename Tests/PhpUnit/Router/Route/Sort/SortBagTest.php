@@ -8,7 +8,7 @@ use apivalk\apivalk\Router\Route\Sort\Sort;
 use apivalk\apivalk\Router\Route\Sort\SortBag;
 use PHPUnit\Framework\TestCase;
 
-class SortBagTest extends TestCase
+final class SortBagTest extends TestCase
 {
     public function testSetAndGet(): void
     {

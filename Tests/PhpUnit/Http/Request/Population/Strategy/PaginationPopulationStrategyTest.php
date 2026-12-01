@@ -12,19 +12,22 @@ use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
 use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 use apivalk\apivalk\Http\Request\Population\Strategy\PaginationPopulationStrategy;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
+use apivalk\apivalk\Router\Route\Pagination\PaginationTypeEnum;
 use apivalk\apivalk\Router\Route\Route;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class PaginationPopulationStrategyTest extends TestCase
+final class PaginationPopulationStrategyTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        unset($_GET['page'], $_GET['per_page'], $_GET['limit'], $_GET['offset']);
-    }
+    /** @var array<string, mixed> */
+    private array $query = [];
 
-    protected function tearDown(): void
+    /** @var array<string, string> */
+    private array $serverParams = [];
+
+    private function serverRequest(): ServerRequest
     {
-        unset($_GET['page'], $_GET['per_page'], $_GET['limit'], $_GET['offset']);
+        return new ServerRequest('GET', '/', [], null, '1.1', $this->serverParams)->withQueryParams($this->query);
     }
 
     public function testNoPaginationOnRouteLeavesPaginatorNull(): void
@@ -33,39 +36,39 @@ class PaginationPopulationStrategyTest extends TestCase
 
         $request = $this->makeRequest();
         $strategy = new PaginationPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertNull($request->paginator());
+        $this->assertNull($request->paginator());
     }
 
     public function testPagePaginatorIsCreatedForPageType(): void
     {
-        $_GET['page'] = '2';
-        $_GET['per_page'] = '10';
+        $this->query['page'] = '2';
+        $this->query['per_page'] = '10';
 
         $route = Route::get('/api/v1/animals');
-        $route->pagination(new Pagination(Pagination::TYPE_PAGE, 100));
+        $route->pagination(new Pagination(PaginationTypeEnum::Page, 100));
 
         $request = $this->makeRequest();
         $strategy = new PaginationPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertInstanceOf(PagePaginator::class, $request->paginator());
+        $this->assertInstanceOf(PagePaginator::class, $request->paginator());
     }
 
     public function testOffsetPaginatorIsCreatedForOffsetType(): void
     {
-        $_GET['limit'] = '20';
-        $_GET['offset'] = '40';
+        $this->query['limit'] = '20';
+        $this->query['offset'] = '40';
 
         $route = Route::get('/api/v1/animals');
-        $route->pagination(new Pagination(Pagination::TYPE_OFFSET, 100));
+        $route->pagination(new Pagination(PaginationTypeEnum::Offset, 100));
 
         $request = $this->makeRequest();
         $strategy = new PaginationPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertInstanceOf(OffsetPaginator::class, $request->paginator());
+        $this->assertInstanceOf(OffsetPaginator::class, $request->paginator());
     }
 
     private function makeRequest(): AbstractApivalkRequest

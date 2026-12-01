@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\ContactObject;
 
-class ContactObjectTest extends TestCase
+final class ContactObjectTest extends TestCase
 {
     public function testToArray(): void
     {
@@ -20,8 +20,8 @@ class ContactObjectTest extends TestCase
         ];
 
         $this->assertEquals($expected, $contact->toArray());
-        $this->assertEquals('Name', $contact->getName());
-        $this->assertEquals('https://example.com', $contact->getUrl());
-        $this->assertEquals('test@example.com', $contact->getEmail());
+        $this->assertSame('Name', $contact->getName());
+        $this->assertSame('https://example.com', $contact->getUrl());
+        $this->assertSame('test@example.com', $contact->getEmail());
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 
+use apivalk\apivalk\Documentation\Property\FloatFormatEnum;
+use apivalk\apivalk\Documentation\Property\IntegerFormatEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\BinaryProperty;
 use apivalk\apivalk\Documentation\Property\BooleanProperty;
@@ -25,7 +27,7 @@ use apivalk\apivalk\Documentation\Property\Validator\IntegerValidator;
 use apivalk\apivalk\Documentation\Property\Validator\FloatValidator;
 use apivalk\apivalk\Documentation\Property\Validator\BooleanValidator;
 
-class PropertySerializerTest extends TestCase
+final class PropertySerializerTest extends TestCase
 {
     public function testStringProperty(): void
     {
@@ -41,14 +43,14 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(StringProperty::class, $restored);
-        $this->assertEquals('name', $restored->getPropertyName());
-        $this->assertEquals('User name', $restored->getPropertyDescription());
-        $this->assertEquals('John', $restored->getDefault());
-        $this->assertEquals(2, $restored->getMinLength());
-        $this->assertEquals(50, $restored->getMaxLength());
-        $this->assertEquals('^[a-zA-Z]+$', $restored->getPattern());
+        $this->assertSame('name', $restored->getPropertyName());
+        $this->assertSame('User name', $restored->getPropertyDescription());
+        $this->assertSame('John', $restored->getDefault());
+        $this->assertSame(2, $restored->getMinLength());
+        $this->assertSame(50, $restored->getMaxLength());
+        $this->assertSame('^[a-zA-Z]+$', $restored->getPattern());
         $this->assertTrue($restored->isRequired());
-        $this->assertEquals('Jane', $restored->getExample());
+        $this->assertSame('Jane', $restored->getExample());
     }
 
     public function testEnumProperty(): void
@@ -62,12 +64,12 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(EnumProperty::class, $restored);
-        $this->assertEquals('status', $restored->getPropertyName());
-        $this->assertEquals('Contract status', $restored->getPropertyDescription());
+        $this->assertSame('status', $restored->getPropertyName());
+        $this->assertSame('Contract status', $restored->getPropertyDescription());
         $this->assertEquals(['active', 'inactive', 'pending'], $restored->getEnums());
-        $this->assertEquals('active', $restored->getDefault());
+        $this->assertSame('active', $restored->getDefault());
         $this->assertFalse($restored->isRequired());
-        $this->assertEquals('inactive', $restored->getExample());
+        $this->assertSame('inactive', $restored->getExample());
     }
 
     public function testDateProperty(): void
@@ -80,10 +82,10 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(DateProperty::class, $restored);
-        $this->assertEquals('birthdate', $restored->getPropertyName());
-        $this->assertEquals('2000-01-01', $restored->getDefault());
-        $this->assertEquals('date', $restored->getFormat());
-        $this->assertEquals('1990-05-15', $restored->getExample());
+        $this->assertSame('birthdate', $restored->getPropertyName());
+        $this->assertSame('2000-01-01', $restored->getDefault());
+        $this->assertSame('date', $restored->getFormat());
+        $this->assertSame('1990-05-15', $restored->getExample());
     }
 
     public function testDateTimeProperty(): void
@@ -96,10 +98,10 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(DateTimeProperty::class, $restored);
-        $this->assertEquals('createdAt', $restored->getPropertyName());
-        $this->assertEquals('2024-01-01T00:00:00Z', $restored->getDefault());
-        $this->assertEquals('date-time', $restored->getFormat());
-        $this->assertEquals('2024-06-15T12:30:00+02:00', $restored->getExample());
+        $this->assertSame('createdAt', $restored->getPropertyName());
+        $this->assertSame('2024-01-01T00:00:00Z', $restored->getDefault());
+        $this->assertSame('date-time', $restored->getFormat());
+        $this->assertSame('2024-06-15T12:30:00+02:00', $restored->getExample());
     }
 
     public function testByteProperty(): void
@@ -114,12 +116,12 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(ByteProperty::class, $restored);
-        $this->assertEquals('payload', $restored->getPropertyName());
-        $this->assertEquals('dGVzdA==', $restored->getDefault());
-        $this->assertEquals(4, $restored->getMinLength());
-        $this->assertEquals(1024, $restored->getMaxLength());
-        $this->assertEquals('^[A-Za-z0-9+/=]+$', $restored->getPattern());
-        $this->assertEquals('byte', $restored->getFormat());
+        $this->assertSame('payload', $restored->getPropertyName());
+        $this->assertSame('dGVzdA==', $restored->getDefault());
+        $this->assertSame(4, $restored->getMinLength());
+        $this->assertSame(1024, $restored->getMaxLength());
+        $this->assertSame('^[A-Za-z0-9+/=]+$', $restored->getPattern());
+        $this->assertSame('byte', $restored->getFormat());
     }
 
     public function testBinaryProperty(): void
@@ -134,17 +136,17 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(BinaryProperty::class, $restored);
-        $this->assertEquals('file', $restored->getPropertyName());
-        $this->assertEquals('binary_data', $restored->getDefault());
-        $this->assertEquals(1, $restored->getMinLength());
-        $this->assertEquals(2048, $restored->getMaxLength());
-        $this->assertEquals('^.+$', $restored->getPattern());
-        $this->assertEquals('binary', $restored->getFormat());
+        $this->assertSame('file', $restored->getPropertyName());
+        $this->assertSame('binary_data', $restored->getDefault());
+        $this->assertSame(1, $restored->getMinLength());
+        $this->assertSame(2048, $restored->getMaxLength());
+        $this->assertSame('^.+$', $restored->getPattern());
+        $this->assertSame('binary', $restored->getFormat());
     }
 
     public function testIntegerPropertyInt32(): void
     {
-        $property = new IntegerProperty('age', 'User age', IntegerProperty::FORMAT_INT32);
+        $property = new IntegerProperty('age', 'User age', IntegerFormatEnum::Int32);
         $property->setMinimumValue(0)
             ->setMaximumValue(150)
             ->setIsExclusiveMinimum(true)
@@ -155,10 +157,10 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(IntegerProperty::class, $restored);
-        $this->assertEquals('age', $restored->getPropertyName());
-        $this->assertEquals('int32', $restored->getFormat());
-        $this->assertEquals(0, $restored->getMinimumValue());
-        $this->assertEquals(150, $restored->getMaximumValue());
+        $this->assertSame('age', $restored->getPropertyName());
+        $this->assertSame(IntegerFormatEnum::Int32, $restored->getFormat());
+        $this->assertSame(0, $restored->getMinimumValue());
+        $this->assertSame(150, $restored->getMaximumValue());
         $this->assertTrue($restored->isExclusiveMinimum());
         $this->assertFalse($restored->isExclusiveMaximum());
         $this->assertEquals('25', $restored->getExample());
@@ -172,7 +174,7 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(IntegerProperty::class, $restored);
-        $this->assertEquals('int64', $restored->getFormat());
+        $this->assertSame(IntegerFormatEnum::Int64, $restored->getFormat());
         $this->assertNull($restored->getMinimumValue());
         $this->assertNull($restored->getMaximumValue());
         $this->assertNull($restored->isExclusiveMinimum());
@@ -181,7 +183,7 @@ class PropertySerializerTest extends TestCase
 
     public function testFloatPropertyFloat(): void
     {
-        $property = new FloatProperty('price', 'Product price', FloatProperty::FORMAT_FLOAT);
+        $property = new FloatProperty('price', 'Product price', FloatFormatEnum::Float);
         $property->setMinimumValue(0.01)
             ->setMaximumValue(9999.99)
             ->setIsExclusiveMinimum(false)
@@ -192,10 +194,10 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(FloatProperty::class, $restored);
-        $this->assertEquals('price', $restored->getPropertyName());
-        $this->assertEquals('float', $restored->getFormat());
-        $this->assertEquals(0.01, $restored->getMinimumValue());
-        $this->assertEquals(9999.99, $restored->getMaximumValue());
+        $this->assertSame('price', $restored->getPropertyName());
+        $this->assertSame(FloatFormatEnum::Float, $restored->getFormat());
+        $this->assertEqualsWithDelta(0.01, $restored->getMinimumValue(), PHP_FLOAT_EPSILON);
+        $this->assertEqualsWithDelta(9999.99, $restored->getMaximumValue(), PHP_FLOAT_EPSILON);
         $this->assertFalse($restored->isExclusiveMinimum());
         $this->assertTrue($restored->isExclusiveMaximum());
         $this->assertEquals('19.99', $restored->getExample());
@@ -209,7 +211,7 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(FloatProperty::class, $restored);
-        $this->assertEquals('double', $restored->getFormat());
+        $this->assertSame(FloatFormatEnum::Double, $restored->getFormat());
     }
 
     public function testBooleanProperty(): void
@@ -221,9 +223,9 @@ class PropertySerializerTest extends TestCase
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertInstanceOf(BooleanProperty::class, $restored);
-        $this->assertEquals('active', $restored->getPropertyName());
+        $this->assertSame('active', $restored->getPropertyName());
         $this->assertTrue($restored->getDefault());
-        $this->assertEquals('true', $restored->getExample());
+        $this->assertSame('true', $restored->getExample());
     }
 
     public function testJsonRoundTrip(): void
@@ -238,7 +240,7 @@ class PropertySerializerTest extends TestCase
 
         $this->assertInstanceOf(EnumProperty::class, $restored);
         $this->assertEquals(['active', 'inactive'], $restored->getEnums());
-        $this->assertEquals('active', $restored->getDefault());
+        $this->assertSame('active', $restored->getDefault());
     }
 
     public function testUnknownClassThrowsException(): void
@@ -266,98 +268,118 @@ class PropertySerializerTest extends TestCase
     {
         $property = new StringProperty('test', 'Test');
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(StringValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(StringValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForEnum(): void
     {
         $property = new EnumProperty('test', 'Test', ['a', 'b']);
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(EnumValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(EnumValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForDate(): void
     {
         $property = new DateProperty('test', 'Test');
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(DateValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(DateValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForDateTime(): void
     {
         $property = new DateTimeProperty('test', 'Test');
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(DateTimeValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(DateTimeValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForByte(): void
     {
         $property = new ByteProperty('test', 'Test');
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(ByteValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(ByteValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForBinary(): void
     {
         $property = new BinaryProperty('test', 'Test');
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(BinaryValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(BinaryValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForInteger(): void
     {
         $property = new IntegerProperty('test', 'Test');
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(IntegerValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(IntegerValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForFloat(): void
     {
         $property = new FloatProperty('test', 'Test');
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(FloatValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(FloatValidator::class, array_first($restored->getValidators()));
     }
 
     public function testDeserializeRestoresValidatorsForBoolean(): void
     {
         $property = new BooleanProperty('test', 'Test', false);
         $property->init();
+
         $data = PropertySerializer::serialize($property);
         $restored = PropertySerializer::deserialize($data);
 
         $this->assertNotEmpty($restored->getValidators());
-        $this->assertInstanceOf(BooleanValidator::class, \array_values($restored->getValidators())[0]);
+        $this->assertInstanceOf(BooleanValidator::class, array_first($restored->getValidators()));
+    }
+
+    public function testDeserializeRejectsACachedValidatorThatIsNoValidator(): void
+    {
+        $data = PropertySerializer::serialize(new StringProperty('name', 'Name'));
+        $data['validators'] = [\stdClass::class];
+
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessageIsOrContains('is not an');
+
+        PropertySerializer::deserialize($data);
     }
 }

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Http\Request;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Request\RequestClassResolver;
@@ -16,7 +16,7 @@ use apivalk\apivalk\Http\Response\NotFoundApivalkResponse;
 use apivalk\apivalk\Router\Route\Route;
 use PHPUnit\Framework\TestCase;
 
-class RequestClassResolverTest extends TestCase
+final class RequestClassResolverTest extends TestCase
 {
     public function testAConcreteParameterTypeIsTheRequestClass(): void
     {
@@ -65,25 +65,25 @@ class RequestClassResolverTest extends TestCase
     public function testAControllerWithoutParametersFailsLoudly(): void
     {
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('takes no parameter');
+        $this->expectExceptionMessageIsOrContains('takes no parameter');
 
-        RequestClassResolver::resolve(NoParameterController::class);
+        (void)RequestClassResolver::resolve(NoParameterController::class);
     }
 
     public function testABuiltinParameterTypeFailsLoudly(): void
     {
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('has to be a class');
+        $this->expectExceptionMessageIsOrContains('has to be a class');
 
-        RequestClassResolver::resolve(BuiltinParameterController::class);
+        (void)RequestClassResolver::resolve(BuiltinParameterController::class);
     }
 
     public function testAParameterThatIsNotARequestFailsLoudly(): void
     {
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('does not implement');
+        $this->expectExceptionMessageIsOrContains('does not implement');
 
-        RequestClassResolver::resolve(WrongParameterController::class);
+        (void)RequestClassResolver::resolve(WrongParameterController::class);
     }
 }
 
@@ -111,7 +111,7 @@ abstract class ResolverControllerStub extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/resolver', new GetMethod());
+        return new Route('/resolver', HttpMethodEnum::Get);
     }
 }
 

@@ -6,17 +6,14 @@ namespace apivalk\apivalk\Http\Request;
 
 class Paginator
 {
-    private ApivalkRequestInterface $request;
-    private int $pageSize;
+    private readonly int $pageSize;
     private ?int $totalPages;
 
-    public function __construct(ApivalkRequestInterface $request, int $pageSize, ?int $totalEntries)
+    public function __construct(private readonly ApivalkRequestInterface $request, int $pageSize, ?int $totalEntries)
     {
         if ($pageSize <= 0) {
             throw new \InvalidArgumentException('Page size must be greater than 0');
         }
-
-        $this->request = $request;
         $this->pageSize = $pageSize;
 
         if ($totalEntries === null) {

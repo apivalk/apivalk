@@ -6,10 +6,10 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Route\Filter;
 
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use PHPUnit\Framework\TestCase;
 
-class StringFilterTest extends TestCase
+final class StringFilterTest extends TestCase
 {
     private function property(string $name = 'field'): StringProperty
     {
@@ -18,22 +18,22 @@ class StringFilterTest extends TestCase
 
     public function testSupportedOperators(): void
     {
-        $this->assertSame([Operator::EQ, Operator::NEQ, Operator::IN, Operator::LIKE, Operator::CONTAINS, Operator::NULL], StringFilter::supportedOperators());
+        $this->assertSame([OperatorEnum::Eq, OperatorEnum::Neq, OperatorEnum::In, OperatorEnum::Like, OperatorEnum::Contains, OperatorEnum::Null], StringFilter::supportedOperators());
     }
 
     public function testDeclaredOperatorsAreKeptInOrder(): void
     {
-        $filter = new StringFilter($this->property(), Operator::NEQ, Operator::EQ);
+        $filter = new StringFilter($this->property(), OperatorEnum::Neq, OperatorEnum::Eq);
 
-        $this->assertSame([Operator::NEQ, Operator::EQ], $filter->getAllowedOperators());
-        $this->assertSame(Operator::NEQ, $filter->getDefaultOperator());
-        $this->assertTrue($filter->allows(Operator::EQ));
+        $this->assertSame([OperatorEnum::Neq, OperatorEnum::Eq], $filter->getAllowedOperators());
+        $this->assertSame(OperatorEnum::Neq, $filter->getDefaultOperator());
+        $this->assertTrue($filter->allows(OperatorEnum::Eq));
     }
 
     public function testRejectsAnEmptyOperatorList(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('declares no operator');
+        $this->expectExceptionMessageIsOrContains('declares no operator');
 
         new StringFilter($this->property());
     }
@@ -41,67 +41,67 @@ class StringFilterTest extends TestCase
     public function testRejectsAnUnsupportedOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not supported by');
+        $this->expectExceptionMessageIsOrContains('is not supported by');
 
-        new StringFilter($this->property(), Operator::GT);
+        new StringFilter($this->property(), OperatorEnum::Gt);
     }
 
     public function testRejectsADuplicateOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('duplicate operator');
+        $this->expectExceptionMessageIsOrContains('duplicate operator');
 
-        new StringFilter($this->property(), Operator::EQ, Operator::EQ);
+        new StringFilter($this->property(), OperatorEnum::Eq, OperatorEnum::Eq);
     }
 
     public function testConditionRoundTrip(): void
     {
-        $filter = new StringFilter($this->property('created'), Operator::EQ);
+        $filter = new StringFilter($this->property('created'), OperatorEnum::Eq);
 
-        $this->assertFalse($filter->has(Operator::EQ));
-        $this->assertNull($filter->raw(Operator::EQ));
+        $this->assertFalse($filter->has(OperatorEnum::Eq));
+        $this->assertNull($filter->raw(OperatorEnum::Eq));
 
-        $filter->setCondition(Operator::EQ, 'abc', 'abc');
+        $filter->setCondition(OperatorEnum::Eq, 'abc', 'abc');
 
-        $this->assertTrue($filter->has(Operator::EQ));
+        $this->assertTrue($filter->has(OperatorEnum::Eq));
         $this->assertSame('abc', $filter->equal);
-        $this->assertSame('abc', $filter->raw(Operator::EQ));
+        $this->assertSame('abc', $filter->raw(OperatorEnum::Eq));
         $this->assertSame('created', $filter->getField());
     }
 
     public function testSetConditionRejectsAnUndeclaredOperator(): void
     {
-        $filter = new StringFilter($this->property(), Operator::EQ);
+        $filter = new StringFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not allowed on field');
+        $this->expectExceptionMessageIsOrContains('is not allowed on field');
 
-        $filter->setCondition(Operator::NEQ, 'abc', 'abc');
+        $filter->setCondition(OperatorEnum::Neq, 'abc', 'abc');
     }
 
     public function testReadingAnUndeclaredOperatorThrows(): void
     {
-        $filter = new StringFilter($this->property(), Operator::EQ);
+        $filter = new StringFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('is not declared on field');
+        $this->expectExceptionMessageIsOrContains('is not declared on field');
 
         $filter->notEqual;
     }
 
     public function testReadingAnUnknownAccessorThrows(): void
     {
-        $filter = new StringFilter($this->property(), Operator::EQ);
+        $filter = new StringFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Unknown filter accessor');
+        $this->expectExceptionMessageIsOrContains('Unknown filter accessor');
 
         $filter->nonsense;
     }
 
     public function testIssetReflectsTheDeclaredOperators(): void
     {
-        $filter = new StringFilter($this->property(), Operator::EQ);
+        $filter = new StringFilter($this->property(), OperatorEnum::Eq);
 
         $this->assertTrue(isset($filter->equal));
         $this->assertFalse(isset($filter->notEqual));
@@ -110,17 +110,17 @@ class StringFilterTest extends TestCase
     public function testGetPropertyKeepsTheDeclaredProperty(): void
     {
         $property = $this->property();
-        $filter = new StringFilter($property, Operator::EQ);
+        $filter = new StringFilter($property, OperatorEnum::Eq);
 
         $this->assertSame($property, $filter->getProperty());
     }
 
     public function testInIsAList(): void
     {
-        $filter = new StringFilter($this->property(), Operator::IN);
+        $filter = new StringFilter($this->property(), OperatorEnum::In);
         $this->assertSame([], $filter->in);
 
-        $filter->setCondition(Operator::IN, ['abc'], 'abc');
+        $filter->setCondition(OperatorEnum::In, ['abc'], 'abc');
         $this->assertSame(['abc'], $filter->in);
     }
 }

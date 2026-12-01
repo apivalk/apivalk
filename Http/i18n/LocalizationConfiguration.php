@@ -6,14 +6,11 @@ namespace apivalk\apivalk\Http\i18n;
 
 class LocalizationConfiguration
 {
-    /** @var Locale */
-    private Locale $defaultLocale;
     /** @var array<string, Locale> */
     private array $supportedLocales = [];
 
-    public function __construct(Locale $defaultLocale)
+    public function __construct(private readonly Locale $defaultLocale)
     {
-        $this->defaultLocale = $defaultLocale;
     }
 
     public function addSupportedLocale(Locale $locale): void

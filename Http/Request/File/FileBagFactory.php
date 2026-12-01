@@ -4,73 +4,48 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Request\File;
 
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
+
 final class FileBagFactory
 {
-    public static function create(): FileBag
+    public static function create(ServerRequestInterface $serverRequest): FileBag
     {
         $requestFileBag = new FileBag();
 
-        foreach ($_FILES as $fieldName => $file) {
-            $fileInformations = self::normalizeUploadedFiles($file);
-            $holdsSeveralFiles = \count($fileInformations) > 1;
+        foreach ($serverRequest->getUploadedFiles() as $fieldName => $uploaded) {
+            $uploadedFiles = self::filesOfField($uploaded);
+            $holdsSeveralFiles = \count($uploadedFiles) > 1;
 
-            foreach ($fileInformations as $index => $fileInformation) {
+            foreach ($uploadedFiles as $index => $uploadedFile) {
                 // A single field carrying several files needs distinct keys, mirroring the HTML array notation.
                 $key = $holdsSeveralFiles ? \sprintf('%s[%d]', $fieldName, $index) : (string)$fieldName;
 
-                $requestFileBag->set(
-                    new File(
-                        $fileInformation['name'],
-                        $fileInformation['type'],
-                        $fileInformation['tmp_name'],
-                        $fileInformation['error'],
-                        $fileInformation['size'],
-                        (string)$fieldName
-                    ),
-                    $key
-                );
+                $requestFileBag->set(new File($uploadedFile, (string)$fieldName), $key);
             }
         }
 
         return $requestFileBag;
     }
 
-    public static function normalizeUploadedFiles(array $data): array
+    /**
+     * One field holds one file, or a list of them with the `field[]` notation. Deeper nesting is not supported.
+     *
+     * @return list<UploadedFileInterface>
+     */
+    private static function filesOfField(mixed $uploaded): array
     {
-        $requiredKeys = ['name', 'type', 'tmp_name', 'error', 'size'];
-        foreach ($requiredKeys as $key) {
-            if (!isset($data[$key])) {
-                return [];
-            }
+        if ($uploaded instanceof UploadedFileInterface) {
+            return [$uploaded];
         }
 
-        if (!\is_array($data['name'])) {
-            return [$data];
+        if (!\is_array($uploaded)) {
+            return [];
         }
 
-        $files = [];
-
-        foreach ($data['name'] as $index => $name) {
-            if (!isset(
-                $data['type'][$index],
-                $data['tmp_name'][$index],
-                $data['error'][$index],
-                $data['size'][$index]
-            )) {
-                continue;
-            }
-
-            $fileInformation = [
-                'name' => $name,
-                'type' => $data['type'][$index],
-                'tmp_name' => $data['tmp_name'][$index],
-                'error' => $data['error'][$index],
-                'size' => (int)$data['size'][$index],
-            ];
-
-            $files[] = $fileInformation;
-        }
-
-        return $files;
+        return array_values(array_filter(
+            $uploaded,
+            static fn(mixed $item): bool => $item instanceof UploadedFileInterface
+        ));
     }
 }

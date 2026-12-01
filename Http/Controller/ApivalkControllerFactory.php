@@ -8,16 +8,14 @@ use Psr\Container\ContainerInterface;
 
 class ApivalkControllerFactory implements ApivalkControllerFactoryInterface
 {
-    private ?ContainerInterface $container;
-
-    public function __construct(?ContainerInterface $container = null)
+    public function __construct(private readonly ?ContainerInterface $container = null)
     {
-        $this->container = $container;
     }
 
+    #[\Override]
     public function create(string $controllerClass): AbstractApivalkController
     {
-        if ($this->container !== null && $this->container->has($controllerClass)) {
+        if ($this->container instanceof ContainerInterface && $this->container->has($controllerClass)) {
             $controller = $this->container->get($controllerClass);
             if (!$controller instanceof AbstractApivalkController) {
                 throw new \InvalidArgumentException(
@@ -25,7 +23,7 @@ class ApivalkControllerFactory implements ApivalkControllerFactoryInterface
                 );
             }
 
-            self::assertInvokable($controller, $controllerClass);
+            $this->assertInvokable($controller, $controllerClass);
 
             return $controller;
         }
@@ -41,7 +39,7 @@ class ApivalkControllerFactory implements ApivalkControllerFactoryInterface
             );
         }
 
-        self::assertInvokable($controller, $controllerClass);
+        $this->assertInvokable($controller, $controllerClass);
 
         return $controller;
     }
@@ -52,7 +50,7 @@ class ApivalkControllerFactory implements ApivalkControllerFactoryInterface
      * RouteCacheFactory. Without it a missing __invoke() surfaces as "object is not callable"
      * from inside the middleware stack.
      */
-    private static function assertInvokable(AbstractApivalkController $controller, string $controllerClass): void
+    private function assertInvokable(AbstractApivalkController $controller, string $controllerClass): void
     {
         if (!\is_callable($controller)) {
             throw new \LogicException(\sprintf(

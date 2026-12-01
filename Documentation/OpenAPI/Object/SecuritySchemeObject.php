@@ -14,44 +14,23 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class SecuritySchemeObject implements ObjectInterface
 {
-    const TYPE_HTTP = 'http';
-    const TYPE_API_KEY = 'apiKey';
-    const TYPE_OAUTH2 = 'oauth2';
-    const TYPE_OPEN_ID_CONNECT = 'openIdConnect';
-    const TYPE_MUTUAL_TLS = 'mutualTLS';
-
-    private string $type;
-    private string $name;
-    private ?string $description;
-    private ?string $in;
-    private ?string $scheme;
-    private ?string $bearerFormat;
-    private ?OAuthFlowsObject $flows;
-    private ?string $openIdConnectUrl;
     /** @var string[] */
-    private array $audiences;
+    private readonly array $audiences;
 
     /** @param string|string[] $audiences */
     public function __construct(
-        string $type,
-        string $name,
-        ?string $description,
-        ?string $in,
-        ?string $scheme,
-        ?string $bearerFormat,
-        ?OAuthFlowsObject $flows,
-        ?string $openIdConnectUrl,
-        $audiences = []
+        private readonly SecuritySchemeTypeEnum $type,
+        private readonly string $name,
+        private readonly ?string $description,
+        private readonly ?string $in,
+        private readonly ?string $scheme,
+        private readonly ?string $bearerFormat,
+        private readonly ?OAuthFlowsObject $flows,
+        private readonly ?string $openIdConnectUrl,
+        $audiences = [],
+        private readonly ?string $parameterName = null
     ) {
-        $this->type = $type;
-        $this->name = $name;
-        $this->description = $description;
-        $this->in = $in;
-        $this->scheme = $scheme;
-        $this->bearerFormat = $bearerFormat;
-        $this->flows = $flows;
-        $this->openIdConnectUrl = $openIdConnectUrl;
-        $this->audiences = self::normalizeAudiences($audiences);
+        $this->audiences = $this->normalizeAudiences($audiences);
     }
 
     /** @param string|string[] $audiences */
@@ -62,17 +41,44 @@ class SecuritySchemeObject implements ObjectInterface
         ?string $bearerFormat = null,
         $audiences = []
     ): self {
-        return new self(self::TYPE_HTTP, $name, $description, null, $scheme, $bearerFormat, null, null, $audiences);
+        return new self(
+            SecuritySchemeTypeEnum::Http,
+            $name,
+            $description,
+            null,
+            $scheme,
+            $bearerFormat,
+            null,
+            null,
+            $audiences
+        );
     }
 
-    /** @param string|string[] $audiences */
+    /**
+     * @param string          $name          the key routes refer to in RouteAuthorization
+     * @param string          $in            header, query or cookie
+     * @param string|string[] $audiences
+     * @param string|null     $parameterName the header, query or cookie name the key is sent in, $name when null
+     */
     public static function apiKey(
         string $name,
         string $in,
         ?string $description = null,
-        $audiences = []
+        $audiences = [],
+        ?string $parameterName = null
     ): self {
-        return new self(self::TYPE_API_KEY, $name, $description, $in, null, null, null, null, $audiences);
+        return new self(
+            SecuritySchemeTypeEnum::ApiKey,
+            $name,
+            $description,
+            $in,
+            null,
+            null,
+            null,
+            null,
+            $audiences,
+            $parameterName
+        );
     }
 
     /** @param string|string[] $audiences */
@@ -82,7 +88,17 @@ class SecuritySchemeObject implements ObjectInterface
         ?string $description = null,
         $audiences = []
     ): self {
-        return new self(self::TYPE_OAUTH2, $name, $description, null, null, null, $flows, null, $audiences);
+        return new self(
+            SecuritySchemeTypeEnum::OAuth2,
+            $name,
+            $description,
+            null,
+            null,
+            null,
+            $flows,
+            null,
+            $audiences
+        );
     }
 
     /** @param string|string[] $audiences */
@@ -93,7 +109,7 @@ class SecuritySchemeObject implements ObjectInterface
         $audiences = []
     ): self {
         return new self(
-            self::TYPE_OPEN_ID_CONNECT,
+            SecuritySchemeTypeEnum::OpenIdConnect,
             $name,
             $description,
             null,
@@ -105,7 +121,7 @@ class SecuritySchemeObject implements ObjectInterface
         );
     }
 
-    public function getType(): string
+    public function getType(): SecuritySchemeTypeEnum
     {
         return $this->type;
     }
@@ -117,6 +133,12 @@ class SecuritySchemeObject implements ObjectInterface
     public function getName(): string
     {
         return $this->name;
+    }
+
+    /** The header, query or cookie name an API key is sent in. */
+    public function getParameterName(): string
+    {
+        return $this->parameterName ?? $this->name;
     }
 
     public function getDescription(): ?string
@@ -155,50 +177,42 @@ class SecuritySchemeObject implements ObjectInterface
         return $this->audiences;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $base = array_filter(
             [
-                'type' => $this->type,
+                'type' => $this->type->value,
                 'description' => $this->description,
                 'x-audience' => $this->audiences,
             ]
         );
 
-        switch ($this->type) {
-            case self::TYPE_API_KEY:
-                return array_filter(
-                    $base + [
-                        'name' => $this->name,
-                        'in' => $this->in,
-                    ]
-                );
-
-            case self::TYPE_HTTP:
-                return array_filter(
-                    $base + [
-                        'scheme' => $this->scheme,
-                        'bearerFormat' => $this->bearerFormat,
-                    ]
-                );
-
-            case self::TYPE_OAUTH2:
-                return array_filter(
-                    $base + [
-                        'flows' => $this->flows !== null ? array_filter($this->flows->toArray()) : null,
-                    ]
-                );
-
-            case self::TYPE_OPEN_ID_CONNECT:
-                return array_filter(
-                    $base + [
-                        'openIdConnectUrl' => $this->openIdConnectUrl,
-                    ]
-                );
-
-            default:
-                return $base;
-        }
+        return match ($this->type) {
+            SecuritySchemeTypeEnum::ApiKey => array_filter(
+                $base + [
+                    'name' => $this->getParameterName(),
+                    'in' => $this->in,
+                ]
+            ),
+            SecuritySchemeTypeEnum::Http => array_filter(
+                $base + [
+                    'scheme' => $this->scheme,
+                    'bearerFormat' => $this->bearerFormat,
+                ]
+            ),
+            SecuritySchemeTypeEnum::OAuth2 => array_filter(
+                $base + [
+                    'flows' => $this->flows instanceof OAuthFlowsObject ? array_filter($this->flows->toArray()) : null,
+                ]
+            ),
+            SecuritySchemeTypeEnum::OpenIdConnect => array_filter(
+                $base + [
+                    'openIdConnectUrl' => $this->openIdConnectUrl,
+                ]
+            ),
+            SecuritySchemeTypeEnum::MutualTls => $base,
+        };
     }
 
     /**
@@ -206,7 +220,7 @@ class SecuritySchemeObject implements ObjectInterface
      *
      * @return string[]
      */
-    private static function normalizeAudiences($audiences): array
+    private function normalizeAudiences($audiences): array
     {
         if (\is_string($audiences)) {
             return [$audiences];

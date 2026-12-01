@@ -134,7 +134,7 @@ abstract class AbstractRequestTest extends TestCase
             foreach (explode('|', $returnTypes) as $type) {
                 $type = ltrim($type, '\\');
 
-                if (substr($type, -strlen('ParameterBag')) === 'ParameterBag') {
+                if (str_ends_with($type, 'ParameterBag')) {
                     continue;
                 }
                 $shapes[$section] = '\\' . $type;

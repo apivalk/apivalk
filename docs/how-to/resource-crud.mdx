@@ -34,9 +34,12 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Documentation\Property\EnumProperty;
 use apivalk\apivalk\Documentation\Property\FloatProperty;
 use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Resource\AbstractResource;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 
@@ -55,8 +58,8 @@ class AnimalResource extends AbstractResource
     public function availableFilters(): array
     {
         return [
-            new EnumFilter(new EnumProperty('status', 'Status', ['active', 'archived']), Operator::EQ),
-            new StringFilter(new StringProperty('name', 'Name'), Operator::CONTAINS),
+            new EnumFilter(new EnumProperty('status', 'Status', ['active', 'archived']), OperatorEnum::Eq),
+            new StringFilter(new StringProperty('name', 'Name'), OperatorEnum::Contains),
         ];
     }
 
@@ -65,13 +68,13 @@ class AnimalResource extends AbstractResource
         return [Sort::asc('name'), Sort::desc('created_at')];
     }
 
-    public function excludeFromMode(string $mode): array
+    public function excludeFromMode(ResourceModeEnum $mode): array
     {
-        if ($mode === self::MODE_CREATE) {
+        if ($mode === ResourceModeEnum::Create) {
             return ['animal_uuid']; // server generates the identifier
         }
 
-        if ($mode === self::MODE_LIST) {
+        if ($mode === ResourceModeEnum::List) {
             return ['weight']; // keep list payloads small
         }
 
@@ -83,17 +86,17 @@ class AnimalResource extends AbstractResource
         $this->addProperty(new StringProperty('animal_uuid', 'Unique identifier of the animal'));
         $this->addProperty(new StringProperty('name', 'Animal name'));
         $this->addProperty(new EnumProperty('status', 'Lifecycle status', ['active', 'archived']));
-        $this->addProperty((new FloatProperty('weight', 'Weight in kg'))->setIsRequired(false));
+        $this->addProperty(new FloatProperty('weight', 'Weight in kg')->setIsRequired(false));
         // One-dimensional scalar array — no object wrapper needed
         $this->addProperty(
-            (new SimpleArrayProperty('tags', 'Free-form labels', SimpleArrayProperty::TYPE_STRING))
+            new SimpleArrayProperty('tags', 'Free-form labels', SimpleArrayItemTypeEnum::String)
                 ->setIsRequired(false)
         );
     }
 }
 ```
 
-The identifier (`animal_uuid`) is a regular property declared first by convention. Excluding it from `MODE_CREATE` removes it from the create request body documentation — the server generates it.
+The identifier (`animal_uuid`) is a regular property declared first by convention. Excluding it from `ResourceModeEnum::Create` removes it from the create request body documentation, the server generates it. The same exclusion applies to the create response, so the 201 body and schema do not contain `animal_uuid` either.
 
 `tags` is a [`SimpleArrayProperty`](/documentation/property#simplearrayproperty): a plain list of scalars (`["friendly", "indoor"]`). Each element is validated against the declared item type and cast on the way in, so `$animal->tags` is always a `string[]`. Reach for the object-based [`ArrayProperty`](/how-to/complex-objects) only when the list holds objects.
 
@@ -118,6 +121,7 @@ use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Security\RouteAuthorization;
 use App\Domain\Animal\AnimalRepository;
 use App\Resource\AnimalResource;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * @extends AbstractCreateResourceController<AnimalResource>
@@ -147,8 +151,8 @@ final class CreateAnimalController extends AbstractCreateResourceController
     public function __invoke(ResourceRequest $request): AbstractApivalkResponse
     {
         $animal = $this->getResource($request); // typed AnimalResource, body only
-        $animal->animal_uuid = Uuid::v4(); // generate UUID
-        $this->repository->persist($animal)
+        $animal->animal_uuid = (string)Uuid::v4(); // generate UUID
+        $this->repository->persist($animal);
 
         return new ResourceCreatedResponse($animal);
     }
@@ -202,7 +206,7 @@ final class ViewAnimalController extends AbstractViewResourceController
     }
 
     /**
-     * @param AnimalViewRequest $request
+     * @param Request\AnimalViewRequest $request
      */
     public function __invoke(ResourceRequest $request): AbstractApivalkResponse
     {
@@ -264,7 +268,7 @@ final class UpdateAnimalController extends AbstractUpdateResourceController
     }
 
     /**
-     * @param AnimalUpdateRequest $request
+     * @param Request\AnimalUpdateRequest $request
      */
     public function __invoke(ResourceRequest $request): AbstractApivalkResponse
     {
@@ -324,7 +328,7 @@ final class DeleteAnimalController extends AbstractDeleteResourceController
     }
 
     /**
-     * @param AnimalDeleteRequest $request
+     * @param Request\AnimalDeleteRequest $request
      */
     public function __invoke(ResourceRequest $request): AbstractApivalkResponse
     {
@@ -383,7 +387,7 @@ final class ListAnimalController extends AbstractListResourceController
     }
 
     /**
-     * @param AnimalListRequest $request
+     * @param Request\AnimalListRequest $request
      */
     public function __invoke(ResourceRequest $request): AbstractApivalkResponse
     {
@@ -418,7 +422,7 @@ final class ListAnimalController extends AbstractListResourceController
 
 - **Body / path / filter / sort validation** — `RequestValidationMiddleware` validates against the runtime documentation derived from `AnimalResource`. Unknown `?order_by=hacked_field` → 422 before your controller runs.
 - **Response envelope** — `Resource*Response` classes emit the standard `{"data": ...}` (and `"pagination"` for list). No `toArray()` to write.
-- **Per-mode field visibility** — `excludeFromMode()` hides `animal_uuid` from the create body and `weight` from list responses; the rest of the endpoints still see both.
+- **Per-mode field visibility**: `excludeFromMode()` hides `animal_uuid` from the create body and the create response, and `weight` from list responses; the rest of the endpoints still see both.
 - **OpenAPI** — all five operations are generated from the single resource. Add a field to `AnimalResource::init()` and every operation updates at once.
 
 ## Nested resources
@@ -452,16 +456,16 @@ Both path parameters are validated, documented in OpenAPI, and typed in the path
 Run the docblock generator once. See [Generate OpenAPI and docblocks](/how-to/generate-openapi) for the script. It produces:
 
 - `@property` annotations on `AnimalResource` — so `$animal->name`, `$animal->status` etc. autocomplete.
-- A typed request class per controller that has path params, sorting, filtering, or pagination:
+- A typed request class per controller, in `src/Http/Controller/Animal/Request/` with its shapes in `Request/Shape/`:
   - `AnimalViewRequest` / `AnimalDeleteRequest` — typed `path()`
   - `AnimalUpdateRequest` — typed `path()`
   - `AnimalListRequest` — typed `sorting()`, `filtering()`, `paginator()`
 
-To activate autocomplete in a controller, add a `@param` annotation on `__invoke` with the generated class:
+To activate autocomplete in a controller, add a `@param` annotation on `__invoke` with the generated class. It lives in the `Request` sub-namespace of the controller, so import it or write it relative, as in the controllers above:
 
 ```php
 /**
- * @param AnimalViewRequest $request
+ * @param Request\AnimalViewRequest $request
  */
 public function __invoke(ResourceRequest $request): AbstractApivalkResponse
 {

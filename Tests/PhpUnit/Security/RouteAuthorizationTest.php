@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Security;
 use apivalk\apivalk\Security\RouteAuthorization;
 use PHPUnit\Framework\TestCase;
 
-class RouteAuthorizationTest extends TestCase
+final class RouteAuthorizationTest extends TestCase
 {
     public function testConstructorAndGetters(): void
     {
@@ -17,7 +17,7 @@ class RouteAuthorizationTest extends TestCase
 
         $routeAuthorization = new RouteAuthorization($securitySchemeName, $scopes, $permissions);
 
-        $this->assertEquals($securitySchemeName, $routeAuthorization->getSecuritySchemeName());
+        $this->assertSame($securitySchemeName, $routeAuthorization->getSecuritySchemeName());
         $this->assertEquals($scopes, $routeAuthorization->getRequiredScopes());
         $this->assertEquals($permissions, $routeAuthorization->getRequiredPermissions());
     }
@@ -27,7 +27,7 @@ class RouteAuthorizationTest extends TestCase
         $securitySchemeName = 'ApiKey';
         $routeAuthorization = new RouteAuthorization($securitySchemeName);
 
-        $this->assertEquals($securitySchemeName, $routeAuthorization->getSecuritySchemeName());
+        $this->assertSame($securitySchemeName, $routeAuthorization->getSecuritySchemeName());
         $this->assertEquals([], $routeAuthorization->getRequiredScopes());
         $this->assertEquals([], $routeAuthorization->getRequiredPermissions());
     }
@@ -35,7 +35,7 @@ class RouteAuthorizationTest extends TestCase
     public function testNullValuesBecomeEmptyArrays(): void
     {
         $securitySchemeName = 'OAuth2';
-        $routeAuthorization = new RouteAuthorization($securitySchemeName, null, null);
+        $routeAuthorization = new RouteAuthorization($securitySchemeName);
 
         $this->assertEquals([], $routeAuthorization->getRequiredScopes());
         $this->assertEquals([], $routeAuthorization->getRequiredPermissions());

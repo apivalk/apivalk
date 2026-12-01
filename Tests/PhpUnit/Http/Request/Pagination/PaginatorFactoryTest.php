@@ -10,7 +10,7 @@ use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class PaginatorFactoryTest extends TestCase
+final class PaginatorFactoryTest extends TestCase
 {
     private function createRequestWithQuery(array $queryData): AbstractApivalkRequest
     {
@@ -19,10 +19,7 @@ class PaginatorFactoryTest extends TestCase
             $queryBag->set(new Parameter($key, $value, $value));
         }
 
-        $request = $this->getMockBuilder(AbstractApivalkRequest::class)
-            ->disableOriginalConstructor()
-            ->setMethods(['query'])
-            ->getMockForAbstractClass();
+        $request = $this->createStub(AbstractApivalkRequest::class);
 
         $request->method('query')->willReturn($queryBag);
 
@@ -34,8 +31,8 @@ class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery(['limit' => 20, 'offset' => 40]);
         $paginator = PaginatorFactory::offset($request);
 
-        $this->assertEquals(20, $paginator->getLimit());
-        $this->assertEquals(40, $paginator->getOffset());
+        $this->assertSame(20, $paginator->getLimit());
+        $this->assertSame(40, $paginator->getOffset());
     }
 
     public function testOffsetDefaults(): void
@@ -43,8 +40,8 @@ class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery([]);
         $paginator = PaginatorFactory::offset($request);
 
-        $this->assertEquals(50, $paginator->getLimit());
-        $this->assertEquals(0, $paginator->getOffset());
+        $this->assertSame(50, $paginator->getLimit());
+        $this->assertSame(0, $paginator->getOffset());
     }
 
     public function testPage(): void
@@ -52,8 +49,8 @@ class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery(['limit' => 10, 'page' => 3]);
         $paginator = PaginatorFactory::page($request);
 
-        $this->assertEquals(10, $paginator->getLimit());
-        $this->assertEquals(3, $paginator->getPage());
+        $this->assertSame(10, $paginator->getLimit());
+        $this->assertSame(3, $paginator->getPage());
     }
 
     public function testPageDefaults(): void
@@ -61,8 +58,8 @@ class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery([]);
         $paginator = PaginatorFactory::page($request);
 
-        $this->assertEquals(50, $paginator->getLimit());
-        $this->assertEquals(1, $paginator->getPage());
+        $this->assertSame(50, $paginator->getLimit());
+        $this->assertSame(1, $paginator->getPage());
     }
 
     public function testCursor(): void
@@ -70,8 +67,8 @@ class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery(['limit' => 15, 'cursor' => 'abc']);
         $paginator = PaginatorFactory::cursor($request);
 
-        $this->assertEquals(15, $paginator->getLimit());
-        $this->assertEquals('abc', $paginator->getCursor());
+        $this->assertSame(15, $paginator->getLimit());
+        $this->assertSame('abc', $paginator->getCursor());
     }
 
     public function testCursorDefaults(): void
@@ -79,7 +76,7 @@ class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery([]);
         $paginator = PaginatorFactory::cursor($request);
 
-        $this->assertEquals(50, $paginator->getLimit());
+        $this->assertSame(50, $paginator->getLimit());
         $this->assertNull($paginator->getCursor());
     }
 
@@ -88,6 +85,14 @@ class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery(['limit' => 200]);
         $paginator = PaginatorFactory::page($request, 100);
 
-        $this->assertEquals(100, $paginator->getLimit());
+        $this->assertSame(100, $paginator->getLimit());
+    }
+
+    public function testAListInsteadOfANumberFallsBackLikeANonNumericValue(): void
+    {
+        $paginator = PaginatorFactory::offset($this->createRequestWithQuery(['limit' => ['5'], 'offset' => ['40']]));
+
+        $this->assertSame(0, $paginator->getOffset());
+        $this->assertSame(1, $paginator->getLimit());
     }
 }

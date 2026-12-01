@@ -11,18 +11,18 @@ use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Router\Route\Route;
 use PHPUnit\Framework\TestCase;
 
-class RequestBodyGeneratorTest extends TestCase
+final class RequestBodyGeneratorTest extends TestCase
 {
     public function testRequestBodyGenerator(): void
     {
         $generator = new RequestBodyGenerator();
-        $doc = $this->createMock(ApivalkRequestDocumentation::class);
-        $route = $this->createMock(Route::class);
+        $doc = $this->createStub(ApivalkRequestDocumentation::class);
+        $route = $this->createStub(Route::class);
         $route->method('getDescription')->willReturn('Description');
 
         $requestBody = $generator->generate($doc, $route);
 
-        $this->assertEquals('Description', $requestBody->getDescription());
+        $this->assertSame('Description', $requestBody->getDescription());
     }
 
     public function testBodyWithoutFilePropertiesStaysJson(): void
@@ -30,9 +30,9 @@ class RequestBodyGeneratorTest extends TestCase
         $documentation = new ApivalkRequestDocumentation();
         $documentation->addBodyProperty(new StringProperty('name', 'A name'));
 
-        $requestBody = (new RequestBodyGenerator())->generate($documentation, $this->createMock(Route::class));
+        $requestBody = new RequestBodyGenerator()->generate($documentation, $this->createStub(Route::class));
 
-        $this->assertEquals(
+        $this->assertSame(
             RequestBodyGenerator::MEDIA_TYPE_JSON,
             $requestBody->getContent()->getMediaType()
         );
@@ -44,9 +44,9 @@ class RequestBodyGeneratorTest extends TestCase
         $documentation->addBodyProperty(new StringProperty('document_type', 'The document type'));
         $documentation->addFileProperty(new FileProperty('file', 'The uploaded document'));
 
-        $requestBody = (new RequestBodyGenerator())->generate($documentation, $this->createMock(Route::class));
+        $requestBody = new RequestBodyGenerator()->generate($documentation, $this->createStub(Route::class));
 
-        $this->assertEquals(
+        $this->assertSame(
             RequestBodyGenerator::MEDIA_TYPE_MULTIPART,
             $requestBody->getContent()->getMediaType()
         );
@@ -60,10 +60,10 @@ class RequestBodyGeneratorTest extends TestCase
         $documentation = new ApivalkRequestDocumentation();
         $documentation->addFileProperty(new FileProperty('file', 'The uploaded document'));
 
-        $requestBody = (new RequestBodyGenerator())->generate($documentation, $this->createMock(Route::class));
+        $requestBody = new RequestBodyGenerator()->generate($documentation, $this->createStub(Route::class));
         $schema = $requestBody->getContent()->getSchema()->toArray();
 
-        $this->assertEquals(
+        $this->assertSame(
             RequestBodyGenerator::MEDIA_TYPE_MULTIPART,
             $requestBody->getContent()->getMediaType()
         );
@@ -76,7 +76,7 @@ class RequestBodyGeneratorTest extends TestCase
         $documentation->addBodyProperty(new StringProperty('document_type', 'The document type'));
         $documentation->addFileProperty(new FileProperty('file', 'The uploaded document'));
 
-        $requestBody = (new RequestBodyGenerator())->generate($documentation, $this->createMock(Route::class));
+        $requestBody = new RequestBodyGenerator()->generate($documentation, $this->createStub(Route::class));
         $schema = $requestBody->getContent()->getSchema()->toArray();
 
         $this->assertArrayHasKey('document_type', $schema['properties']);

@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 
+use apivalk\apivalk\Documentation\Property\FloatFormatEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\FloatProperty;
 
-class FloatPropertyTest extends TestCase
+final class FloatPropertyTest extends TestCase
 {
     public function testFloatProperty(): void
     {
-        $property = new FloatProperty('price', 'Product Price', FloatProperty::FORMAT_FLOAT);
-        $this->assertEquals('number', $property->getType());
-        $this->assertEquals('float', $property->getPhpType());
-        $this->assertEquals('float', $property->getFormat());
+        $property = new FloatProperty('price', 'Product Price', FloatFormatEnum::Float);
+        $this->assertSame('number', $property->getType());
+        $this->assertSame('float', $property->getPhpType());
+        $this->assertSame(FloatFormatEnum::Float, $property->getFormat());
 
-        $property->setFormat(FloatProperty::FORMAT_DOUBLE);
-        $this->assertEquals('double', $property->getFormat());
+        $property->setFormat(FloatFormatEnum::Double);
+        $this->assertSame(FloatFormatEnum::Double, $property->getFormat());
 
         $property->setMinimumValue(0)
                  ->setMaximumValue(100.5)
@@ -27,15 +28,9 @@ class FloatPropertyTest extends TestCase
         $doc = $property->getDocumentationArray();
         $this->assertEquals('number', $doc['type']);
         $this->assertEquals('double', $doc['format']);
-        $this->assertEquals(0.0, $doc['minimum']);
-        $this->assertEquals(100.5, $doc['maximum']);
+        $this->assertEqualsWithDelta(0.0, $doc['minimum'], PHP_FLOAT_EPSILON);
+        $this->assertEqualsWithDelta(100.5, $doc['maximum'], PHP_FLOAT_EPSILON);
         $this->assertTrue($doc['exclusiveMinimum']);
         $this->assertFalse($doc['exclusiveMaximum']);
-    }
-
-    public function testInvalidFormat(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        new FloatProperty('test', '', 'int32');
     }
 }

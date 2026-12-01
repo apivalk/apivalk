@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\Response;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
 use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
 use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 
 class ValidationErrorObject extends AbstractObjectProperty
 {
-    private ?string $errorKey = 'error';
+    private string $errorKey = 'error';
     private string $message = 'Error';
     private string $parameter = 'error';
 
@@ -35,7 +36,7 @@ class ValidationErrorObject extends AbstractObjectProperty
         $errorObject = new self();
 
         $errorObject->parameter = $parameter;
-        $errorObject->errorKey = $validatorResult->getErrorKey();
+        $errorObject->errorKey = $validatorResult->getErrorKey() ?? $errorObject->errorKey;
         $errorObject->message = $validatorResult->getLocalizedErrorMessage();
 
         return $errorObject;
@@ -56,12 +57,14 @@ class ValidationErrorObject extends AbstractObjectProperty
         return $this->parameter;
     }
 
+    #[\Override]
     public function getPropertyCollection(): AbstractPropertyCollection
     {
-        return new ValidationErrorObjectPropertyCollection(AbstractPropertyCollection::MODE_VIEW);
+        return new ValidationErrorObjectPropertyCollection(ResourceModeEnum::View);
     }
 
     /** @return array{parameter: string, message: string, key: string} */
+    #[\Override]
     public function toArray(): array
     {
         return [

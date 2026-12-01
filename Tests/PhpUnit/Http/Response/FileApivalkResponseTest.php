@@ -8,9 +8,9 @@ use apivalk\apivalk\Documentation\FileResponseDocumentation;
 use apivalk\apivalk\Http\Response\FileApivalkResponse;
 use PHPUnit\Framework\TestCase;
 
-class FileApivalkResponseTest extends TestCase
+final class FileApivalkResponseTest extends TestCase
 {
-    private const PNG_BYTES = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR";
+    private const string PNG_BYTES = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR";
 
     public function testFromContentSetsDownloadHeaders(): void
     {
@@ -41,7 +41,7 @@ class FileApivalkResponseTest extends TestCase
             $headers = $response->getHeaders();
 
             $this->assertSame('image/png', $headers['Content-Type']);
-            $this->assertStringContainsString(\sprintf('filename="%s"', basename($filePath)), $headers['Content-Disposition']);
+            $this->assertStringContainsString(\sprintf('filename="%s"', basename($filePath)), (string) $headers['Content-Disposition']);
             $this->assertSame(\strlen(self::PNG_BYTES), $headers['Content-Length']);
         } finally {
             unlink($filePath);
@@ -57,7 +57,7 @@ class FileApivalkResponseTest extends TestCase
             $response = FileApivalkResponse::fromPath($filePath, 'logo.png', 'application/x-custom');
 
             $this->assertSame('application/x-custom', $response->getHeaders()['Content-Type']);
-            $this->assertStringContainsString('filename="logo.png"', $response->getHeaders()['Content-Disposition']);
+            $this->assertStringContainsString('filename="logo.png"', (string) $response->getHeaders()['Content-Disposition']);
         } finally {
             unlink($filePath);
         }
@@ -66,7 +66,7 @@ class FileApivalkResponseTest extends TestCase
     public function testFromPathThrowsForMissingFile(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Cannot open file "/does/not/exist.pdf" for download');
+        $this->expectExceptionMessageIsOrContains('Cannot open file "/does/not/exist.pdf" for download');
 
         FileApivalkResponse::fromPath('/does/not/exist.pdf');
     }
@@ -74,7 +74,7 @@ class FileApivalkResponseTest extends TestCase
     public function testConstructorThrowsForNonResource(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Expected a stream resource for file "export.csv", got string');
+        $this->expectExceptionMessageIsOrContains('Expected a stream resource for file "export.csv", got string');
 
         new FileApivalkResponse('not a stream', 'export.csv');
     }

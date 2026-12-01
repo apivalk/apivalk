@@ -9,6 +9,7 @@ use apivalk\apivalk\Documentation\Property\StringProperty;
 
 class ForbiddenApivalkResponse extends AbstractApivalkResponse
 {
+    #[\Override]
     public static function getDocumentation(): ApivalkResponseDocumentation
     {
         $responseDocumentation = new ApivalkResponseDocumentation();
@@ -19,12 +20,14 @@ class ForbiddenApivalkResponse extends AbstractApivalkResponse
         return $responseDocumentation;
     }
 
+    #[\Override]
     public static function getStatusCode(): int
     {
         return self::HTTP_403_FORBIDDEN;
     }
 
     /** @return array<string, string> */
+    #[\Override]
     public function toArray(): array
     {
         return [

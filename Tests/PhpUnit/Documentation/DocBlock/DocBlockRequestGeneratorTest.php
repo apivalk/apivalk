@@ -28,12 +28,12 @@ class TestUploadRequest extends AbstractApivalkRequest {
         $doc = new ApivalkRequestDocumentation();
         $doc->addBodyProperty(new StringProperty('document_type'));
         $doc->addFileProperty(new FileProperty('file', 'The document'));
-        $doc->addFileProperty((new FileProperty('preview', 'Optional preview'))->setIsRequired(false));
+        $doc->addFileProperty(new FileProperty('preview', 'Optional preview')->setIsRequired(false));
         return $doc;
     }
 }
 
-class DocBlockRequestGeneratorTest extends TestCase
+final class DocBlockRequestGeneratorTest extends TestCase
 {
     public function testGenerate(): void
     {
@@ -43,10 +43,10 @@ class DocBlockRequestGeneratorTest extends TestCase
 
         $docBlockRequest = $generator->generate($request, $route);
 
-        $this->assertEquals('TestRequestBodyShape', $docBlockRequest->getBodyShape()->getClassName());
-        $this->assertEquals('TestRequestPathShape', $docBlockRequest->getPathShape()->getClassName());
-        $this->assertEquals('TestRequestQueryShape', $docBlockRequest->getQueryShape()->getClassName());
-        $this->assertEquals('TestRequestSortingShape', $docBlockRequest->getSortingShape()->getClassName());
+        $this->assertSame('TestRequestBodyShape', $docBlockRequest->getBodyShape()->getClassName());
+        $this->assertSame('TestRequestPathShape', $docBlockRequest->getPathShape()->getClassName());
+        $this->assertSame('TestRequestQueryShape', $docBlockRequest->getQueryShape()->getClassName());
+        $this->assertSame('TestRequestSortingShape', $docBlockRequest->getSortingShape()->getClassName());
 
         $bodyString = $docBlockRequest->getBodyShape()->toString('App\\Shape');
         $this->assertStringContainsString('@property-read string $name', $bodyString);
@@ -57,12 +57,12 @@ class DocBlockRequestGeneratorTest extends TestCase
         $pathString = $docBlockRequest->getPathShape()->toString('App\\Shape');
         $this->assertStringContainsString('@property-read string $slug', $pathString);
 
-        $orderingString = $docBlockRequest->getSortingShape()->toString('App\\Shape');
+        $docBlockRequest->getSortingShape()->toString('App\\Shape');
     }
 
     public function testRequestWithoutFilePropertiesProducesNoFileShape(): void
     {
-        $docBlockRequest = (new DocBlockRequestGenerator())->generate(new TestRequest(), Route::get('test'));
+        $docBlockRequest = new DocBlockRequestGenerator()->generate(new TestRequest(), Route::get('test'));
 
         $this->assertFalse($docBlockRequest->hasFileShape());
     }
@@ -72,10 +72,10 @@ class DocBlockRequestGeneratorTest extends TestCase
      */
     public function testFilePropertiesLandInTheFileShapeTypedAsFile(): void
     {
-        $docBlockRequest = (new DocBlockRequestGenerator())->generate(new TestUploadRequest(), Route::post('upload'));
+        $docBlockRequest = new DocBlockRequestGenerator()->generate(new TestUploadRequest(), Route::post('upload'));
 
         $this->assertTrue($docBlockRequest->hasFileShape());
-        $this->assertEquals('TestUploadRequestFileShape', $docBlockRequest->getFileShape()->getClassName());
+        $this->assertSame('TestUploadRequestFileShape', $docBlockRequest->getFileShape()->getClassName());
 
         $fileString = $docBlockRequest->getFileShape()->toString('App\\Shape');
         $this->assertStringContainsString(

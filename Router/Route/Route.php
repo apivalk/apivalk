@@ -4,14 +4,9 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Router\Route;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
-use apivalk\apivalk\Http\Method\DeleteMethod;
-use apivalk\apivalk\Http\Method\GetMethod;
-use apivalk\apivalk\Http\Method\MethodInterface;
-use apivalk\apivalk\Http\Method\PatchMethod;
-use apivalk\apivalk\Http\Method\PostMethod;
-use apivalk\apivalk\Http\Method\PutMethod;
 use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
@@ -20,14 +15,8 @@ use apivalk\apivalk\Security\RouteAuthorization;
 
 class Route
 {
-    private string $url;
-    private MethodInterface $method;
-    private ?string $description;
-    private ?string $summary;
-    private ?RouteAuthorization $routeAuthorization;
     /** @var TagObject[] */
     private array $tags;
-    private ?RateLimitInterface $rateLimit;
     /** @var Sort[] */
     private array $sortings;
     /** @var FilterInterface[] */
@@ -41,77 +30,60 @@ class Route
     public const RESERVED_QUERY_PARAMETERS = ['order_by', 'offset', 'cursor', 'page', 'limit'];
 
     private bool $queryEnabled = false;
-    private ?Pagination $pagination;
     /** @var AbstractProperty[] */
     private array $pathProperties = [];
     private bool $excludedFromDocumentation = false;
 
     /**
-     * @param string                  $url
-     * @param MethodInterface         $method
-     * @param string|null             $description
-     * @param string|null             $summary
      * @param TagObject[]             $tags
-     * @param RouteAuthorization|null $routeAuthorization
-     * @param RateLimitInterface|null $rateLimit
      * @param Sort[]|null             $sortings
-     * @param Pagination|null         $pagination
      * @param FilterInterface[]|null  $filters
      */
     public function __construct(
-        string $url,
-        MethodInterface $method,
-        ?string $description = null,
-        ?string $summary = null,
+        private readonly string $url,
+        private readonly HttpMethodEnum $method,
+        private ?string $description = null,
+        private ?string $summary = null,
         ?array $tags = null,
-        ?RouteAuthorization $routeAuthorization = null,
-        ?RateLimitInterface $rateLimit = null,
+        private ?RouteAuthorization $routeAuthorization = null,
+        private ?RateLimitInterface $rateLimit = null,
         ?array $sortings = null,
-        ?Pagination $pagination = null,
+        private ?Pagination $pagination = null,
         ?array $filters = null
     ) {
-        $this->url = $url;
-        $this->method = $method;
-        $this->description = $description;
-        $this->summary = $summary;
         $this->tags = $tags ?? [];
-        $this->routeAuthorization = $routeAuthorization;
-        $this->rateLimit = $rateLimit;
         $this->sortings = $sortings ?? [];
-        $this->pagination = $pagination;
-        self::assertFilterFieldsAreAvailable($filters ?? []);
+        $this->assertFilterFieldsAreAvailable($filters ?? []);
         $this->filters = $filters ?? [];
     }
 
     public static function get(string $url): self
     {
-        return new self($url, new GetMethod());
+        return new self($url, HttpMethodEnum::Get);
     }
 
     public static function post(string $url): self
     {
-        return new self($url, new PostMethod());
+        return new self($url, HttpMethodEnum::Post);
     }
 
     public static function delete(string $url): self
     {
-        return new self($url, new DeleteMethod());
+        return new self($url, HttpMethodEnum::Delete);
     }
 
     public static function patch(string $url): self
     {
-        return new self($url, new PatchMethod());
+        return new self($url, HttpMethodEnum::Patch);
     }
 
     public static function put(string $url): self
     {
-        return new self($url, new PutMethod());
+        return new self($url, HttpMethodEnum::Put);
     }
 
     /**
      * @param TagObject[] $tags
-     *
-     * @return self
      */
     public function tags(array $tags): self
     {
@@ -173,7 +145,7 @@ class Route
      */
     public function filtering(array $filters): self
     {
-        self::assertFilterFieldsAreAvailable($filters);
+        $this->assertFilterFieldsAreAvailable($filters);
 
         $this->filters = $filters;
 
@@ -223,7 +195,7 @@ class Route
         return $this->url;
     }
 
-    public function getMethod(): MethodInterface
+    public function getMethod(): HttpMethodEnum
     {
         return $this->method;
     }
@@ -268,7 +240,7 @@ class Route
      *
      * @param FilterInterface[] $filters
      */
-    private static function assertFilterFieldsAreAvailable(array $filters): void
+    private function assertFilterFieldsAreAvailable(array $filters): void
     {
         $seen = [];
 

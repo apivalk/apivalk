@@ -15,7 +15,7 @@ use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Router\Route\Filter\DateFilter;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Route;
 
@@ -23,17 +23,17 @@ public static function getRoute(): Route
 {
     return Route::get('/api/v1/animals')
         ->filtering([
-            new EnumFilter(new EnumProperty('status', 'Lifecycle status', ['active', 'archived']), Operator::EQ, Operator::IN),
-            new StringFilter(new StringProperty('name', 'Name'), Operator::CONTAINS),
-            new IntegerFilter(new IntegerProperty('age', 'Age in years'), Operator::GTE, Operator::LTE),
-            new DateFilter(new DateProperty('born_at', 'Date of birth'), Operator::GT, Operator::LT, Operator::NULL),
+            new EnumFilter(new EnumProperty('status', 'Lifecycle status', ['active', 'archived']), OperatorEnum::Eq, OperatorEnum::In),
+            new StringFilter(new StringProperty('name', 'Name'), OperatorEnum::Contains),
+            new IntegerFilter(new IntegerProperty('age', 'Age in years'), OperatorEnum::Gte, OperatorEnum::Lte),
+            new DateFilter(new DateProperty('born_at', 'Date of birth'), OperatorEnum::Gt, OperatorEnum::Lt, OperatorEnum::Null),
         ]);
 }
 ```
 
-One filter per field, however many operators that field should accept. The first operator is also the one flat notation resolves to, so `?status=active` means `status[eq]=active` above.
+One filter per field, however many operators that field should accept. Declaring the same field twice, or a field named like a query parameter the framework reads itself (`order_by`, `offset`, `cursor`, `page`, `limit`), throws when the route is built. The first operator is also the one flat notation resolves to, so `?status=active` means `status[eq]=active` above.
 
-A filter class only accepts operators that make sense for its type. `new StringFilter($property, Operator::GTE)` throws when the route is built, listing what is supported:
+A filter class only accepts operators that make sense for its type. `new StringFilter($property, OperatorEnum::Gte)` throws when the route is built, listing what is supported:
 
 | Filter class | Operators |
 |---|---|
@@ -66,7 +66,7 @@ public function __invoke(ListAnimalsRequest $request): AbstractApivalkResponse
 
     $qb = $this->animals->query();
 
-    if ($filters->status->has(Operator::EQ)) {
+    if ($filters->status->has(OperatorEnum::Eq)) {
         $qb->where('status', '=', $filters->status->equal);         // string
     }
 
@@ -88,18 +88,18 @@ public function __invoke(ListAnimalsRequest $request): AbstractApivalkResponse
 
 | Operator | Property |
 |---|---|
-| `Operator::EQ` | `equal` |
-| `Operator::NEQ` | `notEqual` |
-| `Operator::IN` | `in` |
-| `Operator::GT` | `greaterThan` |
-| `Operator::GTE` | `greaterThanOrEqual` |
-| `Operator::LT` | `lessThan` |
-| `Operator::LTE` | `lessThanOrEqual` |
-| `Operator::LIKE` | `like` |
-| `Operator::CONTAINS` | `contains` |
-| `Operator::NULL` | `isNull` |
+| `OperatorEnum::Eq` | `equal` |
+| `OperatorEnum::Neq` | `notEqual` |
+| `OperatorEnum::In` | `in` |
+| `OperatorEnum::Gt` | `greaterThan` |
+| `OperatorEnum::Gte` | `greaterThanOrEqual` |
+| `OperatorEnum::Lt` | `lessThan` |
+| `OperatorEnum::Lte` | `lessThanOrEqual` |
+| `OperatorEnum::Like` | `like` |
+| `OperatorEnum::Contains` | `contains` |
+| `OperatorEnum::Null` | `isNull` |
 
-`has(Operator::EQ)` answers whether the client supplied that operator, which is what you want for boolean and integer filters where `false` and `0` are legitimate values. `raw(Operator::EQ)` returns the literal string the client sent, useful for audit logs.
+`has(OperatorEnum::Eq)` answers whether the client supplied that operator, which is what you want for boolean and integer filters where `false` and `0` are legitimate values. `raw(OperatorEnum::Eq)` returns the literal string the client sent, useful for audit logs.
 
 Reading an operator the field does not declare throws a `LogicException`. That is a mistake in your code, not client input, so it fails loudly on the first run.
 
@@ -122,8 +122,8 @@ Resources expose `availableFilters()`, and `AbstractListResourceController` wire
 public function availableFilters(): array
 {
     return [
-        new EnumFilter(new EnumProperty('status', 'Status', ['active', 'archived']), Operator::EQ),
-        new StringFilter(new StringProperty('name', 'Name'), Operator::CONTAINS),
+        new EnumFilter(new EnumProperty('status', 'Status', ['active', 'archived']), OperatorEnum::Eq),
+        new StringFilter(new StringProperty('name', 'Name'), OperatorEnum::Contains),
     ];
 }
 ```

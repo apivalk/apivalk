@@ -4,23 +4,20 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit;
 
-use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\ApivalkExceptionHandler;
+use apivalk\apivalk\Http\Response\InternalServerErrorApivalkResponse;
+use PHPUnit\Framework\TestCase;
 
-class ApivalkExceptionHandlerTest extends TestCase
+final class ApivalkExceptionHandlerTest extends TestCase
 {
-    /**
-     * @runInSeparateProcess
-     */
-    public function testHandle(): void
+    public function testHandleAnswersWithA500ThatRevealsNothing(): void
     {
-        // We use output buffering to capture the response from JsonRenderer
-        ob_start();
-        ApivalkExceptionHandler::handle(new \Exception("Test Exception"));
-        $output = ob_get_clean();
+        $response = ApivalkExceptionHandler::handle(new \Exception('secret detail'));
 
-        $this->assertJson($output);
-        $data = json_decode($output, true);
-        $this->assertEquals("We've run into an unknown error, please try again later.", $data['error']);
+        $this->assertInstanceOf(InternalServerErrorApivalkResponse::class, $response);
+        $this->assertSame(
+            ['error' => "We've run into an unknown error, please try again later."],
+            $response->toArray()
+        );
     }
 }

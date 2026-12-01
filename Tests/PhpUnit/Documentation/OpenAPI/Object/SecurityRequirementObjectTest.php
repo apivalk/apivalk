@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use apivalk\apivalk\Documentation\OpenAPI\Object\SecurityRequirementObject;
 use PHPUnit\Framework\TestCase;
 
-class SecurityRequirementObjectTest extends TestCase
+final class SecurityRequirementObjectTest extends TestCase
 {
     public function testToArray(): void
     {
@@ -18,7 +18,7 @@ class SecurityRequirementObjectTest extends TestCase
         ];
 
         $this->assertEquals($expected, $security->toArray());
-        $this->assertEquals('BearerAuth', $security->getSecuritySchemeName());
+        $this->assertSame('BearerAuth', $security->getSecuritySchemeName());
         $this->assertCount(2, $security->getScopes());
         $this->assertEquals('read', $security->getScopes()[0]);
     }

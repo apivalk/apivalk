@@ -13,8 +13,7 @@ use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
  * @method \apivalk\apivalk\Http\Request\Parameter\ParameterBag|\Tests\Integration\RealWorld\Customer\Address\Request\Shape\AddressDeleteRequestPathShape path()
  * @method \apivalk\apivalk\Http\Request\Parameter\ParameterBag|\Tests\Integration\RealWorld\Customer\Address\Request\Shape\AddressDeleteRequestBodyShape body()
  * @method \apivalk\apivalk\Router\Route\Sort\SortBag|\Tests\Integration\RealWorld\Customer\Address\Request\Shape\AddressDeleteRequestSortingShape sorting()
- * @method \apivalk\apivalk\Router\Route\Filter\FilterBag|\Tests\Integration\RealWorld\Customer\Address\Request\Shape\AddressDeleteRequestFilteringShape filtering()
- * @method \null paginator()
+ * @method \Tests\Integration\RealWorld\Customer\Address\Request\Shape\AddressDeleteRequestFilteringShape filtering()
  */
 class AddressDeleteRequest extends AbstractApivalkRequest
 {

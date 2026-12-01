@@ -13,13 +13,10 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class MediaTypeObject implements ObjectInterface
 {
-    private string $mediaType;
-    private SchemaObject $schema;
-
-    public function __construct(SchemaObject $schema, string $mediaType = 'application/json')
-    {
-        $this->mediaType = $mediaType;
-        $this->schema = $schema;
+    public function __construct(
+        private readonly SchemaObject $schema,
+        private readonly string $mediaType = 'application/json'
+    ) {
     }
 
     public function getSchema(): SchemaObject
@@ -32,6 +29,7 @@ class MediaTypeObject implements ObjectInterface
         return $this->mediaType;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [
@@ -40,7 +38,7 @@ class MediaTypeObject implements ObjectInterface
                 // `additionalProperties: false` and any `0` default.
                 'schema' => array_filter(
                     $this->schema->toArray(),
-                    static fn($value) => $value !== null
+                    static fn($value): bool => $value !== null
                 ),
             ]
         ];

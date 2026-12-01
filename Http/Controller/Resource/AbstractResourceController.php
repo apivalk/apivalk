@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Controller\Resource;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Method\MethodInterface;
 use apivalk\apivalk\Resource\AbstractResource;
 use apivalk\apivalk\Router\Route\Route;
 
@@ -25,6 +25,7 @@ abstract class AbstractResourceController extends AbstractApivalkController impl
      */
     abstract protected static function buildRoute(): Route;
 
+    #[\Override]
     public static function getRoute(): Route
     {
         return static::buildRoute()->tags(static::getEmptyResource()->tags());
@@ -35,26 +36,19 @@ abstract class AbstractResourceController extends AbstractApivalkController impl
      * it is meant for, so a mismatching buildRoute() would publish a contract the controller does not
      * implement. Subclasses call this from getRoute() to reject one early.
      *
-     * @param array<int, class-string<MethodInterface>> $allowedMethodClasses
+     * @param list<HttpMethodEnum> $allowedMethods
      */
-    protected static function assertRouteMethod(Route $route, array $allowedMethodClasses, string $reason): void
+    protected static function assertRouteMethod(Route $route, array $allowedMethods, string $reason): void
     {
-        foreach ($allowedMethodClasses as $methodClass) {
-            if ($route->getMethod() instanceof $methodClass) {
-                return;
-            }
-        }
-
-        $allowedNames = [];
-        foreach ($allowedMethodClasses as $methodClass) {
-            $allowedNames[] = (new $methodClass())->getName();
+        if (\in_array($route->getMethod(), $allowedMethods, true)) {
+            return;
         }
 
         throw new \InvalidArgumentException(\sprintf(
             'Controller "%s" must return a %s route from buildRoute(), got "%s" for "%s". %s',
             static::class,
-            \implode(' or ', $allowedNames),
-            $route->getMethod()->getName(),
+            \implode(' or ', array_column($allowedMethods, 'value')),
+            $route->getMethod()->value,
             $route->getUrl(),
             $reason
         ));
@@ -63,6 +57,7 @@ abstract class AbstractResourceController extends AbstractApivalkController impl
     /**
      * @return class-string<TResource>
      */
+    #[\Override]
     abstract public static function getResourceClass(): string;
 
     /**

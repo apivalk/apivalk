@@ -6,12 +6,7 @@ namespace apivalk\apivalk\Documentation\Property;
 
 class FloatProperty extends AbstractProperty
 {
-    /** @var string */
-    public const FORMAT_FLOAT = 'float';
-    /** @var string */
-    public const FORMAT_DOUBLE = 'double';
-
-    private string $format;
+    private FloatFormatEnum $format;
     private ?float $minimumValue = null;
     private ?float $maximumValue = null;
     private ?bool $exclusiveMinimum = null;
@@ -20,34 +15,32 @@ class FloatProperty extends AbstractProperty
     public function __construct(
         string $propertyName,
         string $propertyDescription = '',
-        string $format = self::FORMAT_DOUBLE
+        FloatFormatEnum $format = FloatFormatEnum::Double
     ) {
         parent::__construct($propertyName, $propertyDescription);
 
         $this->setFormat($format);
     }
 
+    #[\Override]
     public function getType(): string
     {
         return 'number';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'float';
     }
 
-    public function getFormat(): string
+    public function getFormat(): FloatFormatEnum
     {
         return $this->format;
     }
 
-    public function setFormat(string $format): self
+    public function setFormat(FloatFormatEnum $format): self
     {
-        if (!\in_array($format, [self::FORMAT_FLOAT, self::FORMAT_DOUBLE], true)) {
-            throw new \InvalidArgumentException(\sprintf('Invalid format "%s"', $format));
-        }
-
         $this->format = $format;
 
         return $this;
@@ -107,11 +100,12 @@ class FloatProperty extends AbstractProperty
         return $this->exclusiveMaximum;
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [
             'type' => $this->getType(),
-            'format' => $this->getFormat(),
+            'format' => $this->getFormat()->value,
         ];
 
         if ($this->getMinimumValue() !== null && $this->isExclusiveMinimum() !== null) {

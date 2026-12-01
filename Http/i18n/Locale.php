@@ -12,7 +12,7 @@ namespace apivalk\apivalk\Http\i18n;
  */
 class Locale
 {
-    private string $tag;
+    private readonly string $tag;
 
     public static function de(): self
     {
@@ -56,7 +56,7 @@ class Locale
 
     public function __construct(string $tag)
     {
-        $this->tag = self::normalize($tag);
+        $this->tag = $this->normalize($tag);
     }
 
     public function getTag(): string
@@ -66,8 +66,6 @@ class Locale
 
     /**
      * ISO 639-1
-     *
-     * @return string
      */
     public function getLanguage(): string
     {
@@ -75,28 +73,41 @@ class Locale
     }
 
     /**
-     * ISO 3166-1
-     *
-     * @return string|null
+     * ISO 3166-1 (or a UN M.49 number such as 419). A script subtag before it is skipped: zh-Hant-TW is in TW.
      */
     public function getRegion(): ?string
     {
-        $parts = explode('-', $this->tag);
+        $subtags = \array_slice(explode('-', $this->tag), 1);
+        if (isset($subtags[0]) && \strlen($subtags[0]) === 4 && ctype_alpha($subtags[0])) {
+            array_shift($subtags);
+        }
 
-        return $parts[1] ?? null;
+        $region = $subtags[0] ?? null;
+        if ($region === null) {
+            return null;
+        }
+
+        $isRegion = (\strlen($region) === 2 && ctype_alpha($region))
+            || (\strlen($region) === 3 && ctype_digit($region));
+
+        return $isRegion ? $region : null;
     }
 
-    private static function normalize(string $tag): string
+    private function normalize(string $tag): string
     {
         $tag = str_replace('_', '-', trim($tag));
         $parts = explode('-', $tag);
 
-        if (isset($parts[0])) {
-            $parts[0] = strtolower($parts[0]);
-        }
+        $parts[0] = strtolower($parts[0]);
 
-        if (isset($parts[1])) {
-            $parts[1] = strtoupper($parts[1]);
+        // BCP 47 casing: a four-letter script is title case (zh-Hant-TW), a two-letter region upper case (de-DE),
+        // everything else lower case (es-419, de-CH-1996).
+        foreach (\array_slice($parts, 1, null, true) as $index => $subtag) {
+            $parts[$index] = match (true) {
+                \strlen($subtag) === 4 && ctype_alpha($subtag) => ucfirst(strtolower($subtag)),
+                \strlen($subtag) === 2 => strtoupper($subtag),
+                default => strtolower($subtag),
+            };
         }
 
         return implode('-', $parts);

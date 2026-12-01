@@ -8,29 +8,9 @@ use apivalk\apivalk\Documentation\Property\AbstractProperty;
 
 abstract class AbstractFilter implements FilterInterface
 {
-    /**
-     * Accessor name to operator. The accessor is what a controller reads
-     * (`$filters->status->equal`), the operator value is what travels on the wire
-     * (`?status[eq]=active`).
-     *
-     * @var array<string, string>
-     */
-    public const ACCESSORS = [
-        'equal' => Operator::EQ,
-        'notEqual' => Operator::NEQ,
-        'in' => Operator::IN,
-        'greaterThan' => Operator::GT,
-        'greaterThanOrEqual' => Operator::GTE,
-        'lessThan' => Operator::LT,
-        'lessThanOrEqual' => Operator::LTE,
-        'like' => Operator::LIKE,
-        'contains' => Operator::CONTAINS,
-        'isNull' => Operator::NULL,
-    ];
-
     protected AbstractProperty $property;
 
-    /** @var string[] */
+    /** @var list<OperatorEnum> */
     private array $allowedOperators;
 
     /** @var array<string, mixed> */
@@ -39,14 +19,11 @@ abstract class AbstractFilter implements FilterInterface
     /** @var array<string, string|null> */
     private array $rawValues = [];
 
-    /**
-     * @param Operator::* ...$operators
-     */
-    public function __construct(AbstractProperty $property, string ...$operators)
+    public function __construct(AbstractProperty $property, OperatorEnum ...$operators)
     {
         if ($operators === []) {
             throw new \InvalidArgumentException(\sprintf(
-                'Filter %s on field "%s" declares no operator. Pass at least one, e.g. Operator::EQ.',
+                'Filter %s on field "%s" declares no operator. Pass at least one, e.g. OperatorEnum::Eq.',
                 static::class,
                 $property->getPropertyName()
             ));
@@ -58,15 +35,15 @@ abstract class AbstractFilter implements FilterInterface
             if (!\in_array($operator, $supported, true)) {
                 throw new \InvalidArgumentException(\sprintf(
                     'Operator "%s" is not supported by %s on field "%s". Supported: %s.',
-                    $operator,
+                    $operator->value,
                     static::class,
                     $property->getPropertyName(),
-                    \implode(', ', $supported)
+                    $this->wireNames($supported)
                 ));
             }
         }
 
-        if (\count($operators) !== \count(\array_unique($operators))) {
+        if (\count($operators) !== \count(\array_unique(array_column($operators, 'value')))) {
             throw new \InvalidArgumentException(\sprintf(
                 'Filter %s on field "%s" declares a duplicate operator.',
                 static::class,
@@ -75,64 +52,70 @@ abstract class AbstractFilter implements FilterInterface
         }
 
         $this->property = $property->init();
-        $this->allowedOperators = $operators;
+        $this->allowedOperators = array_values($operators);
     }
 
+    #[\Override]
     public function getField(): string
     {
         return $this->property->getPropertyName();
     }
 
+    #[\Override]
     public function getProperty(): AbstractProperty
     {
         return $this->property;
     }
 
-    /** @return string[] */
+    /** @return list<OperatorEnum> */
+    #[\Override]
     public function getAllowedOperators(): array
     {
         return $this->allowedOperators;
     }
 
-    public function getDefaultOperator(): string
+    #[\Override]
+    public function getDefaultOperator(): OperatorEnum
     {
         return $this->allowedOperators[0];
     }
 
-    public function allows(string $operator): bool
+    #[\Override]
+    public function allows(OperatorEnum $operator): bool
     {
         return \in_array($operator, $this->allowedOperators, true);
     }
 
-    public function has(string $operator): bool
+    #[\Override]
+    public function has(OperatorEnum $operator): bool
     {
-        return \array_key_exists($operator, $this->values);
+        return \array_key_exists($operator->value, $this->values);
     }
 
-    public function raw(string $operator): ?string
+    #[\Override]
+    public function raw(OperatorEnum $operator): ?string
     {
-        return $this->rawValues[$operator] ?? null;
+        return $this->rawValues[$operator->value] ?? null;
     }
 
-    /**
-     * @param mixed $value
-     */
-    public function setCondition(string $operator, $value, ?string $rawValue): void
+    #[\Override]
+    public function setCondition(OperatorEnum $operator, mixed $value, ?string $rawValue): void
     {
         if (!$this->allows($operator)) {
             throw new \InvalidArgumentException(\sprintf(
                 'Operator "%s" is not allowed on field "%s". Allowed: %s.',
-                $operator,
+                $operator->value,
                 $this->getField(),
-                \implode(', ', $this->allowedOperators)
+                $this->wireNames($this->allowedOperators)
             ));
         }
 
-        $this->values[$operator] = $value;
-        $this->rawValues[$operator] = $rawValue;
+        $this->values[$operator->value] = $value;
+        $this->rawValues[$operator->value] = $rawValue;
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     public function conditions(): array
     {
         return $this->values;
@@ -142,12 +125,12 @@ abstract class AbstractFilter implements FilterInterface
      * Operator values are read as properties: `$filters->price->greaterThan`. The generated
      * shape interface types them, and keeping them off the class means autocompletion offers
      * the operators the field declares rather than every operator its type could express.
-     *
-     * @return mixed
      */
-    public function __get(string $accessor)
+    public function __get(string $accessor): mixed
     {
-        if (!isset(self::ACCESSORS[$accessor])) {
+        $operator = OperatorEnum::fromAccessor($accessor);
+
+        if (!$operator instanceof OperatorEnum) {
             throw new \LogicException(\sprintf(
                 'Unknown filter accessor "%s" on field "%s". Available: %s.',
                 $accessor,
@@ -156,38 +139,38 @@ abstract class AbstractFilter implements FilterInterface
             ));
         }
 
-        $operator = self::ACCESSORS[$accessor];
-
         if (!$this->allows($operator)) {
             throw new \LogicException(\sprintf(
                 'Operator "%s" is not declared on field "%s". Declared: %s.',
-                $operator,
+                $operator->value,
                 $this->getField(),
                 \implode(', ', $this->accessorNames())
             ));
         }
 
-        if ($operator === Operator::IN) {
-            return $this->values[$operator] ?? [];
+        if ($operator === OperatorEnum::In) {
+            return $this->values[$operator->value] ?? [];
         }
 
-        return $this->values[$operator] ?? null;
+        return $this->values[$operator->value] ?? null;
     }
 
     public function __isset(string $accessor): bool
     {
-        return isset(self::ACCESSORS[$accessor]) && $this->allows(self::ACCESSORS[$accessor]);
+        $operator = OperatorEnum::fromAccessor($accessor);
+
+        return $operator instanceof OperatorEnum && $this->allows($operator);
     }
 
-    /** @return string[] */
+    /** @return list<string> */
     private function accessorNames(): array
     {
-        $names = [];
+        return array_map(static fn(OperatorEnum $operator): string => $operator->accessor(), $this->allowedOperators);
+    }
 
-        foreach ($this->allowedOperators as $operator) {
-            $names[] = (string)array_search($operator, self::ACCESSORS, true);
-        }
-
-        return $names;
+    /** @param list<OperatorEnum> $operators */
+    private function wireNames(array $operators): string
+    {
+        return \implode(', ', array_column($operators, 'value'));
     }
 }

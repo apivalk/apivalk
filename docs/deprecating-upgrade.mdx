@@ -6,6 +6,265 @@ title: "Deprecation & Upgrade"
 
 This section contains upgrade guides between major versions.
 
+### v3 to v4
+
+Apivalk 4 moves to PHP 8.5 and becomes a PSR-7 / PSR-15 framework: it handles a `ServerRequestInterface`, returns a `ResponseInterface` and runs PSR-15 middleware. Your controllers, requests, responses and routes do not change. What you touch by hand is the front controller, custom middleware and anything that extended the renderer. Most other breaking changes are constant groups that became enums, and a shipped Rector config rewrites most of those for you. The documented API does not change: the generated OpenAPI document of the integration fixtures is identical between 3.3.1 and 4.0.0, apart from the corrected `order_by` parameter, the newly documented `current_cursor`, the `Retry-After` description (seconds to wait, not an epoch timestamp) and the offset pagination total, now documented as `total` instead of `total_items`, the name the response always used. A few responses differ in detail, see the behaviour changes below.
+
+#### Requirements
+
+- **PHP `^8.5`**, was `>=7.4`. Apivalk 3.x stays on PHP 7.4 to 8.5 and gets security fixes until December 31, 2026, see the [support policy](/support-policy-release-cycle).
+- **`firebase/php-jwt` `^7.0`**, was `^6.10 || ^7.0`.
+- **`ext-json`** is no longer listed, PHP 8 always ships it. `ext-fileinfo` and `ext-mbstring` are still required.
+- **PSR-7, PSR-15 and PSR-17**: `psr/http-message ^2.0`, `psr/http-factory`, `psr/http-server-handler` and `psr/http-server-middleware`, with `nyholm/psr7` and `nyholm/psr7-server` as the default implementation. Composer installs them; another PSR-17 implementation can replace nyholm, see `ApivalkConfiguration::setResponseFactory()` and `setStreamFactory()`.
+
+#### Automated migration
+
+Run the Rector config that ships with the package against your own code, then review the diff:
+
+```bash
+composer require apivalk/apivalk:^4.0
+composer require --dev rector/rector
+vendor/bin/rector process --config vendor/apivalk/apivalk/Rector/apivalk-4.php src
+```
+
+It does five things:
+
+- renames every `AbstractResource::MODE_*`, `AbstractPropertyCollection::MODE_*`, `Pagination::TYPE_*`, `SecuritySchemeObject::TYPE_*`, `IntegerProperty::FORMAT_*`, `FloatProperty::FORMAT_*` and `SimpleArrayProperty::TYPE_*` fetch to its enum case, including `self::MODE_*` inside your resources
+- changes `excludeFromMode(string $mode)` and `toArray(string $mode)` on resources and property collection constructors `__construct(string $mode)` to take `ResourceModeEnum`, which PHP refuses to load otherwise
+- replaces the HTTP method classes: `new GetMethod()` becomes `HttpMethodEnum::Get`, `instanceof PatchMethod` becomes `=== HttpMethodEnum::Patch`, `MethodInterface::METHOD_GET` becomes `HttpMethodEnum::Get->value`, `->getName()` on a method becomes `->value`, and `MethodFactory::create($name)` becomes `HttpMethodEnum::from(strtoupper($name))`
+- removes the renderer argument of `ApivalkConfiguration` from 3.x calls with all six arguments or a `new ...Renderer()` as the second argument
+- fixes the `use` statements
+
+It cannot rewrite the following, do these by hand:
+
+- `Operator::*` constants. They are compared with the wire-keyed `conditions()`, so a blind rename would break those comparisons. Where an `OperatorEnum` is expected (filter constructors, `has()`, `raw()`, `setCondition()`) write `OperatorEnum::Gte`; where you compare with or index `conditions()`, write `OperatorEnum::Gte->value`. PHP reports every `Operator::*` left as an undefined class.
+- `ValidatorResult::*` error key constants, see validation error keys below
+- `GetMethod::class` and the other method class constants, e.g. in test doubles such as `createMock(GetMethod::class)`. Use the enum case instead, enums cannot be mocked
+- string return types and string comparisons of migrated constants: a method declared `: string` that returns `self::MODE_LIST` now returns `ResourceModeEnum::List` and throws a `TypeError`, and `$mode === 'list'` is silently false for a case. Return the case, or compare with `->value`
+- your own parameters typed `string $operator`, `string $mode` or `string $format` that receive one of these values
+- an `ApivalkConfiguration` call that passes `null` or a variable as the renderer with fewer than six arguments, drop that argument yourself
+
+#### Breaking changes: PSR-7 and PSR-15
+
+- **The front controller is one call.** `run()` reads the request from PHP's globals, handles it and sends the response; it returns nothing and there is no renderer any more. The second constructor argument of `ApivalkConfiguration`, the renderer, is gone:
+
+  ```php
+  // v3
+  $configuration = new ApivalkConfiguration($router, null, [ApivalkExceptionHandler::class, 'handle']);
+  $apivalk = new Apivalk($configuration);
+  $apivalk->getRenderer()->render($apivalk->run());
+
+  // v4
+  $configuration = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...));
+  new Apivalk($configuration)->run();
+  ```
+
+  `Apivalk` is a PSR-15 `RequestHandlerInterface`. In a PSR-15 host, a runtime or a test, call `$apivalk->handle($serverRequest)` and get the `ResponseInterface` back; nothing reads a superglobal then.
+
+- **Middleware is PSR-15.** `apivalk\apivalk\Middleware\MiddlewareInterface` is removed, there is no adapter. Implement `Psr\Http\Server\MiddlewareInterface`; the route and the typed request come from `ApivalkContext::fromRequest($request)`, and a typed response becomes a PSR-7 response with `respond()`:
+
+  ```php
+  // v3
+  public function process(ApivalkRequestInterface $request, AbstractApivalkController $controller, callable $next): AbstractApivalkResponse
+  {
+      if ($controller::getRoute()->getRouteAuthorization() === null) {
+          return $next($request);
+      }
+      if (!$request->getAuthIdentity()->isAuthenticated()) {
+          return new UnauthorizedApivalkResponse();
+      }
+      return $next($request);
+  }
+
+  // v4
+  public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+  {
+      $context = ApivalkContext::fromRequest($request);
+      if ($context->getRoute()->getRouteAuthorization() === null) {
+          return $handler->handle($request);
+      }
+      if (!$context->getRequest()->getAuthIdentity()->isAuthenticated()) {
+          return $context->respond(new UnauthorizedApivalkResponse());
+      }
+      return $handler->handle($request);
+  }
+  ```
+
+  `getMiddlewareStack()` runs after routing, in the order you add, as before; the built-in middleware keep their constructors. The new `getGlobalMiddlewareStack()` runs before routing for every request, 404 and 405 included, which is where CORS or a request id belong. See [Middleware](/middleware/index).
+
+- **Renderers are removed.** `RendererInterface`, `JsonRenderer`, `FileStreamRenderer` and `DelegatingRenderer` are gone. The `Responder` turns typed responses into PSR-7 responses and `SapiEmitter` sends them. To change what goes out, return your own `AbstractApivalkResponse`, or change the `ResponseInterface` in a middleware.
+
+- **The exception handler returns a response.** It receives the throwable, and the PSR-7 request as an optional second argument, and returns an `AbstractApivalkResponse`; `ApivalkExceptionHandler::handle()` returns the 500 it used to echo. Apivalk catches every throwable from the application, logs it through the configured PSR-3 logger and answers with the handler's response, so `set_exception_handler()` is no longer registered. A handler that throws or returns no response is logged at `critical` level and the default 500 goes out. In a FrankenPHP worker application failures need no `try`/`catch`; the [worker guide](/how-to/frankenphp-worker) lists the two exceptions that still escape `run()`.
+
+- **Uploaded files wrap `UploadedFileInterface`.** `File::getTmpName()` is removed, a runtime without temporary files has none. Store an upload with `moveTo()` instead of `move_uploaded_file()`; `getUploadedFile()` returns the PSR-7 object. The constructor takes that object and the form field name, `new File($uploadedFile, 'avatar')`, instead of name, type, tmp name, error and size. Every other getter on `File` stays.
+
+  ```php
+  // v3
+  move_uploaded_file($file->getTmpName(), '/var/storage/' . $file->getName());
+  // v4
+  $file->moveTo('/var/storage/' . $file->getName());
+  ```
+
+- **Extension points that read the request take it as a parameter.** If you implemented or called them yourself:
+  - `ApivalkRequestInterface::populate()` takes the `ServerRequestInterface` as its third parameter, and the interface gains `setIp()`, `getServerRequest()` and `setServerRequest()`. It also gains `getApivalkTraceId()` and `setApivalkTraceId()`. A custom implementation has to add all five; `AbstractApivalkRequest` already has them. `getServerRequest()` returns the PSR-7 request as the controller receives it, after every middleware.
+  - `AbstractRouter::dispatch()` is replaced by `match(ServerRequestInterface)`, which returns a `RouteMatch` or the 404 / 405 response.
+  - `AbstractRouter` takes no controller factory and loses `getControllerFactory()`, `setApivalk()` and `getApivalk()`. Set your factory with `ApivalkConfiguration::setControllerFactory()`; a router built with a third argument throws an `ArgumentCountError` naming that setter. Its second constructor parameter is renamed from `$routerCache` to `$cache`, which breaks named arguments.
+  - `ParameterBagFactory::createHeaderBag()`, `createQueryBag()`, `createPathBag()` and `createBodyBag()` take what they used to read from the globals: the `ServerRequestInterface`, the query params, the request path and the body values (`readBodyValues()`).
+  - `RequestPopulationContext` is `final readonly`, and its constructor takes the `ServerRequestInterface` as third argument.
+  - `IpResolver::getClientIp()` is replaced by `new IpResolver($trustedProxies)->resolve($serverRequest)`, and `IpPopulationStrategy` is removed.
+  - `LocaleResolver::resolve()` and `FileBagFactory::create()` take the request; `FileBagFactory::normalizeUploadedFiles()` is removed.
+
+- **Tests that drove apivalk through superglobals** build a request instead: `$apivalk->handle(new ServerRequest('GET', '/v1/pets'))` with `nyholm/psr7`, and assert on the returned `ResponseInterface`.
+
+#### Breaking changes: PHP 8.5
+
+- **Filter operators are an enum.** `Operator` is replaced by `OperatorEnum`, with PascalCase cases. Filters take `OperatorEnum ...$operators`, and `allows()`, `has()`, `raw()` and `setCondition()` take a case. `AbstractFilter::ACCESSORS` and `Operator::accessorFor()` are gone, use `$operator->accessor()` and `OperatorEnum::fromAccessor()`. The wire names are the backing values, so clients keep sending `?price[gte]=10`.
+
+  ```php
+  // v3
+  new IntegerFilter(new IntegerProperty('price', 'Price'), Operator::GTE, Operator::LTE);
+  if ($filters->price->has(Operator::GTE)) { /* ... */ }
+
+  // v4
+  new IntegerFilter(new IntegerProperty('price', 'Price'), OperatorEnum::Gte, OperatorEnum::Lte);
+  if ($filters->price->has(OperatorEnum::Gte)) { /* ... */ }
+  ```
+
+  `conditions()` is still keyed by the wire name (`'gte'`). Regenerate your request shapes with the docblock generator, `has()` and `raw()` are now typed with `OperatorEnum` there.
+
+- **HTTP methods are an enum.** `MethodInterface`, `MethodFactory` and `GetMethod`, `PostMethod`, `PutMethod`, `PatchMethod`, `DeleteMethod`, `QueryMethod` are removed. `Route`, `OperationObject` and the request carry an `HttpMethodEnum`. `Route::get()`, `post()`, `put()`, `patch()` and `delete()` are unchanged.
+
+  ```php
+  // v3
+  new Route('/pets/{id}', new GetMethod());
+  $request->getMethod()->getName();               // "GET"
+  $route->getMethod() instanceof PatchMethod;
+
+  // v4
+  new Route('/pets/{id}', HttpMethodEnum::Get);
+  $request->getMethod()->value;                   // "GET"
+  $route->getMethod() === HttpMethodEnum::Patch;
+  ```
+
+  `AbstractResourceController::assertRouteMethod()` takes a list of cases instead of class names.
+
+- **Resource modes are an enum.** The two `MODE_*` sets on `AbstractResource` and `AbstractPropertyCollection` are replaced by `ResourceModeEnum`. Every resource has to change its signature, PHP does not load the old one:
+
+  ```php
+  // v3
+  public function excludeFromMode(string $mode): array
+  {
+      return $mode === self::MODE_LIST ? ['password'] : [];
+  }
+
+  // v4
+  public function excludeFromMode(ResourceModeEnum $mode): array
+  {
+      return $mode === ResourceModeEnum::List ? ['password'] : [];
+  }
+  ```
+
+  The same goes for `__construct(string $mode)` in your property collections and for `toArray()` on resources.
+
+- **More enums.**
+
+  | v3 | v4 |
+  | :-- | :-- |
+  | `Pagination::TYPE_CURSOR`, `TYPE_OFFSET`, `TYPE_PAGE` | `PaginationTypeEnum::Cursor`, `Offset`, `Page`; `Pagination::getType()` returns the enum |
+  | `SecuritySchemeObject::TYPE_HTTP` etc. | `SecuritySchemeTypeEnum::Http` etc.; `getType()` returns the enum |
+  | `IntegerProperty::FORMAT_INT32`, `FORMAT_INT64` | `IntegerFormatEnum::Int32`, `Int64` |
+  | `FloatProperty::FORMAT_FLOAT`, `FORMAT_DOUBLE` | `FloatFormatEnum::Float`, `Double` |
+  | `SimpleArrayProperty::TYPE_INT`, `TYPE_STRING`, `TYPE_NUMBER`, `TYPE_BOOL` | `SimpleArrayItemTypeEnum::Int`, `String`, `Number`, `Bool` |
+
+  `Pagination::cursor()`, `offset()` and `page()` and the `SecuritySchemeObject` named constructors are unchanged. `getFormat()` of `IntegerProperty` and `FloatProperty` and `getItemType()` of `SimpleArrayProperty` return the enum, and `setFormat()`, `setItemType()` and the constructors take it. Passing an invalid format or item type is now a `TypeError` instead of an `InvalidArgumentException`.
+
+- **Validation error keys are an enum.** The 21 `ValidatorResult::*` constants are removed. apivalk's own error keys are cases of `ValidationErrorEnum`, and `ValidatorResult::getError()` returns the case. Custom validators keep passing their own keys as strings, `getError()` then returns that string. `getErrorKey()` still returns the key as a string, and the `key` clients receive is unchanged.
+
+  ```php
+  // v3
+  if ($validatorResult->getErrorKey() === ValidatorResult::FIELD_IS_REQUIRED) { /* ... */ }
+
+  // v4
+  if ($validatorResult->getError() === ValidationErrorEnum::FieldIsRequired) { /* ... */ }
+  ```
+
+  The shipped Rector config leaves these alone on purpose: renaming the constant next to `getErrorKey()` would compare a string with an enum and silently never match. Switch to `getError()` and the case together; PHP reports every constant you missed as undefined.
+
+- **Dates are immutable.** Values of `DateProperty` and `DateTimeProperty`, date filter values and `CacheItem::getCreatedAt()` / `getExpiresAt()` are `\DateTimeImmutable` instead of `\DateTime`. `getPhpType()` and the generated docblocks say `\DateTimeImmutable`. Code that called `->modify()` on such a value and relied on it changing in place has to use the returned object. `CacheItem` accepts any `\DateTimeInterface` for `createdAt`.
+
+- **Native types on extension points.** The code base now declares native types and `#[\Override]`. If you extend Apivalk classes, your overrides have to be compatible: `AbstractResource::__get()`/`__set()`, `AbstractFilter::__get()` and `ParameterBag::__get()` declare `mixed`, and `MiddlewareStack::handle()` takes the PSR-7 request and a `RequestHandlerInterface` instead of the typed request and a `callable`. If you call them yourself: the `Parameter` constructor types its value as `array|bool|\DateTimeInterface|float|int|string|null` and its raw value as the same without the date, and `RequestDocumentationFactory::getModeFromController()` returns a `ResourceModeEnum`.
+
+- **`CacheInterface` gains `increment(string $key, int $ttlInSeconds): CacheItem`.** Custom caches must implement it, atomically: a Redis or Memcached adapter maps it onto `INCR`. The rate limiter counts with it, so concurrent requests no longer lose hits. See [Implementing CacheInterface](/cache/filesystem-cache).
+
+- **Generated resource requests live next to their controllers.** The docblock generator writes `AnimalListRequest` and the other resource requests to a `Request/` folder next to the controller, `Http/Controller/Animal/Request/` for controllers in `Http/Controller/Animal/`. 3.x wrote them one folder up, to `Http/Controller/Request/`. After regenerating, point your `@param AnimalListRequest` imports at the new namespace and delete the old classes. A controller whose `__invoke()` type-hints its own request class keeps that class where it is.
+
+- **`RequestValidationMiddleware` is final.** Its checks moved to `RequestValidator` (`Http\Request\Validation`), which you can call directly or wrap in a middleware of your own. The constructor is unchanged, `new RequestValidationMiddleware($translator)` keeps working.
+
+- **`AuthenticationMiddleware`, `SecurityMiddleware` and `RateLimitMiddleware` are `final readonly`.** They cannot be extended any more; wrap them in a middleware of your own or swap the authenticator. Their constructors are unchanged.
+
+- **`#[\NoDiscard]`.** Validators' `validate()`, `RequestValidator::validate()`, `FilterValidator::validate()`, `LocaleResolver::resolve()`, `RequestClassResolver::resolve()`, `RateLimiter::allow()`, `IpResolver::resolve()` and `ApivalkContext::respond()` warn when their result is ignored. Use the result, or cast the call to `(void)` when you only want its exception.
+
+- **Failing early instead of returning null.** Request getters such as `header()` or `getAuthIdentity()`, and `getErrorKey()` and `getMessage()` of an `ErrorObject`, throw "must not be accessed before initialization" when read before the object is populated. Each was a `TypeError` before.
+
+#### Behaviour changes, no code change needed
+
+- **Pagination block keeps falsy values.** `has_more: false`, `offset: 0` and a `total` or `total_pages` of `0` are sent now. 3.3.1 and earlier dropped them, so clients had to treat a missing key as false. `CursorPaginationResponse` takes `null` for a missing cursor, and only `null` is left out: pass `null` instead of the old `''` workaround on the first and last page, an empty string is sent as `""`. `current_cursor` is documented in the OpenAPI schema.
+- **`order_by` without a prefix works.** `?order_by=name` sorts ascending, as documented. 3.x rejected every field without a `+` or `-` with `value_does_not_match_pattern`, including an unencoded `+`, which the query string turns into a space. The OpenAPI `pattern` and description of `order_by` say so too, the description also states the route's default order, and an unknown field reports one error instead of two.
+- **Unknown sort fields have a key.** `?order_by=password` on a route that cannot sort by `password` reports the key `sort_field_is_not_allowed` on the parameter `order_by[password]`. 3.x sent the sentence `Invalid sort field "password"` as the key on the parameter `order_by`.
+- **Routes without sortings reject `order_by`.** Any `order_by` field sent to a route that declares no sortings is answered with that `422`; 3.x passed it on to the controller.
+- **The configured container builds controllers.** A container passed to `ApivalkConfiguration` was stored but never used; controllers only came from it when you passed your own controller factory to the `Router`. Now Apivalk builds controllers through that container, unless you set your own factory with `ApivalkConfiguration::setControllerFactory()`.
+- **401 responses carry a challenge.** `WWW-Authenticate` names the route's scheme, e.g. `Bearer`, and `Bearer error="invalid_token"` when a bearer token was sent but not accepted, as RFC 9110 and RFC 6750 require. Credentials of another scheme, such as `Basic`, get the bare challenge.
+- **Only a real bearer header authenticates.** `AuthenticationMiddleware` reads `Authorization` only when it is `Bearer <token>`, case-insensitive, with nothing before or after. 3.x also picked the token out of values such as `Token NotBearer abc`.
+- **405 responses name the allowed methods.** They carry the `Allow` header RFC 9110 requires, e.g. `Allow: GET, POST`.
+- **A rate limit of N allows N requests.** 3.x answered the request that reached the limit with a 429, so a limit of 60 let 59 through, and `X-RateLimit-Remaining` went negative with every rejected request. Now the 429 starts with request N+1 and the header stops at `0`. `RateLimitResult::isExceeded()` tells the two apart; `getRemaining()` is never negative.
+- **Rate limit headers.** `Retry-After` is the number of seconds to wait, as RFC 9110 defines it; 3.x sent the epoch timestamp of the reset, which clients read as a wait of decades. `X-RateLimit-Reset` stays the epoch timestamp. Both are left out when the reset time is unknown instead of being sent empty.
+- **JWKS keys refresh.** `JwtAuthenticator` refetches the key set when the cached one expires, and once more when a token carries an unknown `kid` and the key set is older than a minute. Rotated keys no longer need a restart. An optional fifth constructor argument takes a PSR-3 logger for JWKS load failures.
+- **JSON encoding fails loudly.** A response that cannot be encoded as JSON, for example because it holds `INF`, now throws and ends up as a 500 instead of an empty 200. Invalid UTF-8 is replaced with U+FFFD instead, so a `422` that echoes broken client input stays a `422`.
+- **`204` and `304` have no body.** They go out without a body and without `Content-Type`, e.g. `DeletedApivalkResponse`.
+- **Long-running workers.** The route index is kept in memory until its cache entry expires. See [Run in FrankenPHP worker mode](/how-to/frankenphp-worker).
+- **Every response names its language.** `Content-Language` is sent on the 404, 405 and 500 too, not only on responses that reached a controller.
+- **Failures are logged.** An unhandled throwable is logged at error level with the throwable in the `exception` context; 3.x dropped it.
+- **Global middleware see the 500.** A failure behind the global middleware stack is answered inside it, so CORS or request id middleware decorate the 500 like any other response, and once `RateLimitMiddleware` has counted the request it carries the rate-limit headers.
+- **The controller is built last.** It is created once every middleware let the request through, so a request rejected with 401 no longer constructs it.
+- **The header bag holds `CONTENT_TYPE`, `CONTENT_LENGTH` and `CONTENT_MD5`.** `$_SERVER` kept them outside the `HTTP_*` keys, so 3.x never had them. The keys keep their form: `X-Api-Key` is `$request->header()->X_API_KEY`, a repeated header is joined with `, `.
+- **A leading double slash no longer hides a host.** A request target such as `//v1/pets` is read as the path `/v1/pets`; 3.x took `v1` for a host name and routed `/pets`.
+- **Output before the response fails loudly.** If anything was echoed before the response is sent, `run()` throws a `LogicException` instead of sending a corrupt body. 3.x only checked this for file downloads.
+- **Cookies PHP queued survive.** A `Set-Cookie` of the response is sent next to cookies set with `setcookie()` or `session_start()`; 3.x replaced them.
+- **Object properties arrive decoded.** A body or query value of an `AbstractObjectProperty` is the decoded array; 3.x handed the controller `null`. A value of the wrong shape, a number for a date or a list for a string, reaches the validator and is answered with a `422`.
+- **Locales.** `Accept-Language` entries with `q=0` are not acceptable and skipped. `Locale` keeps BCP 47 casing for scripts (`zh-Hant-TW`), and `getRegion()` skips the script, so it returns `TW`.
+
+#### New, opt-in
+
+- **Trusted proxies.** `ApivalkConfiguration::setTrustedProxies(['10.0.0.0/8'])` makes the client IP, and with it IP based rate limits, trustworthy behind a load balancer: only a trusted `REMOTE_ADDR` may name another client in `X-Forwarded-For`. Without it, forwarding headers are read as in 3.x, where any client can choose its IP. See [Rate limiting](/how-to/rate-limiting).
+- **`SecuritySchemeObject::apiKey(..., parameterName: 'X-Api-Key')`** documents the header, query or cookie name separately from the scheme name routes reference. Without it, both stay the same name as before.
+- **PSR-15 in both directions.** Third-party PSR-15 middleware goes into either stack, and `$apivalk->handle()` runs inside any PSR-15 host.
+- **A trace id per request.** Every request gets an `ApivalkTraceId` (UUIDv7) that controllers (`$request->getApivalkTraceId()`), middleware and Apivalk's own log lines (`apivalk_trace_id`) share. `enableTraceIdInResponseHeaders()` sends it back to the client. See [Trace id](/configuration#trace-id).
+
+#### What does not change
+
+- the controller contract: `__invoke(YourRequest $request): AbstractApivalkResponse` and `getRoute()`
+- the `Route` builder API and `Pagination::page()` / `offset()` / `cursor()`
+- getters on all classes, no getter became a public property
+- request bags: `$request->body()->name`, `query()`, `path()`, `header()`, `file()`, `sorting()`, `filtering()`
+- response classes and the `AbstractApivalkResponse::HTTP_*` status constants, which stay `int`
+- `AuthenticatorInterface` and the constructors of the built-in middleware
+- the error bodies: `{"error": "..."}` and the 422 `{"errors": [{"parameter", "message", "key"}]}`
+- the validation error `key` clients receive, apart from unknown sort fields, and `ValidatorResult::getErrorKey()`, which still returns it as a string
+- the wire format: OpenAPI output, error keys, headers and the route cache format, apart from the behaviour changes listed above
+
+#### Checklist
+
+1. Run on PHP 8.5 and require `apivalk/apivalk:^4.0`.
+2. Change the front controller to `new Apivalk($configuration)->run()` and drop the renderer argument of `ApivalkConfiguration`.
+3. Rewrite custom middleware to PSR-15 with `ApivalkContext::fromRequest()`, custom renderers to responses or middleware, and an exception handler to return a response. Move a controller factory from the `Router` to `ApivalkConfiguration::setControllerFactory()`, and add `increment()` to custom caches.
+4. Replace `File::getTmpName()` with `moveTo()`.
+5. Run `vendor/apivalk/apivalk/Rector/apivalk-4.php` over your code and review the diff.
+6. Fix what the Rector config leaves: `Operator::*` and `ValidatorResult::*` constants, `GetMethod::class` and mocks of the method classes, string return types and comparisons of migrated constants, and string-typed operator or mode parameters.
+7. Regenerate request docblocks and shapes with the docblock generator, then move your `@param` imports to the resource requests in the new `Request/` folders and delete the old ones.
+8. Behind a load balancer, configure `setTrustedProxies()`.
+9. Run your tests and your static analysis; check clients that relied on a missing `has_more` or matched the old unknown sort field key.
+10. In a FrankenPHP worker, the loop body becomes `$apivalk->run()`; the `try`/`catch` for application failures can go, see the [worker guide](/how-to/frankenphp-worker).
+
 ### v2 to v3
 
 #### Breaking Changes

@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Route\Sort;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 use PHPUnit\Framework\TestCase;
 
-class SortTest extends TestCase
+final class SortTest extends TestCase
 {
     public function testAscFactory(): void
     {
@@ -51,7 +51,7 @@ class SortTest extends TestCase
     {
         $this->assertFalse(Sort::asc('foo')->isRequested());
         $this->assertFalse(Sort::desc('foo')->isRequested());
-        $this->assertFalse((new Sort('foo'))->isRequested());
+        $this->assertFalse(new Sort('foo')->isRequested());
     }
 
     public function testMarkAsRequestedFlipsFlagAndReturnsSelf(): void

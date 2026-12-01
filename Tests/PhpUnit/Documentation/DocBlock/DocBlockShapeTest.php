@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\DocBlock;
 
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
+use apivalk\apivalk\Documentation\Property\IntegerFormatEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\DocBlock\DocBlockShape;
 use apivalk\apivalk\Documentation\Property\DateProperty;
@@ -11,12 +13,17 @@ use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 
-class DocBlockShapeTest extends TestCase
+final class DocBlockShapeTest extends TestCase
 {
     public function testGetClassName(): void
     {
         $shape = new DocBlockShape('MyRequest', 'Body');
-        $this->assertEquals('MyRequestBodyShape', $shape->getClassName());
+        $this->assertSame('MyRequestBodyShape', $shape->getClassName());
+    }
+
+    public function testToStringEndsWithANewline(): void
+    {
+        $this->assertStringEndsWith("}\n", new DocBlockShape('MyRequest', 'Body')->toString('App\\Shape'));
     }
 
     public function testGetClassNameInvalid(): void
@@ -33,7 +40,7 @@ class DocBlockShapeTest extends TestCase
         $prop1 = new StringProperty('name');
         $prop1->setIsRequired(true);
 
-        $prop2 = new IntegerProperty('age', '', IntegerProperty::FORMAT_INT32);
+        $prop2 = new IntegerProperty('age', '', IntegerFormatEnum::Int32);
         $prop2->setIsRequired(false);
 
         $shape->addProperty($prop1);
@@ -67,10 +74,10 @@ class DocBlockShapeTest extends TestCase
     {
         $shape = new DocBlockShape('User', 'Body');
 
-        $required = new SimpleArrayProperty('tags', 'Tags', SimpleArrayProperty::TYPE_STRING);
+        $required = new SimpleArrayProperty('tags', 'Tags', SimpleArrayItemTypeEnum::String);
         $required->setIsRequired(true);
 
-        $optional = new SimpleArrayProperty('attachment_ids', 'IDs', SimpleArrayProperty::TYPE_INT);
+        $optional = new SimpleArrayProperty('attachment_ids', 'IDs', SimpleArrayItemTypeEnum::Int);
         $optional->setIsRequired(false);
 
         $shape->addProperty($required);
@@ -86,7 +93,7 @@ class DocBlockShapeTest extends TestCase
     {
         $shape = new DocBlockShape('User', 'Body');
 
-        // DateProperty returns \DateTime as its PHP type.
+        // DateProperty returns \DateTimeImmutable as its PHP type.
         $prop = new DateProperty('createdAt');
         $prop->setIsRequired(true);
 
@@ -94,6 +101,6 @@ class DocBlockShapeTest extends TestCase
 
         $result = $shape->toString('App\\Api\\Shape');
 
-        $this->assertStringContainsString('@property-read \\DateTime $createdAt', $result);
+        $this->assertStringContainsString('@property-read \\DateTimeImmutable $createdAt', $result);
     }
 }

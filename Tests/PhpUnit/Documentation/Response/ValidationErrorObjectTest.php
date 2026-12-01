@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Response;
 
-use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
+use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Response\ValidationErrorObject;
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
 
-class ValidationErrorObjectTest extends TestCase
+final class ValidationErrorObjectTest extends TestCase
 {
     public function testErrorApivalkObject(): void
     {
         $object = new ValidationErrorObject();
 
-        $this->assertEquals('error', $object->getPropertyName());
-        $this->assertEquals('Error', $object->getMessage());
-        $this->assertEquals('Error', $object->getPropertyDescription());
-        $this->assertEquals('error', $object->getErrorKey());
+        $this->assertSame('error', $object->getPropertyName());
+        $this->assertSame('Error', $object->getMessage());
+        $this->assertSame('Error', $object->getPropertyDescription());
+        $this->assertSame('error', $object->getErrorKey());
 
-        $error = ValidationErrorObject::create('email', 'This field is required.', ValidatorResult::FIELD_IS_REQUIRED);
-        $this->assertEquals('This field is required.', $error->getMessage());
-        $this->assertEquals('email', $error->getParameter());
-        $this->assertEquals(ValidatorResult::FIELD_IS_REQUIRED, $error->getErrorKey());
+        $error = ValidationErrorObject::create('email', 'This field is required.', ValidationErrorEnum::FieldIsRequired->value);
+        $this->assertSame('This field is required.', $error->getMessage());
+        $this->assertSame('email', $error->getParameter());
+        $this->assertSame(ValidationErrorEnum::FieldIsRequired->value, $error->getErrorKey());
 
         $this->assertInstanceOf(AbstractPropertyCollection::class, $error->getPropertyCollection());
     }
@@ -32,22 +33,22 @@ class ValidationErrorObjectTest extends TestCase
     {
         $validationErrorObject = ValidationErrorObject::create('test', 'testMsg', 'testKey');
 
-        $this->assertEquals('error', $validationErrorObject->getPropertyName());
-        $this->assertEquals('Error', $validationErrorObject->getPropertyDescription());
+        $this->assertSame('error', $validationErrorObject->getPropertyName());
+        $this->assertSame('Error', $validationErrorObject->getPropertyDescription());
 
-        $this->assertEquals('test', $validationErrorObject->getParameter());
-        $this->assertEquals('testMsg', $validationErrorObject->getMessage());
-        $this->assertEquals('testKey', $validationErrorObject->getErrorKey());
+        $this->assertSame('test', $validationErrorObject->getParameter());
+        $this->assertSame('testMsg', $validationErrorObject->getMessage());
+        $this->assertSame('testKey', $validationErrorObject->getErrorKey());
 
         $this->assertinstanceOf(AbstractPropertyCollection::class, $validationErrorObject->getPropertyCollection());
     }
 
     public function testDocumentedPropertiesMatchTheResponseKeys(): void
     {
-        $error = ValidationErrorObject::create('email', 'This field is required.', ValidatorResult::FIELD_IS_REQUIRED);
+        $error = ValidationErrorObject::create('email', 'This field is required.', ValidationErrorEnum::FieldIsRequired->value);
 
         $documented = array_map(
-            static fn($property): string => $property->getPropertyName(),
+            static fn(AbstractProperty $property): string => $property->getPropertyName(),
             iterator_to_array($error->getPropertyCollection(), false)
         );
         $sent = array_keys($error->toArray());

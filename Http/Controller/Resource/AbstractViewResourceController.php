@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Controller\Resource;
 
-use apivalk\apivalk\Http\Method\GetMethod;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Request\Resource\ResourceRequest;
 use apivalk\apivalk\Http\Response\BadRequestApivalkResponse;
 use apivalk\apivalk\Http\Response\ForbiddenApivalkResponse;
@@ -18,13 +18,14 @@ use apivalk\apivalk\Router\Route\Route;
  */
 abstract class AbstractViewResourceController extends AbstractResourceController
 {
+    #[\Override]
     public static function getRoute(): Route
     {
         $route = parent::getRoute();
 
         static::assertRouteMethod(
             $route,
-            [GetMethod::class],
+            [HttpMethodEnum::Get],
             'View resource controllers document no request body and return a single resource.'
         );
 

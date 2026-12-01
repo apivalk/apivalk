@@ -79,7 +79,8 @@
             "group": "Cache",
             "pages": [
               "cache/index",
-              "cache/filesystem-cache"
+              "cache/filesystem-cache",
+              "cache/php-file-cache"
             ]
           },
           {
@@ -144,6 +145,7 @@
               "how-to/sorting",
               "how-to/pagination",
               "how-to/rate-limiting",
+              "how-to/frankenphp-worker",
               "how-to/custom-middleware",
               "how-to/generate-openapi"
             ]

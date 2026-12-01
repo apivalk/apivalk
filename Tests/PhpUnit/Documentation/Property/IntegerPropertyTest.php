@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 
+use apivalk\apivalk\Documentation\Property\IntegerFormatEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 
-class IntegerPropertyTest extends TestCase
+final class IntegerPropertyTest extends TestCase
 {
     public function testIntegerProperty(): void
     {
-        $property = new IntegerProperty('age', 'User Age', IntegerProperty::FORMAT_INT32);
-        $this->assertEquals('integer', $property->getType());
-        $this->assertEquals('int', $property->getPhpType());
-        $this->assertEquals('int32', $property->getFormat());
+        $property = new IntegerProperty('age', 'User Age', IntegerFormatEnum::Int32);
+        $this->assertSame('integer', $property->getType());
+        $this->assertSame('int', $property->getPhpType());
+        $this->assertSame(IntegerFormatEnum::Int32, $property->getFormat());
 
-        $property->setFormat(IntegerProperty::FORMAT_INT64);
-        $this->assertEquals('int64', $property->getFormat());
+        $property->setFormat(IntegerFormatEnum::Int64);
+        $this->assertSame(IntegerFormatEnum::Int64, $property->getFormat());
 
         $property->setMinimumValue(0)
                  ->setMaximumValue(100)
@@ -31,11 +32,5 @@ class IntegerPropertyTest extends TestCase
         $this->assertEquals(100, $doc['maximum']);
         $this->assertTrue($doc['exclusiveMinimum']);
         $this->assertFalse($doc['exclusiveMaximum']);
-    }
-
-    public function testInvalidFormat(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        new IntegerProperty('test', '', 'float');
     }
 }

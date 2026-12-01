@@ -8,25 +8,27 @@ use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use apivalk\apivalk\Http\Request\Pagination\PaginatorFactory;
 use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
+use apivalk\apivalk\Router\Route\Pagination\PaginationTypeEnum;
 
 class PaginationPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $pagination = $context->getRoute()->getPagination();
 
-        if ($pagination === null) {
+        if (!$pagination instanceof Pagination) {
             return;
         }
 
         switch ($pagination->getType()) {
-            case Pagination::TYPE_OFFSET:
+            case PaginationTypeEnum::Offset:
                 $request->setPaginator(PaginatorFactory::offset($request, $pagination->getMaxLimit()));
                 break;
-            case Pagination::TYPE_CURSOR:
+            case PaginationTypeEnum::Cursor:
                 $request->setPaginator(PaginatorFactory::cursor($request, $pagination->getMaxLimit()));
                 break;
-            case Pagination::TYPE_PAGE:
+            case PaginationTypeEnum::Page:
                 $request->setPaginator(PaginatorFactory::page($request, $pagination->getMaxLimit()));
                 break;
         }

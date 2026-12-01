@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Response\Stub;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\NotFoundApivalkResponse as Missing;
@@ -20,7 +20,7 @@ class ImportStyleController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/import-style', new GetMethod());
+        return new Route('/import-style', HttpMethodEnum::Get);
     }
 
     public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse

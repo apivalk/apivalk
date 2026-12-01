@@ -19,7 +19,7 @@ Apivalk splits authentication ("who are you?") from authorization ("are you allo
 HTTP request
   │
   ▼
-AuthenticationMiddleware  ← reads Authorization header, calls Authenticator
+AuthenticationMiddleware  ← reads Authorization: Bearer <token>, calls Authenticator
   │                         sets AuthIdentity on the request
   │                         (no token? GuestAuthIdentity remains)
   ▼
@@ -141,15 +141,12 @@ use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 
 final class ApiKeyIdentity extends AbstractAuthIdentity
 {
-    /** @var string */
-    private $accountId;
-    /** @var string[] */
-    private $scopes;
-
-    public function __construct(string $accountId, array $scopes)
+    public function __construct(
+        private readonly string $accountId,
+        /** @var string[] */
+        private readonly array $scopes
+    )
     {
-        $this->accountId = $accountId;
-        $this->scopes = $scopes;
     }
 
     public function getAccountId(): string

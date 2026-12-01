@@ -13,7 +13,7 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\Pagination\PagePaginationResponse;
 use apivalk\apivalk\Router\RateLimit\IpRateLimit;
 use apivalk\apivalk\Router\Route\Filter\BooleanFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
@@ -28,14 +28,14 @@ class ListAddressesController extends AbstractApivalkController
     {
         return Route::get('/v1/api/customers/{customer_id}/addresses')
             ->pathProperty(
-                (new IntegerProperty('customer_id', 'Customer integer ID'))->setMinimumValue(1)
+                new IntegerProperty('customer_id', 'Customer integer ID')->setMinimumValue(1)
             )
             ->routeAuthorization(new RouteAuthorization('bearer', ['api:customers:address'], ['api:customers:address:read']))
             ->filtering([
-                new StringFilter(new StringProperty('city', 'City'), Operator::LIKE),
-                new StringFilter(new StringProperty('country', 'Country'), Operator::EQ),
-                new EnumFilter(new EnumProperty('type', 'Type', ['billing', 'shipping', 'both']), Operator::EQ),
-                new BooleanFilter(new BooleanProperty('is_primary', 'Is primary', false), Operator::EQ),
+                new StringFilter(new StringProperty('city', 'City'), OperatorEnum::Like),
+                new StringFilter(new StringProperty('country', 'Country'), OperatorEnum::Eq),
+                new EnumFilter(new EnumProperty('type', 'Type', ['billing', 'shipping', 'both']), OperatorEnum::Eq),
+                new BooleanFilter(new BooleanProperty('is_primary', 'Is primary', false), OperatorEnum::Eq),
             ])
             ->sorting([
                 Sort::asc('city'),

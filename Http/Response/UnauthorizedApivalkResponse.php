@@ -9,6 +9,7 @@ use apivalk\apivalk\Documentation\Property\StringProperty;
 
 class UnauthorizedApivalkResponse extends AbstractApivalkResponse
 {
+    #[\Override]
     public static function getDocumentation(): ApivalkResponseDocumentation
     {
         $responseDocumentation = new ApivalkResponseDocumentation();
@@ -19,11 +20,13 @@ class UnauthorizedApivalkResponse extends AbstractApivalkResponse
         return $responseDocumentation;
     }
 
+    #[\Override]
     public static function getStatusCode(): int
     {
         return self::HTTP_401_UNAUTHORIZED;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

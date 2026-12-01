@@ -10,14 +10,14 @@ use apivalk\apivalk\Documentation\Response\ValidationErrorObject;
 
 class BadValidationApivalkResponse extends AbstractApivalkResponse
 {
-    /** @var ValidationErrorObject[] */
-    private array $errors;
-
-    public function __construct(array $errors = [])
+    public function __construct(
+        /** @var ValidationErrorObject[] */
+        private readonly array $errors = []
+    )
     {
-        $this->errors = $errors;
     }
 
+    #[\Override]
     public static function getDocumentation(): ApivalkResponseDocumentation
     {
         $responseDocumentation = new ApivalkResponseDocumentation();
@@ -34,6 +34,7 @@ class BadValidationApivalkResponse extends AbstractApivalkResponse
         return $responseDocumentation;
     }
 
+    #[\Override]
     public static function getStatusCode(): int
     {
         return self::HTTP_422_UNPROCESSABLE_ENTITY;
@@ -47,6 +48,7 @@ class BadValidationApivalkResponse extends AbstractApivalkResponse
         return $this->errors;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $errorArray = [];

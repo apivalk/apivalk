@@ -8,8 +8,10 @@ use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Cache\FilesystemCache;
 use apivalk\apivalk\Cache\CacheItem;
 
-class FilesystemCacheTest extends TestCase
+final class FilesystemCacheTest extends TestCase
 {
+    use ConcurrentCacheProcessesTrait;
+
     private string $cacheDir;
 
     protected function setUp(): void
@@ -20,7 +22,7 @@ class FilesystemCacheTest extends TestCase
     protected function tearDown(): void
     {
         if (is_dir($this->cacheDir)) {
-            $files = glob($this->cacheDir . '/*');
+            $files = glob($this->cacheDir . '/{*,.*.lock}', GLOB_BRACE) ?: [];
             foreach ($files as $file) {
                 if (is_file($file)) {
                     unlink($file);
@@ -41,7 +43,7 @@ class FilesystemCacheTest extends TestCase
         $cache = new FilesystemCache($this->cacheDir, 300);
         $item = new CacheItem('test_key', 'test_value');
 
-        $this->assertEquals(300, $cache->getDefaultCacheLifetime());
+        $this->assertSame(300, $cache->getDefaultCacheLifetime());
         $this->assertTrue($cache->set($item));
         $retrieved = $cache->get('test_key');
 
@@ -105,14 +107,13 @@ class FilesystemCacheTest extends TestCase
         $cache->set(new CacheItem('racy_key', 'value'));
 
         $reflection = new \ReflectionMethod(FilesystemCache::class, 'getCacheFilePath');
-        $reflection->setAccessible(true);
         $path = $reflection->invoke($cache, 'racy_key');
 
         // Simulate a concurrent process winning the unlink race after our guard would have passed.
         $this->assertFileExists($path);
         unlink($path);
 
-        // Mirror CRMI's ErrorHandler: promote every PHP warning to an exception, ignoring @-suppression.
+        // Like a strict app error handler: promote every PHP warning to an exception, ignoring @-suppression.
         set_error_handler(static function (int $errno, string $message): bool {
             throw new \ErrorException($message, 0, $errno);
         });
@@ -159,5 +160,92 @@ class FilesystemCacheTest extends TestCase
 
         $this->assertFalse($cache->has('expired'));
         $this->assertNull($cache->get('expired'));
+    }
+
+    public function testACorruptFileIsAMissAndIsRemoved(): void
+    {
+        $cache = new FilesystemCache($this->cacheDir);
+        $path = \sprintf('%s/%s.cache', $this->cacheDir, hash('sha256', 'torn'));
+        file_put_contents($path, '{"key":"torn","ttl":null,"val');
+
+        $this->assertNull($cache->get('torn'));
+        $this->assertFileDoesNotExist($path);
+    }
+
+    public function testAnItemWithAnUnreadableCreatedAtIsAMiss(): void
+    {
+        $cache = new FilesystemCache($this->cacheDir);
+        $path = \sprintf('%s/%s.cache', $this->cacheDir, hash('sha256', 'stale'));
+        file_put_contents($path, '{"key":"stale","ttl":60,"value":1,"createdAt":"yesterday"}');
+
+        // falling back to "now" would keep the item fresh forever
+        $this->assertNull($cache->get('stale'));
+    }
+
+    public function testIncrementStartsAWindowAtOneAndCountsOn(): void
+    {
+        $cache = new FilesystemCache($this->cacheDir);
+
+        $first = $cache->increment('hits', 60);
+        $second = $cache->increment('hits', 60);
+
+        $this->assertSame(1, $first->getValue());
+        $this->assertSame(2, $second->getValue());
+        $this->assertSame(60, $second->getTtl());
+        $this->assertSame(
+            $first->getCreatedAt()->getTimestamp(),
+            $second->getCreatedAt()->getTimestamp(),
+            'the window keeps its start'
+        );
+    }
+
+    public function testIncrementStartsANewWindowOnceTheOldOneExpired(): void
+    {
+        $cache = new FilesystemCache($this->cacheDir);
+        $cache->set(new CacheItem('hits', 41, 60, new \DateTimeImmutable('-2 minutes')));
+
+        $this->assertSame(1, $cache->increment('hits', 60)->getValue());
+    }
+
+    public function testConcurrentIncrementsFromSeveralProcessesAreNeverLost(): void
+    {
+        new FilesystemCache($this->cacheDir);
+
+        $this->runInParallelProcesses(
+            FilesystemCache::class,
+            $this->cacheDir,
+            'for ($i = 0; $i < 50; $i++) { $cache->increment("hits", 60); }',
+            4
+        );
+
+        $this->assertSame(200, new FilesystemCache($this->cacheDir)->get('hits')?->getValue());
+    }
+
+    public function testConcurrentWritesOfOneKeyNeverLeaveAHalfWrittenFile(): void
+    {
+        new FilesystemCache($this->cacheDir);
+
+        $this->runInParallelProcesses(
+            FilesystemCache::class,
+            $this->cacheDir,
+            'for ($i = 0; $i < 50; $i++) {'
+            . ' $cache->set(new \\apivalk\\apivalk\\Cache\\CacheItem("index", str_repeat((string)$process, 20000)));'
+            . ' if (!$cache->get("index") instanceof \\apivalk\\apivalk\\Cache\\CacheItem) { exit(1); }'
+            . ' }',
+            4
+        );
+
+        $this->assertSame(20000, \strlen(new FilesystemCache($this->cacheDir)->get('index')?->getValue()));
+        $this->assertSame([], glob($this->cacheDir . '/*.tmp'), 'no temporary file is left behind');
+    }
+
+    public function testADirectoryThatCannotBeCreatedFailsLoudly(): void
+    {
+        mkdir($this->cacheDir);
+        touch($this->cacheDir . '/a-file');
+
+        $this->expectExceptionMessageIsOrContains('could not be created');
+
+        new FilesystemCache($this->cacheDir . '/a-file/cache');
     }
 }

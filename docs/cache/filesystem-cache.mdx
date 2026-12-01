@@ -9,8 +9,11 @@ The `FilesystemCache` is the default implementation provided by Apivalk. It is s
 
 ### Characteristics
 - **Persistence**: Data is saved as JSON-encoded files.
-- **Organization**: Each cache item is stored in its own file, named using a SHA-256 hash of its key.
-- **Safety**: Automatically creates the cache directory if it doesn't exist.
+- **Organization**: Each cache item is stored in its own file, named `<sha256 of the key>.cache`. `clear()` only removes files with that suffix.
+- **Safety**: Automatically creates the cache directory if it doesn't exist, and writes through a temporary file with a random name plus `rename()`, so a concurrent read never sees a half-written item, also with several worker threads in one process.
+- **Errors**: A file that another process removed mid-read is a miss. A corrupt file, one with an unreadable `createdAt` included, is a miss and is removed. A file that exists but cannot be read, e.g. wrong permissions after a deploy, throws a `RuntimeException` instead of being missed silently.
+- **Increments**: `increment()` is serialised by a lock file, `.increment.lock`, in the cache directory. It is one lock for every key, so concurrent rate-limited requests of a busy API queue on it; that is the ceiling of a file cache, use a Redis or Memcached implementation (`INCR`) for heavy traffic.
+- **Expiry**: An expired item is deleted when it is read. Items without a TTL never expire.
 
 ### Usage Example
 
@@ -18,10 +21,13 @@ The `FilesystemCache` is the default implementation provided by Apivalk. It is s
 use apivalk\apivalk\Cache\FilesystemCache;
 
 $cachePath = __DIR__ . '/cache';
-$cache = new FilesystemCache($cachePath);
+$cache = new FilesystemCache($cachePath); // default lifetime: 600 seconds
+$cache = new FilesystemCache($cachePath, 3600); // or your own, in seconds
 
 // The cache is now ready to be passed to the Router or used standalone
 ```
+
+The default lifetime is what `getDefaultCacheLifetime()` returns. The router uses it as the TTL of the route index; once the index expires, the next request rescans the controllers and writes a new one.
 
 ## Generic Nature & Custom Adapters
 
@@ -30,7 +36,7 @@ Apivalk's cache system is strictly interface-based. This means you can easily sw
 ### Implementing `CacheInterface`
 
 Feel free to orientate on the existing `FilesystemCache` implementation for inspiration.
-To create your own cache provider (e.g., for Redis, Memcached, or Database), you only need to implement the `CacheInterface`:
+To create your own cache provider (e.g., for Redis, Memcached, or Database), you only need to implement the `CacheInterface`. `increment()` must be atomic across processes, otherwise concurrent requests can slip past a rate limit:
 
 ```php
 namespace App\Cache;
@@ -48,6 +54,12 @@ class MyCustomCache implements CacheInterface
     public function set(CacheItem $cacheItem): bool 
     {
         // Store data in your storage
+    }
+
+    public function increment(string $key, int $ttlInSeconds): CacheItem
+    {
+        // Add one atomically, e.g. Redis INCR plus EXPIRE on the first hit.
+        // A new window starts at 1 with $ttlInSeconds; return the item with the window's createdAt and TTL.
     }
 
     public function delete(string $key): bool 
@@ -80,7 +92,7 @@ class MyCustomCache implements CacheInterface
 
 ## Using `CacheItem`
 
-When implementing your own cache, you'll interact with the `CacheItem` class. It provides a convenient `toJson()` method for serialization and a static `byJson()` method for restoration, though you are free to store the data in any format as long as you can reconstruct the `CacheItem` object.
+When implementing your own cache, you'll interact with the `CacheItem` class. It provides a convenient `toJson()` method for serialization and a static `byJson()` method for restoration, though you are free to store the data in any format as long as you can reconstruct the `CacheItem` object. `byJson()` returns `null` for JSON that is not a cache item, an unparsable `createdAt` included.
 
 ```php
 // In your set() method

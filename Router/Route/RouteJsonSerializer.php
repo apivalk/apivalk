@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Router\Route;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\PropertySerializer;
-use apivalk\apivalk\Http\Method\MethodFactory;
 use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
+use apivalk\apivalk\Router\Route\Pagination\PaginationTypeEnum;
 use apivalk\apivalk\Security\RouteAuthorization;
 
+/** @phpstan-import-type SerializedProperty from PropertySerializer */
 class RouteJsonSerializer
 {
     /**
@@ -49,18 +52,9 @@ class RouteJsonSerializer
      *     filters: array<int, array{
      *          class: class-string<FilterInterface>,
      *          operators: string[],
-     *          property: array{
-     *              class: class-string<AbstractProperty>,
-     *              name: string,
-     *              description: string,
-     *              format: string|null
-     *          }
+     *          property: SerializedProperty
      *     }>|null,
-     *     pathProperties: array<int, array{
-     *          class: class-string<AbstractProperty>,
-     *          name: string,
-     *          description: string
-     *     }>|null,
+     *     pathProperties: list<SerializedProperty>|null,
      *     excludedFromDocumentation: bool
      * }
      */
@@ -83,7 +77,7 @@ class RouteJsonSerializer
         $rateLimit = $route->getRateLimit();
         if ($rateLimit instanceof RateLimitInterface) {
             $rateLimitData = [
-                'class' => \get_class($rateLimit),
+                'class' => $rateLimit::class,
                 'name' => $rateLimit->getName(),
                 'maxAttempts' => $rateLimit->getMaxAttempts(),
                 'windowSeconds' => $rateLimit->getWindowInSeconds(),
@@ -91,41 +85,35 @@ class RouteJsonSerializer
         }
 
         $orderings = $route->getSortings();
-        if (\count($orderings) > 0) {
-            foreach ($orderings as $curOrdering) {
-                $orderingsData[] = ['field' => $curOrdering->getField(), 'asc' => $curOrdering->isAsc()];
-            }
+        foreach ($orderings as $curOrdering) {
+            $orderingsData[] = ['field' => $curOrdering->getField(), 'asc' => $curOrdering->isAsc()];
         }
 
         $pagination = $route->getPagination();
-        if ($pagination !== null) {
+        if ($pagination instanceof Pagination) {
             $paginationData = [
-                'type' => $pagination->getType(),
+                'type' => $pagination->getType()->value,
                 'maxLimit' => $pagination->getMaxLimit(),
             ];
         }
 
         $filters = $route->getFilters();
-        if (\count($filters) > 0) {
-            foreach ($filters as $filter) {
-                $filtersData[] = [
-                    'class' => \get_class($filter),
-                    'operators' => $filter->getAllowedOperators(),
-                    'property' => PropertySerializer::serialize($filter->getProperty()),
-                ];
-            }
+        foreach ($filters as $filter) {
+            $filtersData[] = [
+                'class' => $filter::class,
+                'operators' => array_column($filter->getAllowedOperators(), 'value'),
+                'property' => PropertySerializer::serialize($filter->getProperty()),
+            ];
         }
 
         $pathProperties = $route->getPathProperties();
-        if (\count($pathProperties) > 0) {
-            foreach ($pathProperties as $property) {
-                $pathPropertiesData[] = PropertySerializer::serialize($property);
-            }
+        foreach ($pathProperties as $property) {
+            $pathPropertiesData[] = PropertySerializer::serialize($property);
         }
 
         return [
             'url' => $route->getUrl(),
-            'method' => $route->getMethod()->getName(),
+            'method' => $route->getMethod()->value,
             'description' => $route->getDescription(),
             'summary' => $route->getSummary(),
             'tags' => $tags,
@@ -177,6 +165,14 @@ class RouteJsonSerializer
                 $rateLimitData['maxAttempts'],
                 $rateLimitData['windowSeconds']
             );
+
+            if (!$rateLimit instanceof RateLimitInterface) {
+                throw new \UnexpectedValueException(\sprintf(
+                    'Cached rate limit "%s" does not implement %s',
+                    $rateLimitData['class'],
+                    RateLimitInterface::class
+                ));
+            }
         }
 
         $orderings = [];
@@ -194,7 +190,7 @@ class RouteJsonSerializer
         $pagination = null;
         $paginationData = $jsonArray['pagination'] ?? null;
         if ($paginationData !== null) {
-            $pagination = new Pagination($paginationData['type']);
+            $pagination = new Pagination(PaginationTypeEnum::from($paginationData['type']));
             $pagination->setMaxLimit($paginationData['maxLimit']);
         }
 
@@ -204,13 +200,24 @@ class RouteJsonSerializer
             foreach ($filtersData as $filterData) {
                 $property = PropertySerializer::deserialize($filterData['property']);
                 $filterClass = $filterData['class'];
-                $filters[] = new $filterClass($property, ...$filterData['operators']);
+                $operators = array_map(OperatorEnum::from(...), $filterData['operators']);
+                $filter = new $filterClass($property, ...$operators);
+
+                if (!$filter instanceof FilterInterface) {
+                    throw new \UnexpectedValueException(\sprintf(
+                        'Cached filter "%s" does not implement %s',
+                        $filterClass,
+                        FilterInterface::class
+                    ));
+                }
+
+                $filters[] = $filter;
             }
         }
 
         $route = new Route(
             $jsonArray['url'],
-            MethodFactory::create($jsonArray['method']),
+            HttpMethodEnum::from($jsonArray['method']),
             $jsonArray['description'] ?? null,
             $jsonArray['summary'] ?? null,
             $tags,

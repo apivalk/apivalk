@@ -18,12 +18,12 @@ The rate limiting system is located in the `apivalk\apivalk\Router\RateLimit` na
 * **`RateLimitInterface`**: The contract for all rate limit definitions. It defines the name, maximum attempts, window duration, and how the cache key is generated.
 * **`IpRateLimit`**: A built-in implementation that limits requests based on the client's IP address.
 * **`RateLimiter`**: The engine that checks if a request is allowed. It interacts with a `CacheInterface` to track usage.
-* **`RateLimitContext`**: A data object containing information about the current request (IP, identity, route, method) used to evaluate the rate limit.
+* **`RateLimitContext`**: A data object containing information about the current request (`getIp()`, `getAuthIdentity()`, `getRoute()`, `getMethod()`) used to evaluate the rate limit.
 * **`RateLimitResult`**: A result object returned by the `RateLimiter`, containing details like remaining attempts and reset time.
 
 ## Defining a Rate Limit
 
-You can define a rate limit on a `Route` by passing an implementation of `RateLimitInterface` to its constructor.
+You can define a rate limit on a `Route` by passing an implementation of `RateLimitInterface` to `rateLimit()`, for example `Route::post('/login')->rateLimit($rateLimit)`.
 
 ### Using IpRateLimit
 
@@ -38,6 +38,16 @@ use apivalk\apivalk\Router\RateLimit\IpRateLimit;
 $rateLimit = new IpRateLimit('public_api', 100, 3600); // 100 requests per hour
 ```
 
+### Behind a proxy
+
+`IpRateLimit` keys off the client IP that `IpResolver` resolves. Without trusted proxies any client can pick that IP via forwarding headers, as in apivalk 3. Behind a load balancer or reverse proxy, list the proxies:
+
+```php
+$configuration->setTrustedProxies(['10.0.0.0/8', '2001:db8::/32', '203.0.113.7']);
+```
+
+How the IP is resolved in each mode, the Cloudflare setup and what happens to requests without an IP: [Trusted Proxies](/configuration#trusted-proxies).
+
 ## Custom Rate Limits
 
 You can create custom rate limiting strategies by implementing `RateLimitInterface`. For example, you might want to limit by authenticated user ID or by a specific request header.
@@ -47,6 +57,7 @@ namespace App\RateLimit;
 
 use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 use apivalk\apivalk\Router\RateLimit\RateLimitContext;
+use apivalk\apivalk\Security\AuthIdentity\JwtAuthIdentity;
 
 class UserRateLimit implements RateLimitInterface
 {
@@ -54,7 +65,10 @@ class UserRateLimit implements RateLimitInterface
 
     public function getKey(RateLimitContext $rateLimitContext): string
     {
-        return 'rate_limit:user:' . $rateLimitContext->getAuthIdentity()->getIdentifier();
+        $identity = $rateLimitContext->getAuthIdentity();
+        $userId = $identity instanceof JwtAuthIdentity ? $identity->getSub() : null;
+
+        return 'rate_limit:user:' . ($userId ?? 'guest');
     }
 }
 ```

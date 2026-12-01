@@ -11,13 +11,14 @@ use apivalk\apivalk\Router\Route\Sort\SortBag;
 
 class SortingPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $sortBag = new SortBag();
 
-        $rawOrderBy = isset($_GET['order_by']) ? (string)$_GET['order_by'] : null;
+        $rawOrderBy = $context->getServerRequest()->getQueryParams()['order_by'] ?? null;
 
-        if ($rawOrderBy !== null && $rawOrderBy !== '') {
+        if (\is_string($rawOrderBy) && $rawOrderBy !== '') {
             foreach (explode(',', $rawOrderBy) as $curOrderByField) {
                 $curOrderByField = trim($curOrderByField);
                 if ($curOrderByField === '') {

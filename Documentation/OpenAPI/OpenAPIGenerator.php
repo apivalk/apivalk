@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\OpenAPI;
 
+use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Apivalk;
 use apivalk\apivalk\Documentation\OpenAPI\Generator\PathsGenerator;
 use apivalk\apivalk\Documentation\OpenAPI\Object\ComponentsObject;
@@ -13,10 +14,7 @@ use apivalk\apivalk\Router\Route\Route;
 
 class OpenAPIGenerator
 {
-    private Apivalk $apivalk;
-    private OpenAPI $openApi;
-    private bool $documentLocaleHeaders;
-    private bool $flatFilters;
+    private readonly OpenAPI $openApi;
     private bool $forceIncludeExcludedRoutes = false;
     /** @var string[] */
     private array $onlyWithTags = [];
@@ -24,11 +22,7 @@ class OpenAPIGenerator
     public const FORMAT_JSON = 'json';
 
     /**
-     * @param Apivalk               $apivalk
-     * @param InfoObject|null       $infoObject
      * @param ServerObject[]        $servers
-     * @param ComponentsObject|null $componentsObject
-     * @param bool                  $documentLocaleHeaders
      * @param bool                  $flatFilters           When false (default), the form follows the operators a
      *                                                     field declares: one operator is a flat query parameter
      *                                                     (?status=active), several are a deepObject parameter
@@ -37,24 +31,21 @@ class OpenAPIGenerator
      *                                                     operator. Both formats work at runtime regardless.
      */
     public function __construct(
-        Apivalk $apivalk,
+        private readonly Apivalk $apivalk,
         ?InfoObject $infoObject = null,
         array $servers = [],
         ?ComponentsObject $componentsObject = null,
-        bool $documentLocaleHeaders = true,
-        bool $flatFilters = false
+        private readonly bool $documentLocaleHeaders = true,
+        private readonly bool $flatFilters = false
     ) {
-        $this->apivalk = $apivalk;
         $this->openApi = new OpenAPI();
-        $this->openApi->setSecuritySchemes($apivalk->getSecuritySchemes());
-        $this->documentLocaleHeaders = $documentLocaleHeaders;
-        $this->flatFilters = $flatFilters;
+        $this->openApi->setSecuritySchemes($this->apivalk->getSecuritySchemes());
 
-        if ($infoObject !== null) {
+        if ($infoObject instanceof InfoObject) {
             $this->openApi->setInfo($infoObject);
         }
 
-        if ($componentsObject !== null) {
+        if ($componentsObject instanceof ComponentsObject) {
             $this->openApi->setComponents($componentsObject);
         }
 
@@ -144,14 +135,10 @@ class OpenAPIGenerator
         if ($this->onlyWithTags === []) {
             return true;
         }
-
-        foreach ($route->getTags() as $tag) {
-            if (\in_array($tag->getName(), $this->onlyWithTags, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $route->getTags(),
+            fn(TagObject $tag): bool => \in_array($tag->getName(), $this->onlyWithTags, true)
+        );
     }
 
     /**

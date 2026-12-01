@@ -23,7 +23,8 @@ class ApiFactory
         ?CacheInterface $cache = null,
         ?AuthenticatorInterface $authenticator = null,
         int $rateLimitMax = 1000,
-        int $rateLimitWindow = 60
+        int $rateLimitWindow = 60,
+        array $trustedProxies = []
     ): Apivalk {
         $cache ??= new InMemoryCache();
         $authenticator ??= new TestAuthenticator();
@@ -36,6 +37,7 @@ class ApiFactory
         $router = new Router($classLocator, $cache);
 
         $config = new ApivalkConfiguration($router);
+        $config->setTrustedProxies($trustedProxies);
         $config->addSecurityScheme(SecuritySchemeObject::http('bearer', 'bearer', 'JWT Bearer token', 'JWT'));
         $config->addSecurityScheme(
             SecuritySchemeObject::http('bearer-dev', 'bearer', 'JWT Bearer token of the dev client', 'JWT', 'dev-client')

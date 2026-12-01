@@ -19,7 +19,7 @@ It is the engine behind the automated route discovery, allowing the framework to
 
 * **Recursive Scanning**: Navigates through subdirectories to find all PHP files.
 * **Namespace Resolution**: Automatically maps directory structures to PHP namespaces.
-* **Verification**: Uses `class_exists()` to ensure that only valid, loadable classes are returned.
+* **Verification**: Uses `class_exists()` to ensure that only valid, loadable classes are returned. A class is only found when your autoloader can load it under the name derived from its path (PSR-4: `Pet/ReadPetController.php` must declare `<namespace>\Pet\ReadPetController`).
 * **Cross-Platform Compatibility**: Handles both Windows (`\`) and Linux (`/`) path separators correctly.
 
 ## Usage Example
@@ -51,7 +51,7 @@ Initializes the locator.
 * **$path**: The absolute path to the directory to scan.
 * **$namespace**: The base namespace that corresponds to that directory.
 
-### `findClasses(): array`
+### `find(): array`
 
 Scans the directory and returns an array of found classes.
 
@@ -62,3 +62,20 @@ Scans the directory and returns an array of found classes.
 ## Integration in Apivalk
 
 The most common use case for `ClassLocator` in Apivalk is within the routing system to enable zero-config controller discovery:
+
+```php
+use apivalk\apivalk\Cache\FilesystemCache;
+use apivalk\apivalk\Router\Router;
+use apivalk\apivalk\Util\ClassLocator;
+
+$router = new Router(
+    new ClassLocator(__DIR__ . '/src/Http/Controller', 'App\\Http\\Controller'),
+    new FilesystemCache(__DIR__ . '/var/cache')
+);
+```
+
+The router only scans while it builds the route index; every non-abstract `AbstractApivalkController` subclass it finds becomes a route. `DocBlockGenerator::run()` uses a `ClassLocator` the same way.
+
+# IpResolver
+
+`IpResolver` resolves the client IP of a request, which `$request->getIp()` returns and `IpRateLimit` keys on. Apivalk builds it from `ApivalkConfiguration::setTrustedProxies()`, see [Trusted Proxies](/configuration#trusted-proxies).

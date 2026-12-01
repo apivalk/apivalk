@@ -9,11 +9,13 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class StringValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getValue();
         if (!\is_string($value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_A_STRING);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAString);
         }
 
         /** @var StringProperty $property */
@@ -24,15 +26,15 @@ class StringValidator extends AbstractValidator
         $pattern = $property->getPattern();
 
         if ($minLength !== null && \mb_strlen($value) < $minLength) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_SHORTER_THAN_MIN_LENGTH);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsShorterThanMinLength);
         }
 
         if ($maxLength !== null && \mb_strlen($value) > $maxLength) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_LONGER_THAN_MAX_LENGTH);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsLongerThanMaxLength);
         }
 
         if ($pattern !== null && !preg_match($pattern, $value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_DOES_NOT_MATCH_PATTERN);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueDoesNotMatchPattern);
         }
 
         return new ValidatorResult(true);

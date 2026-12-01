@@ -1,103 +1,112 @@
 ---
 title: "Request Lifecycle"
-description: "This page describes the lifecycle of an HTTP request within the Apivalk framework, from the initial entry point to the final response rendering"
+description: "This page describes the lifecycle of an HTTP request within the Apivalk framework, from the initial entry point to the final response"
 ---
 
 ## Overview
 
-The Apivalk request lifecycle follows a structured path involving routing, request population, middleware execution, and controller dispatching.
+The Apivalk request lifecycle follows a structured path involving the global middleware, routing, request population, middleware execution, controller dispatching and the conversion into a PSR-7 response.
 
 ```mermaid
 graph TD
     A[Entry Point: index.php] --> B[Apivalk Configuration]
     B --> C[Apivalk::run]
-    C --> D[Router::dispatch]
-    D --> E{Route Match?}
-    E -- No --> F[404 Not Found]
-    E -- Yes --> G[Build Request & Controller]
-    G --> H[Request::populate]
-    H --> I[Middleware Stack]
-    I --> J[Middleware 1]
-    J --> K[Middleware N]
-    K --> L[Controller::__invoke]
-    L --> M[Return Response]
-    M --> N[Middleware N Post-process]
-    N --> O[Middleware 1 Post-process]
-    O --> P[Renderer::render]
-    P --> Q[Send Headers & Output]
+    C --> D[GlobalServerRequestFactory]
+    D --> E[Apivalk::handle]
+    E --> F[Global Middleware Stack]
+    F --> G[RoutingHandler: Router::match]
+    G --> H{Route Match?}
+    H -- No --> I[404 / 405]
+    H -- Yes --> J[Build & populate typed Request]
+    J --> K[Middleware Stack]
+    K --> L[DispatchHandler: Controller::__invoke]
+    L --> M[Responder: PSR-7 Response]
+    M --> N[Middleware Post-process]
+    N --> O[Rate-limit headers, Content-Language]
+    I --> O
+    O --> P[SapiEmitter: Send Headers & Body]
 ```
+
+A PSR-15 host or runtime enters at `Apivalk::handle()` with its own PSR-7 request and sends the returned response itself, skipping the first and the last step.
 
 ## Stages
 
 ### 1. Bootstrapping
 
-The application starts by creating an `ApivalkConfiguration` object. This configuration requires a `Router` and can optionally include a `Renderer`, an `ExceptionHandler`, and a PSR-11 `Container`. The `Apivalk` instance is then initialized with this configuration.
+The application starts by creating an `ApivalkConfiguration` object. This configuration requires a `Router` and can optionally include an exception handler, a PSR-11 `Container`, a PSR-3 logger and a `LocalizationConfiguration`. The `Apivalk` instance is then initialized with this configuration.
 
 ### 2. Application Execution
 
-Calling `$apivalk->run()` initiates the request processing. If an `ExceptionHandler` was configured, it is registered at this stage to catch any unhandled exceptions during the lifecycle.
+`$apivalk->run()` builds a PSR-7 `ServerRequestInterface` from PHP's globals via `GlobalServerRequestFactory`, passes it to `handle()` and sends the result through the `SapiEmitter`. This is the only place apivalk reads the superglobals and `php://input`. Headers come from the `HTTP_*` entries of `$_SERVER` plus `CONTENT_TYPE`, `CONTENT_LENGTH` and `CONTENT_MD5`, empty and `"0"` values included, `Host` once, and an absolute-form `REQUEST_URI` (`http://host/v1/pets`) is routed by its path. A request nyholm/psr7 cannot represent is answered with a 400 right here.
+
+`handle()` runs the global middleware stack (`getGlobalMiddlewareStack()`) with the `RoutingHandler` as its final handler. Global middleware sees every request, including those that end in a 404, 405 or 500, e.g. a CORS preflight. There is no `ApivalkContext` yet.
 
 ### 3. Routing
 
-The `Apivalk::run()` method calls `Router::dispatch()`. The router performs the following:
+The `RoutingHandler` first resolves the locale from `Accept-Language`, once, on the request as the global middleware passed it on. The typed request and the `Content-Language` header both use that locale. It then calls `Router::match()` with the PSR-7 request. The router:
 
-- Extracts the HTTP method and URI path from `$_SERVER`.
+- Reads the HTTP method and URI path from the PSR-7 request.
 - Iterates through cached routes to find a match for the URI.
 - If no URI matches, it returns a `NotFoundApivalkResponse` (404).
 - If the URI matches but the HTTP method does not, it returns a `MethodNotAllowedApivalkResponse` (405).
+- Otherwise it returns a `RouteMatch` with the route and the controller class.
 
-### 4. Request & Controller Preparation
+A 404 or 405 goes straight to the `Responder`, the route middleware does not run.
 
-Once a route is matched:
+### 4. Request Preparation
 
-- The `Router` identifies the specific `Request` and `Controller` classes associated with the route.
-- The `Controller` is instantiated using the `ApivalkControllerFactory` (which integrates with the DI container if available).
-- The `Request` object is instantiated.
+Once a route is matched, the `RoutingHandler`:
+
+- Resolves the request class from the type of the controller's first `__invoke()` parameter.
+- Instantiates the `Request` object.
+- Sets the resolved locale and the client IP (`IpResolver`, honouring `setTrustedProxies()`).
 
 ### 5. Request Population
 
-Before dispatch, the router builds a fully merged `ApivalkRequestDocumentation` for the route via `RequestDocumentationFactory::buildRuntimeDocumentation()`. This combines the request class's base documentation with route-derived properties (pagination query params, filter fields, `order_by`, available sort fields).
+The `RoutingHandler` builds a fully merged `ApivalkRequestDocumentation` for the route via `RequestDocumentationFactory::buildRuntimeDocumentation()`. This combines the request class's base documentation with route-derived properties (pagination query params, filter fields, `order_by`, available sort fields).
 
-The `Request` object's `populate()` method then runs a pipeline of small, single-purpose strategies implementing `PopulationStrategyInterface`. The `RequestPopulationStrategyCollection` wires up the default set:
+The `Request` object's `populate()` method then runs a pipeline of small, single-purpose strategies implementing `PopulationStrategyInterface`, all reading the PSR-7 server request. The `RequestPopulationStrategyCollection` wires up the default set:
 
-- `HeaderPopulationStrategy` — extracts headers from `$_SERVER`.
-- `QueryParameterPopulationStrategy` — extracts declared query params and filter fields from `$_GET`.
-- `PathParameterPopulationStrategy` — parses the URI against the route's path pattern.
-- `BodyParameterPopulationStrategy` — decodes `php://input` (JSON) and `$_POST`.
-- `FilePopulationStrategy` — builds the file bag from `$_FILES`.
-- `SortingPopulationStrategy` — applies route default sortings, then parses `order_by` from `$_GET`.
-- `FilteringPopulationStrategy` — clones the route's declared filters and binds values from the query bag.
-- `PaginationPopulationStrategy` — builds the correct paginator (page / offset / cursor) when the route declares pagination.
-- `AuthIdentityPopulationStrategy` — sets a default `GuestAuthIdentity` (middleware replaces it if auth succeeds).
-- `IpPopulationStrategy` — resolves the client IP.
-- `MethodPopulationStrategy` — attaches the HTTP method from the route.
+- `MethodPopulationStrategy`: attaches the HTTP method from the route.
+- `HeaderPopulationStrategy`: extracts headers from `getHeaders()`.
+- `QueryParameterPopulationStrategy`: extracts declared query params from `getQueryParams()`.
+- `PathParameterPopulationStrategy`: parses the URI path against the route's path pattern.
+- `BodyParameterPopulationStrategy`: decodes the JSON body and merges the parsed form fields (`getParsedBody()`).
+- `FilePopulationStrategy`: builds the file bag from `getUploadedFiles()`.
+- `AuthIdentityPopulationStrategy`: sets a default `GuestAuthIdentity` (middleware replaces it if auth succeeds).
+- `SortingPopulationStrategy`: applies route default sortings, then parses `order_by` from the query params.
+- `FilteringPopulationStrategy`: clones the route's declared filters and binds values from the query params, or from the body on a `QUERY` request.
+- `PaginationPopulationStrategy`: builds the correct paginator (page / offset / cursor) when the route declares pagination.
 
-Each strategy is independent, easy to test in isolation, and receives a `RequestPopulationContext` carrying the `Route` and the runtime documentation.
+Each strategy is independent, easy to test in isolation, and receives a `RequestPopulationContext` carrying the `Route`, the runtime documentation and the PSR-7 server request. Population rewinds the body stream after reading it, so a middleware can still read it with `getBody()->getContents()`.
 
 ### 6. Middleware Pipeline
 
-The `MiddlewareStack` handles the request and controller. It implements an **onion-style** middleware execution:
+The `RoutingHandler` attaches an `ApivalkContext` (route, controller class, typed request) to the PSR-7 request and runs the `MiddlewareStack` (`getMiddlewareStack()`). It implements an **onion-style** PSR-15 middleware execution:
 
 - Middlewares are executed in the order they were added.
-- Each middleware receives the `Request`, the `Controller` instance, and a `$next` callable.
-- A middleware can perform actions before passing control to the next layer, or it can short-circuit the request by returning a response immediately.
+- Each middleware is a `Psr\Http\Server\MiddlewareInterface` and receives the PSR-7 request and the next handler. `ApivalkContext::fromRequest($request)` gives it the typed request and the route.
+- A middleware can perform actions before passing control to the next layer, or it can short-circuit the request by returning a response immediately (`ApivalkContext::respond()` turns a typed response into a PSR-7 one).
 
 ### 7. Controller Dispatch
 
-The final step in the middleware pipeline is the execution of the Controller itself. Since all Apivalk controllers implement `__invoke()`, they are called with the populated `Request` object. The controller executes the business logic and MUST return an `AbstractApivalkResponse`.
+The innermost handler is the `DispatchHandler`. It creates the controller through the controller factory of `ApivalkConfiguration` (`setControllerFactory()`, by default an `ApivalkControllerFactory` with the configuration's container), hands the PSR-7 request as the routed middleware left it to the typed request (`$request->getServerRequest()`), and calls `__invoke()` with the populated `Request` object. The controller executes the business logic and MUST return an `AbstractApivalkResponse`.
 
-### 8. Response Rendering
+### 8. Response
 
-The response returned by the middleware stack is passed back to the `run()` method, which returns it to the caller (e.g., your `index.php`). The developer then typically uses the configured `Renderer` to:
+The `Responder` turns the typed response into a PSR-7 response:
 
-- Set the HTTP status code.
-- Send the necessary HTTP headers (including `Content-Type: application/json`).
-- Serialize the response data (and optional pagination info) to JSON and output it.
+- Sets the HTTP status code and the response's headers.
+- Serializes `toArray()` (plus the `pagination` block, when attached) to JSON with `Content-Type: application/json`. A `FileApivalkResponse` keeps its own stream and headers instead.
+
+On the way out the `RoutingHandler` adds the rate-limit headers recorded by `RateLimitMiddleware` and `Content-Language` to every response it produced, 404, 405 and 500 included. A response a global middleware returns before routing gets `Content-Language` from `handle()`. `handle()` returns the PSR-7 response; `run()` sends it through the `SapiEmitter` (`header()`, status code, body in chunks).
 
 ### 9. Exception Handling
 
-If an exception is thrown anywhere during the lifecycle and an `ExceptionHandler` is active:
+`handle()` never throws for a failure inside the application. A `Throwable` from routing, the routed middleware or the controller is caught by the `RoutingHandler`, inside the global middleware stack, so global middleware see the resulting 500 like any other response. Only a throwable from a global middleware itself is caught by `handle()`. Either way:
 
-- It catches the `Throwable`.
-- It creates an `InternalServerErrorApivalkResponse` (500).
-- It uses the `JsonRenderer` to immediately send the error response and exit.
+- It is logged at `error` level via the configured PSR-3 logger.
+- The exception handler turns it into a typed response, an `InternalServerErrorApivalkResponse` (500) by default. A handler that fails is logged at `critical` level and the default 500 goes out.
+- The `Responder` converts that response, and it gets `Content-Language` like any other.
+
+See [Error Handling](/core/error-handling).

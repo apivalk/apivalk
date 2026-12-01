@@ -7,12 +7,10 @@ namespace apivalk\apivalk\Router\Route\Sort;
 class Sort
 {
     private bool $asc = true;
-    private string $field;
     private bool $requested = false;
 
-    public function __construct(string $field)
+    public function __construct(private readonly string $field)
     {
-        $this->field = $field;
     }
 
     /**

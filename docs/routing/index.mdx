@@ -12,7 +12,7 @@ description: "Routing is the heart of the request-to-controller mapping system i
 
 ## Core Components
 
-* **`Router`**: The main dispatcher that handles the matching logic and produces a response.
+* **`Router`**: Matches a request to a route and its controller, or to the 404 or 405 response to answer with.
 * **`Route`**: A data object representing a single API endpoint, including its URL, HTTP method, and metadata.
 * **[Rate Limit](/routing/rate-limit)**: A subsystem for protecting endpoints from excessive requests.
 * **Cache System**: A subsystem responsible for persisting and retrieving route definitions for maximum efficiency. [Learn more](/cache/index)
@@ -22,8 +22,8 @@ description: "Routing is the heart of the request-to-controller mapping system i
 1. The `Router` is initialized with a `ClassLocator` and a `CacheInterface` implementation.
 2. During initialization, the `Router` uses `RouteCacheFactory` to ensure the route cache is built and up-to-date.
 3. During dispatch, the `Router` retrieves a route index from the cache.
-4. The `Router` iterates through the index, comparing the current request's URI against the pre-generated regex patterns for each route.
-5. If a match is found, the `Router` retrieves the full route definition from the cache, identifies the associated controller and request classes.
-6. The `Router` then populates the request object and executes the middleware stack.
+4. The `Router` iterates through the index, comparing the current request's path against the pre-generated regex patterns for each route.
+5. If a match is found, the `Router` retrieves the full route definition from the cache and returns it with the associated controller class as a `RouteMatch`.
+6. Apivalk then builds and populates the request object and executes the middleware stack. See [Router](/routing/router).
 
 By combining documentation-driven route definitions with automated discovery and caching, Apivalk provides a powerful routing system that requires minimal manual intervention.

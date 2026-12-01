@@ -6,7 +6,7 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
 
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 
 /**
  * Class ParameterObject
@@ -15,45 +15,24 @@ use apivalk\apivalk\Router\Route\Filter\Operator;
  */
 class ParameterObject implements ObjectInterface
 {
-    /**
-     * How a single-operator filter matches, stated for readers of the flat form.
-     *
-     * @var array<string, string>
-     */
-    private const SINGLE_OPERATOR_HINTS = [
-        Operator::EQ => 'Equals filtering on `%s`.',
-        Operator::NEQ => 'Not-equals filtering on `%s`.',
-        Operator::IN => 'List filtering on `%s`. Matches any of the listed values.',
-        Operator::GT => 'Greater-than filtering on `%s`.',
-        Operator::GTE => 'Greater-than-or-equal filtering on `%s`.',
-        Operator::LT => 'Less-than filtering on `%s`.',
-        Operator::LTE => 'Less-than-or-equal filtering on `%s`.',
-        Operator::LIKE => 'Pattern-match filtering on `%s`.',
-        Operator::CONTAINS => 'Substring filtering on `%s`.',
-        Operator::NULL => 'Null-check filtering on `%s`. true matches null values, false matches non-null values.',
-    ];
-
-    private string $name;
-
-    private string $in;
+    private readonly string $name;
 
     private string $description;
 
     private bool $required;
 
-    private AbstractProperty $property;
+    private readonly AbstractProperty $property;
 
-    private ?string $style = null;
+    private ?string $style;
 
-    private ?bool $explode = null;
+    private ?bool $explode;
 
     /** @var array<string, mixed>|null */
-    private ?array $rawSchema = null;
+    private ?array $rawSchema;
 
-    public function __construct(string $in, AbstractProperty $property)
+    public function __construct(private readonly string $in, AbstractProperty $property)
     {
         $this->name        = $property->getPropertyName();
-        $this->in          = $in;
         $this->description = $property->getPropertyDescription();
         $this->required    = $property->isRequired();
         $this->property    = $property;
@@ -83,7 +62,7 @@ class ParameterObject implements ObjectInterface
         if (\count($operators) === 1) {
             $instance->description = self::singleOperatorDescription($operators[0], $property);
 
-            if ($operators[0] === Operator::IN) {
+            if ($operators[0] === OperatorEnum::In) {
                 // A list of values is an array, not a string that happens to hold commas.
                 // `form` without `explode` is the style that serialises it as `?status=a,b`,
                 // and it is the only spelling that keeps the item constraints documented.
@@ -107,7 +86,7 @@ class ParameterObject implements ObjectInterface
 
         $operatorSchemas = [];
         foreach ($operators as $operator) {
-            $operatorSchemas[$operator] = self::operatorSchema($operator, $property);
+            $operatorSchemas[$operator->value] = self::operatorSchema($operator, $property);
         }
 
         $instance->rawSchema = [
@@ -123,29 +102,40 @@ class ParameterObject implements ObjectInterface
      * The operator disappears from the wire format when a field declares only one, so it
      * has to be stated in prose instead: the parameter alone no longer says how it matches.
      */
-    private static function singleOperatorDescription(string $operator, AbstractProperty $property): string
+    private static function singleOperatorDescription(OperatorEnum $operator, AbstractProperty $property): string
     {
-        if (!isset(self::SINGLE_OPERATOR_HINTS[$operator])) {
-            throw new \InvalidArgumentException(\sprintf(
-                'Filter operator "%s" on field "%s" has no documentation hint. Add it to %s::SINGLE_OPERATOR_HINTS.',
-                $operator,
-                $property->getPropertyName(),
-                self::class
-            ));
-        }
-
-        $hint = \sprintf(self::SINGLE_OPERATOR_HINTS[$operator], $property->getPropertyName());
+        $hint = \sprintf(self::singleOperatorHint($operator), $property->getPropertyName());
         $description = $property->getPropertyDescription();
 
         return $description === '' ? $hint : $hint . ' ' . $description;
     }
 
     /**
+     * How a single-operator filter matches, stated for readers of the flat form.
+     */
+    private static function singleOperatorHint(OperatorEnum $operator): string
+    {
+        return match ($operator) {
+            OperatorEnum::Eq => 'Equals filtering on `%s`.',
+            OperatorEnum::Neq => 'Not-equals filtering on `%s`.',
+            OperatorEnum::In => 'List filtering on `%s`. Matches any of the listed values.',
+            OperatorEnum::Gt => 'Greater-than filtering on `%s`.',
+            OperatorEnum::Gte => 'Greater-than-or-equal filtering on `%s`.',
+            OperatorEnum::Lt => 'Less-than filtering on `%s`.',
+            OperatorEnum::Lte => 'Less-than-or-equal filtering on `%s`.',
+            OperatorEnum::Like => 'Pattern-match filtering on `%s`.',
+            OperatorEnum::Contains => 'Substring filtering on `%s`.',
+            OperatorEnum::Null => 'Null-check filtering on `%s`. '
+                . 'true matches null values, false matches non-null values.',
+        };
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private static function operatorSchema(string $operator, AbstractProperty $property): array
+    private static function operatorSchema(OperatorEnum $operator, AbstractProperty $property): array
     {
-        if ($operator === Operator::NULL) {
+        if ($operator === OperatorEnum::Null) {
             return [
                 'type' => 'boolean',
                 'description' => 'true matches null values, false matches non-null values.',
@@ -154,7 +144,7 @@ class ParameterObject implements ObjectInterface
 
         // deepObject is defined for one bracket level of primitive properties, so a nested
         // `in` stays a comma-separated string. Only the flat form can spell it as an array.
-        if ($operator === Operator::IN) {
+        if ($operator === OperatorEnum::In) {
             return [
                 'type' => 'string',
                 'description' => 'Comma-separated list of values.',
@@ -209,6 +199,7 @@ class ParameterObject implements ObjectInterface
         return $this->style;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $schema = $this->rawSchema ?? $this->property->getDocumentationArray();
@@ -223,7 +214,7 @@ class ParameterObject implements ObjectInterface
                 'explode'     => $this->explode,
                 'schema'      => $schema,
             ],
-            static fn($value) => $value !== null
+            static fn(string|bool|array|null $value): bool => $value !== null
         );
     }
 }

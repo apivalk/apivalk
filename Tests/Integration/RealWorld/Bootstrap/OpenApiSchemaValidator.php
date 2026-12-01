@@ -17,7 +17,7 @@ use Opis\JsonSchema\Validator;
  */
 final class OpenApiSchemaValidator
 {
-    private const SCHEMA_URI = 'https://spec.openapis.org/oas/3.2/schema/2025-09-17';
+    private const string SCHEMA_URI = 'https://spec.openapis.org/oas/3.2/schema/2025-09-17';
 
     /**
      * @return string[] Human readable errors, empty when the document is valid
@@ -41,7 +41,7 @@ final class OpenApiSchemaValidator
 
         $error = $result->error();
 
-        return $error === null ? [] : self::collectLeafErrors($error);
+        return $error instanceof ValidationError ? self::collectLeafErrors($error) : [];
     }
 
     /**

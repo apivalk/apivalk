@@ -8,18 +8,22 @@ abstract class AbstractObjectProperty extends AbstractProperty
 {
     abstract public function getPropertyCollection(): AbstractPropertyCollection;
 
+    #[\Override]
     final public function getType(): string
     {
         return 'object';
     }
 
+    #[\Override]
     final public function getPhpType(): string
     {
         return static::class;
     }
 
+    /** @return array<string, mixed> */
     abstract public function toArray(): array;
 
+    #[\Override]
     final public function getDocumentationArray(): array
     {
         $array = [
@@ -38,7 +42,7 @@ abstract class AbstractObjectProperty extends AbstractProperty
             }
         }
 
-        if (!empty($required)) {
+        if ($required !== []) {
             $array['required'] = $required;
         }
 

@@ -9,13 +9,9 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 
 class DocumentUploadedResponse extends AbstractApivalkResponse
 {
-    /** @var array<string, mixed> */
-    private array $document;
-
     /** @param array<string, mixed> $document */
-    public function __construct(array $document)
+    public function __construct(private readonly array $document)
     {
-        $this->document = $document;
     }
 
     public static function getDocumentation(): ApivalkResponseDocumentation

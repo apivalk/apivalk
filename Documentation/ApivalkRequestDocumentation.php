@@ -35,16 +35,19 @@ class ApivalkRequestDocumentation
         $this->pathProperties[$property->getPropertyName()] = $property->init();
     }
 
+    /** @return array<string, AbstractProperty> */
     public function getBodyProperties(): array
     {
         return $this->bodyProperties;
     }
 
+    /** @return array<string, AbstractProperty> */
     public function getQueryProperties(): array
     {
         return $this->queryProperties;
     }
 
+    /** @return array<string, AbstractProperty> */
     public function getPathProperties(): array
     {
         return $this->pathProperties;

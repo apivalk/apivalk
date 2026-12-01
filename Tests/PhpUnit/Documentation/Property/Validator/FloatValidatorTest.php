@@ -9,7 +9,7 @@ use apivalk\apivalk\Documentation\Property\Validator\FloatValidator;
 use apivalk\apivalk\Documentation\Property\FloatProperty;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class FloatValidatorTest extends TestCase
+final class FloatValidatorTest extends TestCase
 {
     public function testFloatValidator(): void
     {

@@ -8,6 +8,8 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class BooleanValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getValue();
@@ -15,6 +17,6 @@ class BooleanValidator extends AbstractValidator
             return new ValidatorResult(true);
         }
 
-        return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_BOOLEAN);
+        return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotBoolean);
     }
 }

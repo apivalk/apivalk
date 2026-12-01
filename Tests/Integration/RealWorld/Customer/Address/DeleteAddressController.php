@@ -16,17 +16,17 @@ use Tests\Integration\RealWorld\Customer\Address\Request\AddressDeleteRequest;
 
 class DeleteAddressController extends AbstractApivalkController
 {
-    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
-    private const NOT_FOUND_UUID = '00000000-0000-4000-8000-000000000000';
+    private const string UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+    private const string NOT_FOUND_UUID = '00000000-0000-4000-8000-000000000000';
 
     public static function getRoute(): Route
     {
         return Route::delete('/v1/api/customers/{customer_id}/addresses/{address_uuid}')
             ->pathProperty(
-                (new IntegerProperty('customer_id', 'Customer integer ID'))->setMinimumValue(1)
+                new IntegerProperty('customer_id', 'Customer integer ID')->setMinimumValue(1)
             )
             ->pathProperty(
-                (new StringProperty('address_uuid', 'Address UUID v4'))->setPattern(self::UUID_PATTERN)
+                new StringProperty('address_uuid', 'Address UUID v4')->setPattern(self::UUID_PATTERN)
             )
             ->routeAuthorization(new RouteAuthorization('bearer', ['api:customers:address'], ['api:customers:address:delete']));
     }

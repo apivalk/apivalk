@@ -13,13 +13,8 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class TagObject implements ObjectInterface
 {
-    private string $name;
-    private ?string $description;
-
-    public function __construct(string $name, ?string $description = null)
+    public function __construct(private readonly string $name, private readonly ?string $description = null)
     {
-        $this->name = $name;
-        $this->description = $description;
     }
 
     public function getName(): string
@@ -32,6 +27,7 @@ class TagObject implements ObjectInterface
         return $this->description;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

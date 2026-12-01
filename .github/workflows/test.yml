@@ -8,19 +8,19 @@ on:
       - release
 
 env:
-  PHP74_SERVICE: php74
-  PHP74_IMAGE: apivalk-php74
+  PHP85_SERVICE: php85
+  PHP85_IMAGE: apivalk-php85
 
 jobs:
   setup:
-    name: Build & install (php74)
+    name: Build & install (php85)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Cache vendor
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor
           key: vendor-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
@@ -28,31 +28,31 @@ jobs:
             vendor-${{ runner.os }}-
 
       - name: Build image
-        run: docker compose build --pull ${{ env.PHP74_SERVICE }}
+        run: docker compose build --pull ${{ env.PHP85_SERVICE }}
 
       - name: Install dependencies (into cached vendor/)
-        run: docker compose run --rm ${{ env.PHP74_SERVICE }} composer install --no-interaction --prefer-dist
+        run: docker compose run --rm ${{ env.PHP85_SERVICE }} composer install --no-interaction --prefer-dist
 
       - name: Save image
-        run: docker save ${{ env.PHP74_IMAGE }} | gzip > /tmp/php74.tar.gz
+        run: docker save ${{ env.PHP85_IMAGE }} | gzip > /tmp/php85.tar.gz
 
       - name: Upload image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: docker-image-php74
-          path: /tmp/php74.tar.gz
+          name: docker-image-php85
+          path: /tmp/php85.tar.gz
           retention-days: 1
 
   unit:
-    name: PHPStan + Unit Tests (php74)
+    name: Rector + PHPStan + Unit Tests (php85)
     runs-on: ubuntu-latest
     needs: setup
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Restore vendor cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor
           key: vendor-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
@@ -60,30 +60,33 @@ jobs:
             vendor-${{ runner.os }}-
 
       - name: Download image artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
-          name: docker-image-php74
+          name: docker-image-php85
           path: /tmp
 
       - name: Load image
-        run: docker load -i /tmp/php74.tar.gz
+        run: docker load -i /tmp/php85.tar.gz
+
+      - name: Run Rector (dry-run)
+        run: docker compose run --rm ${{ env.PHP85_SERVICE }} composer rector
 
       - name: Run PHPStan
-        run: docker compose run --rm ${{ env.PHP74_SERVICE }} composer phpstan --error-format=github --memory-limit=3G
+        run: docker compose run --rm ${{ env.PHP85_SERVICE }} composer phpstan --error-format=github --memory-limit=3G
 
       - name: Run unit tests
-        run: docker compose run --rm ${{ env.PHP74_SERVICE }} composer test-unit
+        run: docker compose run --rm ${{ env.PHP85_SERVICE }} composer test-unit
 
   integration:
-    name: Integration Tests (php74)
+    name: Integration Tests (php85)
     runs-on: ubuntu-latest
     needs: setup
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Restore vendor cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor
           key: vendor-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
@@ -91,13 +94,94 @@ jobs:
             vendor-${{ runner.os }}-
 
       - name: Download image artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
-          name: docker-image-php74
+          name: docker-image-php85
           path: /tmp
 
       - name: Load image
-        run: docker load -i /tmp/php74.tar.gz
+        run: docker load -i /tmp/php85.tar.gz
 
       - name: Run integration tests
-        run: docker compose run --rm ${{ env.PHP74_SERVICE }} composer test-integration
+        run: docker compose run --rm ${{ env.PHP85_SERVICE }} composer test-integration
+
+  docblock-fixtures:
+    name: Generated docblocks up to date (php85)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: fileinfo, mbstring
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Regenerate the RealWorld docblocks and shapes
+        run: php Tests/Integration/RealWorld/Bootstrap/generate-docblocks.php
+
+      - name: Fail when they differ from the committed files
+        run: |
+          git status --porcelain -- Tests/Integration/RealWorld
+          test -z "$(git status --porcelain -- Tests/Integration/RealWorld)" || {
+            echo "::error::Generated docblocks are out of date. Run 'make docblocks' and commit the result."
+            git diff -- Tests/Integration/RealWorld
+            exit 1
+          }
+
+  compat-php86:
+    name: Unit + Integration Tests (php86)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up PHP 8.6
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: fileinfo, mbstring
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run unit tests
+        run: composer test-unit
+
+      - name: Run integration tests
+        run: composer test-integration
+
+  frankenphp-smoke:
+    name: FrankenPHP worker smoke test (php85)
+    runs-on: ubuntu-latest
+    needs: setup
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Restore vendor cache
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: vendor-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: |
+            vendor-${{ runner.os }}-
+
+      - name: Start FrankenPHP in worker mode
+        run: >
+          docker run -d --name apivalk-smoke -v "$PWD":/app -p 8080:8080
+          dunglas/frankenphp:1.14-php8.5
+          frankenphp run --config /app/Tests/Smoke/FrankenPhp/Caddyfile
+
+      - name: Run smoke requests
+        run: sh Tests/Smoke/FrankenPhp/smoke.sh
+
+      - name: Show FrankenPHP log
+        if: failure()
+        run: docker logs apivalk-smoke

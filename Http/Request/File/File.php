@@ -4,62 +4,47 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Request\File;
 
+use Psr\Http\Message\UploadedFileInterface;
+
+/**
+ * One uploaded file. It wraps the PSR-7 UploadedFileInterface, which a runtime without temporary files
+ * (RoadRunner, Swoole) provides as well, so there is no temporary path: store a file with moveTo().
+ */
 class File
 {
-    private string $name;
-    private string $type;
-    private string $tmpName;
-    /** @var int - See: UPLOAD_ERR_* PHP constants */
-    private int $error;
-    private int $size;
-    /** @var string|null - Name of the form field the file was uploaded with */
-    private ?string $fieldName;
-
     public function __construct(
-        string $name,
-        string $type,
-        string $tmpName,
-        int $error,
-        int $size,
-        ?string $fieldName = null
+        private readonly UploadedFileInterface $uploadedFile,
+        /** @var string|null - Name of the form field the file was uploaded with */
+        private readonly ?string $fieldName = null
     ) {
-        $this->name = $name;
-        $this->type = $type;
-        $this->tmpName = $tmpName;
-        $this->error = $error;
-        $this->size = $size;
-        $this->fieldName = $fieldName;
     }
 
+    /** The file name the client sent, empty when it sent none. */
     public function getName(): string
     {
-        return $this->name;
+        return $this->uploadedFile->getClientFilename() ?? '';
     }
 
+    /** The media type the client claims, empty when it sent none. See getDetectedMediaType(). */
     public function getType(): string
     {
-        return $this->type;
-    }
-
-    public function getTmpName(): string
-    {
-        return $this->tmpName;
+        return $this->uploadedFile->getClientMediaType() ?? '';
     }
 
     /** @see UPLOAD_ERR_ int PHP upload error constants */
     public function getError(): int
     {
-        return $this->error;
+        return $this->uploadedFile->getError();
     }
 
     public function getSize(): int
     {
-        return $this->size;
+        return $this->uploadedFile->getSize() ?? 0;
     }
 
     public function isValid(): bool
     {
-        return $this->error === UPLOAD_ERR_OK;
+        return $this->getError() === UPLOAD_ERR_OK;
     }
 
     /** Is null when the file was not created from an uploaded form field. */
@@ -68,13 +53,18 @@ class File
         return $this->fieldName;
     }
 
+    public function getUploadedFile(): UploadedFileInterface
+    {
+        return $this->uploadedFile;
+    }
+
     /**
      * The type reported by getType() is supplied by the client and must not be trusted, so the media type is
      * detected from the file contents instead. Returns null when detection is unavailable or fails.
      */
     public function getDetectedMediaType(): ?string
     {
-        if (!$this->isValid() || !function_exists('finfo_open')) {
+        if (!$this->isValid() || !\function_exists('finfo_open')) {
             return null;
         }
 
@@ -84,8 +74,13 @@ class File
             return null;
         }
 
-        $mediaType = finfo_file($fileInfo, $this->tmpName);
-        finfo_close($fileInfo);
+        $stream = $this->uploadedFile->getStream();
+        $path = $stream->getMetadata('uri');
+
+        // A file on disk is detected by path, so a large upload is not read into memory for this.
+        $mediaType = \is_string($path) && is_file($path)
+            ? finfo_file($fileInfo, $path)
+            : finfo_buffer($fileInfo, (string)$stream);
 
         return $mediaType === false ? null : $mediaType;
     }
@@ -97,22 +92,20 @@ class File
     {
         if (!$this->isValid()) {
             throw new \RuntimeException(
-                \sprintf('Upload of file "%s" failed with error code %d', $this->name, $this->error)
+                \sprintf('Upload of file "%s" failed with error code %d', $this->getName(), $this->getError())
             );
         }
 
-        if (!is_readable($this->tmpName)) {
-            throw new \RuntimeException(
-                \sprintf('Uploaded file "%s" is not readable at "%s"', $this->name, $this->tmpName)
-            );
-        }
+        return (string)$this->uploadedFile->getStream();
+    }
 
-        $contents = file_get_contents($this->tmpName);
-
-        if ($contents === false) {
-            throw new \RuntimeException(\sprintf('Contents of uploaded file "%s" could not be read', $this->name));
-        }
-
-        return $contents;
+    /**
+     * Stores the file at $targetPath. Replaces move_uploaded_file($file->getTmpName(), ...) from apivalk 3.
+     *
+     * @throws \RuntimeException
+     */
+    public function moveTo(string $targetPath): void
+    {
+        $this->uploadedFile->moveTo($targetPath);
     }
 }

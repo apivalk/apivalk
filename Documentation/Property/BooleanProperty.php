@@ -6,23 +6,21 @@ namespace apivalk\apivalk\Documentation\Property;
 
 class BooleanProperty extends AbstractProperty
 {
-    private bool $default;
-
     public function __construct(
         string $propertyName,
-        string $propertyDescription = '',
-        bool $default
+        string $propertyDescription,
+        private readonly bool $default
     ) {
         parent::__construct($propertyName, $propertyDescription);
-
-        $this->default = $default;
     }
 
+    #[\Override]
     public function getType(): string
     {
         return 'boolean';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'bool';
@@ -33,6 +31,7 @@ class BooleanProperty extends AbstractProperty
         return $this->default;
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [

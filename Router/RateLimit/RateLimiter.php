@@ -5,36 +5,27 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Router\RateLimit;
 
 use apivalk\apivalk\Cache\CacheInterface;
-use apivalk\apivalk\Cache\CacheItem;
 
 class RateLimiter
 {
-    private CacheInterface $cache;
-
-    public function __construct(CacheInterface $cache)
+    public function __construct(private readonly CacheInterface $cache)
     {
-        $this->cache = $cache;
     }
 
+    #[\NoDiscard]
     public function allow(RateLimitInterface $rateLimit, RateLimitContext $rateLimitContext): RateLimitResult
     {
         $cacheKey = $rateLimit->getKey($rateLimitContext);
 
-        $cacheItem = $this->cache->get($cacheKey);
-        if ($cacheItem === null) {
-            $cacheItem = new CacheItem($cacheKey, 1, $rateLimit->getWindowInSeconds());
-        } else {
-            $cacheItem->setValue($cacheItem->getValue() + 1);
-        }
-
-        $this->cache->set($cacheItem);
+        // Atomic, so concurrent requests cannot overwrite each other's count and slip past the limit.
+        $cacheItem = $this->cache->increment($cacheKey, $rateLimit->getWindowInSeconds());
 
         return new RateLimitResult(
             $rateLimit->getName(),
             $rateLimit->getMaxAttempts(),
             $rateLimit->getMaxAttempts() - $cacheItem->getValue(),
             $rateLimit->getWindowInSeconds(),
-            $cacheItem->getExpiresAt() !== null ? $cacheItem->getExpiresAt()->getTimestamp() : null
+            $cacheItem->getExpiresAt() instanceof \DateTimeImmutable ? $cacheItem->getExpiresAt()->getTimestamp() : null
         );
     }
 }

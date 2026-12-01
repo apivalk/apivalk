@@ -6,13 +6,8 @@ namespace apivalk\apivalk\Util;
 
 class ClassLocator
 {
-    private string $path;
-    private string $namespace;
-
-    public function __construct(string $path, string $namespace)
+    public function __construct(private readonly string $path, private readonly string $namespace)
     {
-        $this->path = $path;
-        $this->namespace = $namespace;
     }
 
     public function getPath(): string
@@ -55,7 +50,10 @@ class ClassLocator
 
         $allClasses = get_declared_classes();
 
-        $filteredClasses = array_filter($allClasses, fn($class) => strpos($class, $this->getNamespace()) === 0);
+        $filteredClasses = array_filter(
+            $allClasses,
+            fn(string $class): bool => str_starts_with($class, $this->getNamespace())
+        );
 
         $classes = [];
         foreach ($filteredClasses as $class) {
@@ -99,6 +97,7 @@ class ClassLocator
 
         $escapedBase = preg_quote($normalizedBase, '#');
 
-        return preg_replace("#^{$escapedBase}#", '', $normalizedFull);
+        return preg_replace("#^{$escapedBase}#", '', $normalizedFull)
+            ?? throw new \RuntimeException(\sprintf('Cannot make "%s" relative to "%s"', $full, $base));
     }
 }

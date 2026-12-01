@@ -6,12 +6,7 @@ namespace apivalk\apivalk\Documentation\Property;
 
 class IntegerProperty extends AbstractProperty
 {
-    /** @var string */
-    public const FORMAT_INT32 = 'int32';
-    /** @var string */
-    public const FORMAT_INT64 = 'int64';
-
-    private string $format;
+    private IntegerFormatEnum $format;
     private ?int $minimumValue = null;
     private ?int $maximumValue = null;
     private ?bool $exclusiveMinimum = null;
@@ -20,34 +15,32 @@ class IntegerProperty extends AbstractProperty
     public function __construct(
         string $propertyName,
         string $propertyDescription = '',
-        string $format = self::FORMAT_INT64
+        IntegerFormatEnum $format = IntegerFormatEnum::Int64
     ) {
         parent::__construct($propertyName, $propertyDescription);
 
         $this->setFormat($format);
     }
 
+    #[\Override]
     public function getType(): string
     {
         return 'integer';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'int';
     }
 
-    public function getFormat(): string
+    public function getFormat(): IntegerFormatEnum
     {
         return $this->format;
     }
 
-    public function setFormat(string $format): self
+    public function setFormat(IntegerFormatEnum $format): self
     {
-        if (!\in_array($format, [self::FORMAT_INT32, self::FORMAT_INT64], true)) {
-            throw new \InvalidArgumentException(\sprintf('Invalid format "%s"', $format));
-        }
-
         $this->format = $format;
 
         return $this;
@@ -101,11 +94,12 @@ class IntegerProperty extends AbstractProperty
         return $this->exclusiveMaximum;
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [
             'type' => $this->getType(),
-            'format' => $this->getFormat(),
+            'format' => $this->getFormat()->value,
         ];
 
         if ($this->getMinimumValue() !== null && $this->isExclusiveMinimum() !== null) {

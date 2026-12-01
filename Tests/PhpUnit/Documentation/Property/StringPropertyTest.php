@@ -7,13 +7,13 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 
-class StringPropertyTest extends TestCase
+final class StringPropertyTest extends TestCase
 {
-    public function testStringProperty()
+    public function testStringProperty(): void
     {
         $property = new StringProperty('name', 'User Name');
-        $this->assertEquals('string', $property->getType());
-        $this->assertEquals('string', $property->getPhpType());
+        $this->assertSame('string', $property->getType());
+        $this->assertSame('string', $property->getPhpType());
 
         $property->setDefault('default-val')
                  ->setMinLength(2)

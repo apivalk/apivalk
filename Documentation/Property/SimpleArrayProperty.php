@@ -13,80 +13,50 @@ namespace apivalk\apivalk\Documentation\Property;
  */
 class SimpleArrayProperty extends AbstractProperty
 {
-    /** @var string */
-    public const TYPE_INT = 'int';
-    /** @var string */
-    public const TYPE_STRING = 'string';
-    /** @var string */
-    public const TYPE_NUMBER = 'number';
-    /** @var string */
-    public const TYPE_BOOL = 'bool';
-
-    /**
-     * @var array<string, string>
-     */
-    private const SWAGGER_TYPE_MAP = [
-        self::TYPE_INT => 'integer',
-        self::TYPE_STRING => 'string',
-        self::TYPE_NUMBER => 'number',
-        self::TYPE_BOOL => 'boolean',
-    ];
-
-    /**
-     * @var array<string, string>
-     */
-    private const PHP_TYPE_MAP = [
-        self::TYPE_INT => 'int',
-        self::TYPE_STRING => 'string',
-        self::TYPE_NUMBER => 'float',
-        self::TYPE_BOOL => 'bool',
-    ];
-
-    private string $itemType;
+    private SimpleArrayItemTypeEnum $itemType;
 
     public function __construct(
         string $propertyName,
         string $propertyDescription = '',
-        string $itemType = self::TYPE_STRING
+        SimpleArrayItemTypeEnum $itemType = SimpleArrayItemTypeEnum::String
     ) {
         parent::__construct($propertyName, $propertyDescription);
 
         $this->setItemType($itemType);
     }
 
-    public function setItemType(string $itemType): self
+    public function setItemType(SimpleArrayItemTypeEnum $itemType): self
     {
-        if (!isset(self::SWAGGER_TYPE_MAP[$itemType])) {
-            throw new \InvalidArgumentException(\sprintf('Invalid item type "%s"', $itemType));
-        }
-
         $this->itemType = $itemType;
 
         return $this;
     }
 
-    public function getItemType(): string
+    public function getItemType(): SimpleArrayItemTypeEnum
     {
         return $this->itemType;
     }
 
+    #[\Override]
     public function getType(): string
     {
         return 'array';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
-        return self::PHP_TYPE_MAP[$this->itemType] . '[]';
+        return $this->itemType->phpType() . '[]';
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [
             'type' => $this->getType(),
             'items' => [
-                'type' => self::SWAGGER_TYPE_MAP[$this->itemType],
+                'type' => $this->itemType->openApiType(),
             ],
         ];
 

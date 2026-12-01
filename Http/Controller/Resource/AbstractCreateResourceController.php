@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Controller\Resource;
 
-use apivalk\apivalk\Http\Method\PostMethod;
-use apivalk\apivalk\Http\Method\PutMethod;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Request\Resource\ResourceRequest;
 use apivalk\apivalk\Http\Response\BadRequestApivalkResponse;
@@ -25,13 +24,14 @@ abstract class AbstractCreateResourceController extends AbstractResourceControll
      * (create) and PUT (full replace or upsert). PATCH would promise a partial body the documentation
      * does not describe.
      */
+    #[\Override]
     public static function getRoute(): Route
     {
         $route = parent::getRoute();
 
         static::assertRouteMethod(
             $route,
-            [PostMethod::class, PutMethod::class],
+            [HttpMethodEnum::Post, HttpMethodEnum::Put],
             'Create resource controllers document every required resource property as required.'
         );
 

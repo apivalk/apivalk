@@ -5,11 +5,11 @@
 # apivalk 🦅
 
 [![Packagist Version](https://img.shields.io/packagist/v/apivalk/apivalk)](https://packagist.org/packages/apivalk/apivalk)
-[![PHP](https://img.shields.io/badge/PHP-7.2%2B-blue)](https://www.php.net)
+[![PHP](https://img.shields.io/badge/PHP-8.5%2B-blue)](https://www.php.net)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-docs.apivalk.com-6366f1)](https://docs.apivalk.com)
 
-**OpenAPI-first PHP framework for type-safe REST APIs.** Framework-agnostic · PSR-7/15/11/3 · PHP 7.4+
+**OpenAPI-first PHP framework for type-safe REST APIs.** Framework-agnostic · PSR-7/15/17/11/3 · PHP 8.5+
 
 ---
 
@@ -19,7 +19,7 @@ OpenAPI specs drift from code. `$_POST['name']` has no type. Nobody knows which 
 things — the code and the docs — and they never quite agree.
 
 apivalk makes your PHP classes the single source of truth. Define a property once → automatic validation, type casting,
-OpenAPI 3.0 generation, and full IDE autocompletion.
+OpenAPI 3.2 generation, and full IDE autocompletion.
 
 ---
 
@@ -46,7 +46,9 @@ OpenAPI 3.0 generation, and full IDE autocompletion.
 composer require apivalk/apivalk
 ```
 
-> PHP 7.4+, `ext-json`, `ext-mbstring` — [full installation guide →](https://docs.apivalk.com/installation)
+> PHP 8.5+, `ext-fileinfo`, `ext-mbstring` — [full installation guide →](https://docs.apivalk.com/installation)
+
+> Upgrading from 3.x? The package ships a Rector config that does most of it → [upgrade guide](https://docs.apivalk.com/deprecating-upgrade)
 
 ---
 
@@ -63,7 +65,6 @@ use apivalk\apivalk\ApivalkConfiguration;
 use apivalk\apivalk\ApivalkExceptionHandler;
 use apivalk\apivalk\Cache\FilesystemCache;
 use apivalk\apivalk\Middleware\RequestValidationMiddleware;
-use apivalk\apivalk\Middleware\SanitizeMiddleware;
 use apivalk\apivalk\Router\Router;
 use apivalk\apivalk\Util\ClassLocator;
 
@@ -72,19 +73,18 @@ require __DIR__ . '/vendor/autoload.php';
 $classLocator = new ClassLocator(__DIR__ . '/src/Http/Controller', 'App\\Http\\Controller');
 $router = new Router($classLocator, new FilesystemCache(__DIR__ . '/var/cache'));
 
-$configuration = new ApivalkConfiguration(
-    $router,
-    null,                                        // default: JsonRenderer
-    [ApivalkExceptionHandler::class, 'handle']
-);
+// Your PSR-11 container, it builds controllers with constructor dependencies such as ReadPetController below
+$container = require __DIR__ . '/config/container.php';
 
-$configuration->getMiddlewareStack()->add(new SanitizeMiddleware());
+$configuration = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...), $container);
+
 $configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 
-$apivalk = new Apivalk($configuration);
-$response = $apivalk->run();
-$apivalk->getRenderer()->render($response);
+new Apivalk($configuration)->run();
 ```
+
+> `run()` reads the request from PHP's globals and sends the response. `Apivalk` is a PSR-15 request handler, so a
+> PSR-15 host or runtime calls `$apivalk->handle($serverRequest)` instead and gets a PSR-7 response back.
 
 > Every controller in `src/Http/Controller` is auto-discovered on first boot and cached. No routes to
 > register. → [Configure Apivalk](https://docs.apivalk.com/how-to/configure)
@@ -98,6 +98,10 @@ and OpenAPI. The Response defines the output schema.
 // Controller — owns the route and the business logic
 final class ReadPetController extends AbstractApivalkController
 {
+    public function __construct(private readonly PetRepository $petRepo) // resolved through your PSR-11 container
+    {
+    }
+
     public static function getRoute(): Route
     {
         return Route::get('/v1/pets/{id}')->description('Get a pet by ID');
@@ -130,6 +134,10 @@ class ReadPetRequest extends AbstractApivalkRequest
 // Response — declares the output shape; drives OpenAPI schema
 class ReadPetResponse extends AbstractApivalkResponse
 {
+    public function __construct(private readonly array $pet)
+    {
+    }
+
     public static function getStatusCode(): int { return self::HTTP_200_OK; }
 
     public static function getDocumentation(): ApivalkResponseDocumentation
@@ -153,8 +161,8 @@ automatically. → [Controllers](https://docs.apivalk.com/http/controller) · [R
 
 ### 🛣️ Routing
 
-Auto-discovery, filesystem route caching, fluent builder (`Route::get/post/put/patch/delete`), automatic 404/405
-handling, path parameters via `{name}` syntax. → [Routing docs](https://docs.apivalk.com/routing/route)
+Auto-discovery, route index caching (`FilesystemCache`, or `PhpFileCache` to serve it from OPcache), fluent builder
+(`Route::get/post/put/patch/delete`), automatic 404/405 handling, path parameters via `{name}` syntax. → [Routing docs](https://docs.apivalk.com/routing/route)
 
 ### 💡 IDE Autocompletion via DocBlock Generator
 
@@ -171,18 +179,22 @@ class ReadPetRequest extends AbstractApivalkRequest { /* empty */ }
 
 ```php
 /**
- * @method ParameterBag|Shape\ReadPetPathShape path()
- * @method ParameterBag|Shape\ReadPetBodyShape body()
- * @method SortBag|Shape\ReadPetSortingShape sorting()
- * @method Shape\ReadPetFilteringShape filtering()
- * @method Paginator|null paginator()
+ * @method ParameterBag|Shape\ReadPetRequestQueryShape query()
+ * @method ParameterBag|Shape\ReadPetRequestPathShape path()
+ * @method ParameterBag|Shape\ReadPetRequestBodyShape body()
+ * @method SortBag|Shape\ReadPetRequestSortingShape sorting()
+ * @method Shape\ReadPetRequestFilteringShape filtering()
  */
 class ReadPetRequest extends AbstractApivalkRequest { /* still empty */ }
 ```
 
+A paginated route also gets `@method PagePaginator paginator()` (or `OffsetPaginator`, `CursorPaginator`), a request with
+file properties `@method FileBag|Shape\ReadPetRequestFileShape file()`.
+
 `$request->path()->id`, `$request->body()->name`, `$request->sorting()->createdAt` — all autocomplete with their correct
 types. Works for resource controllers too: `DocBlockGenerator` emits `@property` annotations on `AbstractResource`
-subclasses and generates typed list request classes (`AnimalListRequest`) with fully wired sort/filter/paginator shapes.
+subclasses and generates a typed request class per resource controller (`AnimalListRequest`, `AnimalViewRequest`, ...) in a `Request/`
+folder next to the controllers, with fully wired path/sort/filter/paginator shapes.
 
 ```php
 $generator = new DocBlockGenerator();
@@ -193,9 +205,9 @@ $generator->run('/src/Http/Controller', 'App\\Http\\Controller');
 
 ### 🧅 Middleware Pipeline
 
-Onion-style PSR-15 pipeline. Built in: `SanitizeMiddleware`, `RequestValidationMiddleware`, `AuthenticationMiddleware`,
-`SecurityMiddleware`, `RateLimitMiddleware`. Trivial to extend with your
-own. → [Middleware docs](https://docs.apivalk.com/middleware/index) · [Custom middleware](https://docs.apivalk.com/how-to/custom-middleware)
+Onion-style PSR-15 pipeline. Built in: `AuthenticationMiddleware`, `SecurityMiddleware`, `RateLimitMiddleware`,
+`RequestValidationMiddleware`. Any PSR-15 middleware plugs in, before routing via `getGlobalMiddlewareStack()` (CORS,
+request ids) or around the controller via `getMiddlewareStack()`. → [Middleware docs](https://docs.apivalk.com/middleware/index) · [Custom middleware](https://docs.apivalk.com/how-to/custom-middleware)
 
 ### 🔒 Security & Authorization
 
@@ -203,9 +215,9 @@ Three route security levels — public, authenticated-only, scoped. `JwtAuthenti
 box. Missing scope → `403 Forbidden`. No token → `401 Unauthorized`. Custom authenticators supported via
 `AuthenticatorInterface`. → [Security docs](https://docs.apivalk.com/security/index) · [JWT how-to](https://docs.apivalk.com/how-to/jwt-auth) · [API key how-to](https://docs.apivalk.com/how-to/api-key-auth)
 
-### 📄 OpenAPI 3.0 Generation
+### 📄 OpenAPI 3.2 Generation
 
-`OpenAPIGenerator` introspects every controller's request and response classes and emits a complete OpenAPI 3.0 spec —
+`OpenAPIGenerator` introspects every controller's request and response classes and emits a complete OpenAPI 3.2 spec —
 including pagination envelopes, `X-RateLimit-*` headers, locale headers, and per-operation security requirements. No
 annotations. Restrict the output to a set of tags, or force-include routes excluded from documentation to emit a
 separate internal spec. Run it as a `bin/` script and drop the JSON behind Swagger
@@ -225,15 +237,15 @@ automatically. → [Pagination docs](https://docs.apivalk.com/http/pagination) �
 
 ### 🔢 Sorting & Filtering
 
-Declare allowed sort fields on the route, and per filter field the operators it accepts. Clients pick one:
-`?price[gte]=200&price[lte]=500`. Sorting defaults are applied when `order_by` is omitted —
+Declare allowed sort fields on the route, and per filter field the operators it accepts. Clients sort with
+`?order_by=-created_at,name` (no prefix sorts ascending) and filter with `?price[gte]=200&price[lte]=500`. Sorting defaults are applied when `order_by` is omitted —
 `$request->sorting()` is always populated. An operator a field does not declare answers `422`; an undeclared
 filter key is ignored. → [Sorting](https://docs.apivalk.com/http/sorting) · [Filtering](https://docs.apivalk.com/http/filtering)
 
 ### ⏱️ Rate Limiting
 
-Per-route IP-based rate limiting. `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` on every response;
-`Retry-After` on `429`. Documented in OpenAPI
+Per-route IP-based rate limiting. `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` on every response of
+a rate-limited route; `Retry-After` (seconds) on `429`. Documented in OpenAPI
 automatically. → [Rate limiting](https://docs.apivalk.com/middleware/rate-limit)
 
 ### 🌍 Localization
@@ -242,6 +254,18 @@ Locale resolved from `Accept-Language` on every request, `Content-Language` set 
 documented in OpenAPI. Zero boilerplate in
 controllers. Validation messages are English; pass a `ValidationMessageTranslatorInterface` to
 `RequestValidationMiddleware` to translate them. → [Localization docs](https://docs.apivalk.com/http/localization)
+
+### 🔎 Trace Id
+
+Every request gets a UUIDv7 trace id before the first middleware runs: `$request->getApivalkTraceId()` in controllers,
+`ApivalkContext::fromRequest($request)->getApivalkTraceId()` in middleware, `apivalk_trace_id` in apivalk's own log
+lines. `$configuration->enableTraceIdInResponseHeaders()` sends it back as `X-Apivalk-Trace-Id`, so a client can quote
+it. → [Trace id](https://docs.apivalk.com/configuration#trace-id)
+
+### 🚀 FrankenPHP Worker Mode
+
+Boot apivalk once per worker and serve every request from the same instance: the route index and the JWKS keys stay
+warm, and no request state leaks into the next request. → [Worker mode guide](https://docs.apivalk.com/how-to/frankenphp-worker)
 
 ### ⚙️ Dependency Injection
 
@@ -263,14 +287,15 @@ constructor injection. Without a container it falls back to
 
 ```bash
 make build || docker compose build
-make composer || docker compose run --rm php74 composer install
-make test || docker compose run --rm php74 composer test-unit && docker compose run --rm php74 composer test-integration # PHPUnit unit & integration test suite
-make phpstan || docker compose run --rm php74 composer phpstan # PHPStan
-make ci # will run composer, test and phpstan
+make composer || docker compose run --rm php85 composer install
+make test || docker compose run --rm php85 composer test-unit && docker compose run --rm php85 composer test-integration # PHPUnit unit & integration test suite
+make phpstan || docker compose run --rm php85 composer phpstan # PHPStan
+make ci # runs composer, rector (dry-run), phpstan and the tests
+make docblocks # regenerates the RealWorld fixture docblocks, CI fails when they are out of date
 ```
 
-Own PHP 7.4+ setup? Docker is optional — DDEV, Lando, or native all work. PHPStan runs at level 6; new code must not add
-violations (a baseline covers pre-existing issues). → [Contributing guide](https://docs.apivalk.com/contributing)
+Own PHP 8.5+ setup? Docker is optional — DDEV, Lando, or native all work. PHPStan runs at level 8 without a baseline; new code must not add
+violations. → [Contributing guide](https://docs.apivalk.com/contributing)
 
 ---
 

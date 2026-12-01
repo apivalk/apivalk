@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property\Validator;
 
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
 use apivalk\apivalk\Documentation\Property\DateProperty;
 use apivalk\apivalk\Documentation\Property\Validator\DateValidator;
-use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class DateValidatorTest extends TestCase
+final class DateValidatorTest extends TestCase
 {
     public function testValidDateFormats(): void
     {
@@ -30,7 +30,7 @@ class DateValidatorTest extends TestCase
 
         $result = $validator->validate(new Parameter('test', '2023-13-20', '2023-13-20'));
         $this->assertFalse($result->isSuccess());
-        $this->assertSame(ValidatorResult::VALUE_IS_NOT_A_VALID_DATE, $result->getErrorKey());
+        $this->assertSame(ValidationErrorEnum::ValueIsNotAValidDate, $result->getError());
 
         $this->assertFalse($validator->validate(new Parameter('test', '20-12-2023', '20-12-2023'))->isSuccess()); // wrong format
         $this->assertFalse($validator->validate(new Parameter('test', '2023/12/20', '2023/12/20'))->isSuccess()); // wrong separator
@@ -39,5 +39,15 @@ class DateValidatorTest extends TestCase
         $this->assertFalse($validator->validate(new Parameter('test', '2023-02-29', '2023-02-29'))->isSuccess()); // not leap year
         $this->assertFalse($validator->validate(new Parameter('test', 'not-a-date', 'not-a-date'))->isSuccess());
         $this->assertFalse($validator->validate(new Parameter('test', '', ''))->isSuccess());
+    }
+
+    /**
+     * `?born[]=2023-12-20` arrives as a list; it has to be reported, not handed to createFromFormat().
+     */
+    public function testANonStringValueIsInvalid(): void
+    {
+        $result = new DateValidator(new DateProperty('test'))->validate(new Parameter('test', null, ['2023-12-20']));
+
+        $this->assertSame(ValidationErrorEnum::ValueIsNotAValidDate, $result->getError());
     }
 }

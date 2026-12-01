@@ -17,6 +17,7 @@ class ApivalkResponseDocumentation
         $this->properties[] = $property->init();
     }
 
+    /** @return AbstractProperty[] */
     public function getProperties(): array
     {
         return $this->properties;

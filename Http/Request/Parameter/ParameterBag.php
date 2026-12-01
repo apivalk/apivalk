@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Request\Parameter;
 
+/**
+ * @implements \IteratorAggregate<array-key, Parameter>
+ */
 class ParameterBag implements \IteratorAggregate, \Countable
 {
     /** @var Parameter[] */
@@ -27,11 +30,13 @@ class ParameterBag implements \IteratorAggregate, \Countable
     /**
      * @return \Iterator<string, Parameter>
      */
+    #[\Override]
     public function getIterator(): \Iterator
     {
         return new \ArrayIterator($this->parameters);
     }
 
+    #[\Override]
     public function count(): int
     {
         return \count($this->parameters);
@@ -49,12 +54,12 @@ class ParameterBag implements \IteratorAggregate, \Countable
      * $request->path()
      * $request->header()
      *
-     * @return bool|float|int|string|array|null
+     * @return bool|float|int|string|\DateTimeInterface|array<mixed>|null
      */
-    public function __get(string $key)
+    public function __get(string $key): mixed
     {
         $parameter = $this->get($key);
-        if ($parameter === null) {
+        if (!$parameter instanceof Parameter) {
             return null;
         }
 

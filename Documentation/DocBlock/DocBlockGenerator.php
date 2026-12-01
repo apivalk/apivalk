@@ -27,6 +27,7 @@ class DocBlockGenerator
         $resourceGenerator = new DocBlockResourceGenerator();
         $resourceRequestGenerator = new DocBlockResourceRequestGenerator();
         $processedResources = [];
+        $failures = [];
 
         foreach ($classLocator->find() as $class) {
             $className = $class['className'];
@@ -47,7 +48,17 @@ class DocBlockGenerator
                 $this->processRegularController($className, $generator);
             } catch (\Throwable $e) {
                 echo "⚠ Error in controller {$className}: {$e->getMessage()}\n";
+                $failures[] = \sprintf('%s: %s', $className, $e->getMessage());
             }
+        }
+
+        // The other controllers were still processed; a CI step running this must still fail.
+        if ($failures !== []) {
+            throw new \RuntimeException(\sprintf(
+                "Docblocks of %d controller(s) could not be generated:\n%s",
+                \count($failures),
+                implode("\n", $failures)
+            ));
         }
     }
 
@@ -89,15 +100,22 @@ class DocBlockGenerator
         $route = $className::getRoute();
         $docBlockResourceRequest = $resourceRequestGenerator->generate($className, $route);
 
-        $controllerNamespace = $controllerReflection->getNamespaceName();
-        $resourceBaseNamespace = substr($controllerNamespace, 0, strrpos($controllerNamespace, '\\'));
-        $resourceBaseDir = dirname($controllerFilePath, 2);
+        $requestClass = RequestClassResolver::resolve($className);
 
-        $resource = $className::getEmptyResource();
-        $mode = RequestDocumentationFactory::getModeFromController($className);
-        $requestClassName = \ucfirst($resource->getName()) . \ucfirst($mode) . 'Request';
-        $requestNamespace = $resourceBaseNamespace . '\\Request';
-        $requestFilePath = $resourceBaseDir . '/Request/' . $requestClassName . '.php';
+        if (is_subclass_of($requestClass, $docBlockResourceRequest->getBaseRequestClass())) {
+            // The controller already names its own request class, so that class is updated where it lives.
+            $requestReflection = new \ReflectionClass($requestClass);
+            $requestFilePath = $requestReflection->getFileName()
+                ?: throw new \LogicException(\sprintf('No file found for request class "%s"', $requestClass));
+            $requestNamespace = $requestReflection->getNamespaceName();
+            $requestClassName = $requestReflection->getShortName();
+        } else {
+            $resource = $className::getEmptyResource();
+            $mode = RequestDocumentationFactory::getModeFromController($className);
+            $requestClassName = \ucfirst($resource->getName()) . \ucfirst($mode->value) . 'Request';
+            $requestNamespace = $controllerReflection->getNamespaceName() . '\\Request';
+            $requestFilePath = \dirname($controllerFilePath) . '/Request/' . $requestClassName . '.php';
+        }
 
         $this->rewriteResourceRequestFileWithDocblocks(
             $requestFilePath,
@@ -146,11 +164,7 @@ class DocBlockGenerator
         string $filePath,
         DocBlockResource $docBlockResource
     ): void {
-        $this->rewriteClassDocblock(
-            $filePath,
-            $docBlockResource->getResourceDocBlock(),
-            true
-        );
+        $this->rewriteClassDocblock($filePath, $docBlockResource->getResourceDocBlock());
     }
 
     private function rewriteRequestFileWithDocblocks(
@@ -185,8 +199,9 @@ class DocBlockGenerator
             'filtering' => [$docBlockRequest->getFilteringShape(), $shapeNamespace],
         ];
 
-        if ($docBlockRequest->hasFileShape()) {
-            $shapes['file'] = [$docBlockRequest->getFileShape(), $shapeNamespace];
+        $fileShape = $docBlockRequest->getFileShape();
+        if ($fileShape instanceof DocBlockShape && $docBlockRequest->hasFileShape()) {
+            $shapes['file'] = [$fileShape, $shapeNamespace];
         }
 
         foreach ($docBlockRequest->getFilterFieldShapes() as $fieldShape) {
@@ -216,7 +231,8 @@ class DocBlockGenerator
         $docBlock = $docBlockResourceRequest->getDocBlockOnly($shapeNamespace);
 
         if (!file_exists($filePath)) {
-            $baseClass = '\\' . $docBlockResourceRequest->getBaseRequestClass();
+            $baseClass = $docBlockResourceRequest->getBaseRequestClass();
+            $baseClassShortName = new \ReflectionClass($baseClass)->getShortName();
 
             $stub = <<<PHP
 <?php
@@ -225,10 +241,13 @@ declare(strict_types=1);
 
 namespace {$requestNamespace};
 
+use {$baseClass};
+
 {$docBlock}
-class {$requestClassName} extends {$baseClass}
+class {$requestClassName} extends {$baseClassShortName}
 {
 }
+
 PHP;
 
             if (file_put_contents($filePath, $stub) === false) {
@@ -266,26 +285,36 @@ PHP;
         }
     }
 
-    private function rewriteClassDocblock(string $filePath, string $newDocBlock, bool $allowModifiers = false): void
+    /**
+     * Replaces the docblock directly above the class declaration and nothing else: a file-level docblock or one
+     * on a use statement stays, and attributes between the docblock and the class keep their place.
+     */
+    private function rewriteClassDocblock(string $filePath, string $newDocBlock): void
     {
         $content = file_get_contents($filePath);
         if (!$content) {
             throw new \RuntimeException("Unable to read file: $filePath");
         }
 
-        $classPattern = $allowModifiers
-            ? '/^\s*(?:abstract\s+|final\s+)?class\s+([A-Za-z0-9_]+)/m'
-            : '/^\s*class\s+([A-Za-z0-9_]+)/m';
-
+        $classPattern = '/^[ \t]*(?:(?:abstract|final|readonly)\s+)*class\s+([A-Za-z0-9_]+)/m';
         if (!preg_match($classPattern, $content, $matches, PREG_OFFSET_CAPTURE)) {
             throw new \RuntimeException("Could not find class declaration in $filePath");
         }
 
         $classOffset = (int)$matches[0][1];
-        $beforeClass = preg_replace('/\/\*\*(?:[^*]|\*(?!\/))*\*\//s', '', substr($content, 0, $classOffset));
-        $afterClass = substr($content, $classOffset);
+        $head = rtrim(substr($content, 0, $classOffset));
 
-        if (file_put_contents($filePath, rtrim($beforeClass) . "\n\n" . $newDocBlock . "\n" . ltrim($afterClass)) === false) {
+        $attributes = '';
+        if (preg_match('/(?:\n[ \t]*#\[[^\n]*\])+$/', $head, $attributeMatch) === 1) {
+            $attributes = $attributeMatch[0];
+            $head = substr($head, 0, -\strlen($attributes));
+        }
+
+        $head = preg_replace('/\/\*\*(?:[^*]|\*(?!\/))*\*\/$/s', '', rtrim($head))
+            ?? throw new \RuntimeException(\sprintf('Failed to strip the class docblock of %s', $filePath));
+
+        $rewritten = rtrim($head) . "\n\n" . $newDocBlock . $attributes . "\n" . ltrim(substr($content, $classOffset));
+        if (file_put_contents($filePath, $rewritten) === false) {
             throw new \RuntimeException(\sprintf('Failed to write file: %s', $filePath));
         }
     }

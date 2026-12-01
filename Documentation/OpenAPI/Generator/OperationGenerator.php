@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\OpenAPI\Generator;
 
+use apivalk\apivalk\Documentation\Property\IntegerFormatEnum;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
+use apivalk\apivalk\Security\RouteAuthorization;
+use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Documentation\OpenAPI\Object\HeaderObject;
@@ -11,7 +15,6 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\OperationObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\MediaTypeObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\RequestBodyObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\SchemaObject;
-use apivalk\apivalk\Http\Method\QueryMethod;
 use apivalk\apivalk\Documentation\OpenAPI\Object\ParameterObject;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
@@ -24,20 +27,21 @@ use apivalk\apivalk\Http\Response\NotFoundApivalkResponse;
 use apivalk\apivalk\Http\Response\TooManyRequestsApivalkResponse;
 use apivalk\apivalk\Http\Response\UnauthorizedApivalkResponse;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
+use apivalk\apivalk\Router\Route\Pagination\PaginationTypeEnum;
 use apivalk\apivalk\Router\Route\Route;
+use apivalk\apivalk\Router\Route\Sort\Sort;
 
 class OperationGenerator
 {
-    private bool $documentLocaleHeaders;
-
-    private bool $flatFilters;
-
-    public function __construct(bool $documentLocaleHeaders = true, bool $flatFilters = false)
-    {
-        $this->documentLocaleHeaders = $documentLocaleHeaders;
-        $this->flatFilters = $flatFilters;
+    public function __construct(
+        private readonly bool $documentLocaleHeaders = true,
+        private readonly bool $flatFilters = false
+    ) {
     }
 
+    /**
+     * @param array<int, class-string<AbstractApivalkResponse>> $responseClasses
+     */
     public function generate(
         Route $route,
         ApivalkRequestDocumentation $requestDocumentation,
@@ -48,10 +52,9 @@ class OperationGenerator
 
         $responseDocumentations = [];
 
-        /** @var AbstractApivalkResponse $responseClass */
         foreach ($responseClasses as $responseClass) {
             $responseDocumentations[] = [
-                'statusCode' => (int)$responseClass::getStatusCode(),
+                'statusCode' => $responseClass::getStatusCode(),
                 'documentation' => $responseClass::getDocumentation(),
             ];
         }
@@ -68,11 +71,7 @@ class OperationGenerator
     /**
      * Generate an operation using pre-built response documentation.
      *
-     * @param Route                                                                           $route
-     * @param ApivalkRequestDocumentation                                                     $requestDocumentation
      * @param array<int, array{statusCode: int, documentation: ApivalkResponseDocumentation}> $responseDocumentations
-     *
-     * @return OperationObject
      */
     public function generateFromDocumentation(
         Route $route,
@@ -92,12 +91,8 @@ class OperationGenerator
     }
 
     /**
-     * @param Route                                                                           $route
-     * @param ApivalkRequestDocumentation                                                     $requestDocumentation
      * @param array<int, array{statusCode: int, documentation: ApivalkResponseDocumentation}> $responseDocumentations
      * @param array<string, HeaderObject>                                                     $responseHeaders
-     *
-     * @return OperationObject
      */
     private function generateOperation(
         Route $route,
@@ -120,7 +115,7 @@ class OperationGenerator
         }
 
         $orderProperty = self::getOrderProperty($route);
-        if ($orderProperty !== null) {
+        if ($orderProperty instanceof StringProperty) {
             $parameters[] = $parameterGenerator->generate($orderProperty, 'query');
         }
 
@@ -168,7 +163,7 @@ class OperationGenerator
             );
         }
 
-        foreach (self::getFrameworkResponseClasses($route, $requestDocumentation) as $responseClass) {
+        foreach ($this->getFrameworkResponseClasses($route, $requestDocumentation) as $responseClass) {
             if (isset($documentedStatusCodes[$responseClass::getStatusCode()])) {
                 continue;
             }
@@ -181,9 +176,9 @@ class OperationGenerator
             );
         }
 
-        $method = $asQueryOperation ? new QueryMethod() : $route->getMethod();
+        $method = $asQueryOperation ? HttpMethodEnum::Query : $route->getMethod();
         $requestBody = $asQueryOperation
-            ? self::getFilterRequestBody($route)
+            ? $this->getFilterRequestBody($route)
             : $requestBodyGenerator->generate($requestDocumentation, $route);
 
         return new OperationObject(
@@ -191,7 +186,7 @@ class OperationGenerator
             $route->getTags(),
             $route->getSummary(),
             $route->getDescription(),
-            \sprintf('%s_%s', $route->getUrl(), $method->getName()),
+            \sprintf('%s_%s', $route->getUrl(), $method->value),
             $parameters,
             $requestBody,
             $responses,
@@ -206,7 +201,7 @@ class OperationGenerator
      *
      * @return array<int, class-string<AbstractApivalkResponse>>
      */
-    private static function getFrameworkResponseClasses(
+    private function getFrameworkResponseClasses(
         Route $route,
         ApivalkRequestDocumentation $requestDocumentation
     ): array {
@@ -214,7 +209,7 @@ class OperationGenerator
 
         $routeAuthorization = $route->getRouteAuthorization();
 
-        if ($routeAuthorization !== null) {
+        if ($routeAuthorization instanceof RouteAuthorization) {
             $responseClasses[] = UnauthorizedApivalkResponse::class;
 
             // SecurityMiddleware answers 403 only where there is a scope or permission to fail.
@@ -225,11 +220,11 @@ class OperationGenerator
             }
         }
 
-        if ($route->getRateLimit() !== null) {
+        if ($route->getRateLimit() instanceof RateLimitInterface) {
             $responseClasses[] = TooManyRequestsApivalkResponse::class;
         }
 
-        if (self::hasValidatableInput($route, $requestDocumentation)) {
+        if ($this->hasValidatableInput($route, $requestDocumentation)) {
             $responseClasses[] = BadValidationApivalkResponse::class;
         }
 
@@ -244,7 +239,7 @@ class OperationGenerator
      * Pagination, sorting and filtering reach the validator as query properties even though the
      * documentation carries them as parameters, so the route has to be asked as well.
      */
-    private static function hasValidatableInput(
+    private function hasValidatableInput(
         Route $route,
         ApivalkRequestDocumentation $requestDocumentation
     ): bool {
@@ -253,7 +248,7 @@ class OperationGenerator
             || $requestDocumentation->getPathProperties() !== []
             || $requestDocumentation->getFileProperties() !== []
             || $route->getPathProperties() !== []
-            || $route->getPagination() !== null
+            || $route->getPagination() instanceof Pagination
             || $route->getSortings() !== []
             || $route->getFilters() !== [];
     }
@@ -263,7 +258,7 @@ class OperationGenerator
      * operators for a field that allows several, the operator's own schema for a field
      * that allows one.
      */
-    private static function getFilterRequestBody(Route $route): ?RequestBodyObject
+    private function getFilterRequestBody(Route $route): ?RequestBodyObject
     {
         $properties = [];
 
@@ -287,13 +282,12 @@ class OperationGenerator
     }
 
     /**
-     * @param Route $route
      *
      * @return AbstractProperty[]
      */
     public static function getPaginationProperties(Route $route): array
     {
-        if ($route->getPagination() === null) {
+        if (!$route->getPagination() instanceof Pagination) {
             return [];
         }
 
@@ -306,7 +300,7 @@ class OperationGenerator
                 'Maximum number of items per page. Maximum value is %s.',
                 $route->getPagination()->getMaxLimit()
             ),
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
         $limitProperty->setExample('10');
         $limitProperty->setMinimumValue(1);
@@ -316,11 +310,11 @@ class OperationGenerator
         $properties[] = $limitProperty;
 
         switch ($paginationType) {
-            case Pagination::TYPE_OFFSET:
+            case PaginationTypeEnum::Offset:
                 $offsetProperty = new IntegerProperty(
                     'offset',
                     'Number of items to skip before starting to collect the result set (>= 0).',
-                    IntegerProperty::FORMAT_INT64
+                    IntegerFormatEnum::Int64
                 );
 
                 $offsetProperty->setExample('0');
@@ -331,7 +325,7 @@ class OperationGenerator
 
                 break;
 
-            case Pagination::TYPE_CURSOR:
+            case PaginationTypeEnum::Cursor:
                 $cursorProperty = new StringProperty(
                     'cursor',
                     'Opaque cursor returned by the API. Use it to fetch the next page. Do not construct manually.'
@@ -344,11 +338,11 @@ class OperationGenerator
 
                 break;
 
-            case Pagination::TYPE_PAGE:
+            case PaginationTypeEnum::Page:
                 $pageProperty = new IntegerProperty(
                     'page',
                     'Page number to retrieve (starting from 1).',
-                    IntegerProperty::FORMAT_INT64
+                    IntegerFormatEnum::Int64
                 );
 
                 $pageProperty->setExample('1');
@@ -377,15 +371,26 @@ class OperationGenerator
 
         $group = implode('|', $fields);
 
+        // Same grammar as SortingPopulationStrategy: the prefix is optional and whitespace is trimmed, which
+        // also covers an unencoded + that the query string decodes to a space.
         $regex = \sprintf(
-            '/^([+-](%s))(,([+-](%s)))*$/',
+            '/^\s*[+-]?(%s)(\s*,\s*[+-]?(%s))*\s*$/',
             $group,
             $group
         );
 
+        $defaultOrder = array_map(
+            static fn(Sort $sort): string => ($sort->isDesc() ? '-' : '+') . $sort->getField(),
+            $route->getSortings()
+        );
+
         $orderProperty = new StringProperty(
             'order_by',
-            'Comma-separated list of fields prefixed with + (asc) or - (desc)'
+            \sprintf(
+                'Comma-separated list of fields. A field prefixed with - sorts descending, no prefix or + sorts'
+                . ' ascending. Default: %s.',
+                implode(',', $defaultOrder)
+            )
         );
 
         $exampleParts = [];
@@ -404,7 +409,6 @@ class OperationGenerator
     }
 
     /**
-     * @param Route $route
      *
      * @return AbstractProperty[]
      */
@@ -417,7 +421,8 @@ class OperationGenerator
         $properties = [];
 
         foreach ($route->getFilters() as $filter) {
-            $filterProperty = $filter->getProperty();
+            // A clone: the filter's own property is shared with the route and must keep its settings.
+            $filterProperty = clone $filter->getProperty();
             $filterProperty->setIsRequired(false);
 
             $properties[] = $filterProperty;
@@ -441,7 +446,7 @@ class OperationGenerator
             );
         }
 
-        if ($route->getRateLimit() !== null) {
+        if ($route->getRateLimit() instanceof RateLimitInterface) {
             $headers['X-RateLimit-Limit'] = new HeaderObject(
                 \sprintf(
                     'The maximum number of requests allowed within the time window (%d seconds).',
@@ -461,7 +466,7 @@ class OperationGenerator
                 ['type' => 'integer', 'format' => 'int64']
             );
             $headers['Retry-After'] = new HeaderObject(
-                'The UTC epoch timestamp (in seconds) after which the client may retry. Present only when the rate limit has been exceeded.',
+                'Seconds to wait before retrying. Present only when the rate limit has been exceeded.',
                 false,
                 ['type' => 'integer', 'format' => 'int64']
             );

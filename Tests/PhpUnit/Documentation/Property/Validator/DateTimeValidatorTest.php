@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property\Validator;
 
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
 use apivalk\apivalk\Documentation\Property\DateTimeProperty;
 use apivalk\apivalk\Documentation\Property\Validator\DateTimeValidator;
-use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class DateTimeValidatorTest extends TestCase
+final class DateTimeValidatorTest extends TestCase
 {
     public function testValidDateTimeFormats(): void
     {
@@ -31,7 +31,7 @@ class DateTimeValidatorTest extends TestCase
 
         $result = $validator->validate(new Parameter('test', '2023-12-20 14:00:00', '2023-12-20 14:00:00'));
         $this->assertFalse($result->isSuccess());
-        $this->assertSame(ValidatorResult::VALUE_IS_NOT_A_VALID_DATE_TIME, $result->getErrorKey());
+        $this->assertSame(ValidationErrorEnum::ValueIsNotAValidDateTime, $result->getError());
 
         $this->assertFalse($validator->validate(new Parameter('test', '2023-12-20', '2023-12-20'))->isSuccess()); // date only
         $this->assertFalse($validator->validate(new Parameter('test', '14:00:00', '14:00:00'))->isSuccess()); // time only
@@ -39,5 +39,12 @@ class DateTimeValidatorTest extends TestCase
         $this->assertFalse($validator->validate(new Parameter('test', '2023-12-20T14:60:00Z', '2023-12-20T14:60:00Z'))->isSuccess()); // invalid minute
         $this->assertFalse($validator->validate(new Parameter('test', 'not-a-datetime', 'not-a-datetime'))->isSuccess());
         $this->assertFalse($validator->validate(new Parameter('test', '', ''))->isSuccess());
+    }
+
+    public function testANonStringValueIsInvalid(): void
+    {
+        $result = new DateTimeValidator(new DateTimeProperty('test'))->validate(new Parameter('test', null, 20231220));
+
+        $this->assertSame(ValidationErrorEnum::ValueIsNotAValidDateTime, $result->getError());
     }
 }

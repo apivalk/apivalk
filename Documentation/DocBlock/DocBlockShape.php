@@ -14,16 +14,12 @@ class DocBlockShape
     private array $customFields = [];
     /** @var array<string, string> */
     private array $customFieldDescriptions = [];
-    /** @var array<string, string> - example: ["gte()" => "\\DateTime|null"] */
+    /** @var array<string, string> - example: ["gte()" => "\\DateTimeImmutable|null"] */
     private array $methods = [];
-    private string $type;
-    private string $requestName;
     private ?string $extends = null;
 
-    public function __construct(string $requestName, string $type)
+    public function __construct(private readonly string $requestName, private readonly string $type)
     {
-        $this->requestName = $requestName;
-        $this->type = $type;
     }
 
     public function addProperty(AbstractProperty $property): void
@@ -57,7 +53,7 @@ class DocBlockShape
 
     public function hasProperties(): bool
     {
-        return !empty($this->properties) || !empty($this->customFields) || !empty($this->methods);
+        return $this->properties !== [] || $this->customFields !== [] || $this->methods !== [];
     }
 
     public function getClassName(): string
@@ -94,13 +90,14 @@ namespace {{NAMESPACE}};
 interface {{CLASS_NAME}}{{EXTENDS}}
 {
 }
+
 PHP;
 
         $propertiesString = [];
 
         foreach ($this->properties as $property) {
             $type = $property->getPhpType();
-            if (strpos($type, '\\') !== false && $type[0] !== '\\') {
+            if (str_contains($type, '\\') && $type[0] !== '\\') {
                 $type = '\\' . $type;
             }
 
@@ -127,7 +124,7 @@ PHP;
             $propertiesString[] = \sprintf('@method %s %s', $returnType, $signature);
         }
 
-        if (empty($propertiesString)) {
+        if ($propertiesString === []) {
             $propertiesBlock = ' * (empty shape)';
         } else {
             $propertiesBlock = ' * ' . implode("\n * ", $propertiesString);

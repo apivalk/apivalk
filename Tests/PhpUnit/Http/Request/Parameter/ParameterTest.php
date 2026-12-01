@@ -7,12 +7,12 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Request\Parameter;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class ParameterTest extends TestCase
+final class ParameterTest extends TestCase
 {
     public function testParameter(): void
     {
         $parameter = new Parameter('id', 123, 123);
-        $this->assertEquals('id', $parameter->getName());
+        $this->assertSame('id', $parameter->getName());
         $this->assertEquals(123, $parameter->getValue());
         $this->assertEquals(123, $parameter->getRawValue());
 
@@ -23,7 +23,7 @@ class ParameterTest extends TestCase
     public function testParameterWithRawValue(): void
     {
         $parameter = new Parameter('id', 123, '123');
-        $this->assertEquals('id', $parameter->getName());
+        $this->assertSame('id', $parameter->getName());
         $this->assertEquals(123, $parameter->getValue());
         $this->assertEquals('123', $parameter->getRawValue());
     }

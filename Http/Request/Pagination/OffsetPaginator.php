@@ -6,8 +6,8 @@ namespace apivalk\apivalk\Http\Request\Pagination;
 
 class OffsetPaginator
 {
-    private int $offset;
-    private int $limit;
+    private readonly int $offset;
+    private readonly int $limit;
 
     public function __construct(int $offset, int $limit)
     {

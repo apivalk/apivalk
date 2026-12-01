@@ -9,8 +9,10 @@ The `AuthenticationMiddleware` acts as the first gate in your security pipeline.
 
 Unlike many frameworks, Apivalk does not throw exceptions if authentication fails in this middleware. Instead:
 1. It attempts to authenticate the token using an [AuthenticatorInterface](/security/authenticator).
-2. If successful, it sets a [JwtAuthIdentity](/security/identity) on the Request.
+2. If successful, it sets the identity the authenticator returns on the Request (a [JwtAuthIdentity](/security/identity) for the `JwtAuthenticator`).
 3. If it fails or no token is provided, the Request remains with its default [GuestAuthIdentity](/security/identity).
+
+It only reads an `Authorization` header of the form `Bearer <token>`: the scheme name (case-insensitive), whitespace and one token without whitespace, nothing before or after. Any other value, e.g. `Basic ...` or `Token Bearer abc`, and any other header are ignored, so the request stays a guest.
 
 This "passive" authentication allows you to support both public and private routes on the same endpoint, delegating the final authorization decision to the [Security Middleware](/middleware/security).
 
@@ -39,6 +41,8 @@ $middleware = new AuthenticationMiddleware($authenticator);
 $configuration->getMiddlewareStack()->add($middleware);
 ```
 
+It belongs in `getMiddlewareStack()`. In the global stack it throws a `LogicException` on every request, because `ApivalkContext` does not exist before routing. The class is `final readonly`; to change its behaviour, write your own middleware (below) or your own authenticator.
+
 ## Custom Authentication Logic
 
 If you have custom authentication needs (e.g., API Keys in database), you can implement your own authenticator or middleware.
@@ -47,6 +51,7 @@ If you have custom authentication needs (e.g., API Keys in database), you can im
 
 ```php
 use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
+use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 use apivalk\apivalk\Security\AuthIdentity\JwtAuthIdentity;
 
 class ApiKeyAuthenticator implements AuthenticatorInterface
@@ -72,24 +77,33 @@ class ApiKeyAuthenticator implements AuthenticatorInterface
 
 ### Implementing a Custom Middleware
 
-If you want full control over the process, you can implement the `MiddlewareInterface` directly and use `setAuthIdentity()` on the request.
+If you want full control over the process, you can implement the PSR-15 `MiddlewareInterface` directly and use `setAuthIdentity()` on the typed request from `ApivalkContext`.
 
 ```php
+use apivalk\apivalk\Http\ApivalkContext;
+use apivalk\apivalk\Security\AuthIdentity\JwtAuthIdentity;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
 class CustomAuthMiddleware implements MiddlewareInterface
 {
-    public function process($request, $controllerClass, $next): AbstractApivalkResponse
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $id = $this->session->get('user_id');
-        
+
         if ($id) {
             $identity = new JwtAuthIdentity('user', 'user@example.com', (string)$id, ['user'], []);
-            $request->setAuthIdentity($identity);
+            ApivalkContext::fromRequest($request)->getRequest()->setAuthIdentity($identity);
         }
 
-        return $next($request);
+        return $handler->handle($request);
     }
 }
 ```
+
+Add it to `getMiddlewareStack()`: `ApivalkContext` only exists after routing.
 
 ## Important: Middleware Ordering
 

@@ -10,13 +10,13 @@ In Apivalk, your PHP code is the single source of truth. By defining the structu
 1. **Automated Validation**: Requests are validated against the documentation before reaching your controller.
 2. **Type Safety**: Input data is automatically cast to the correct PHP types.
 3. **IDE Support**: DocBlocks are generated to provide autocompletion for request parameters.
-4. **OpenAPI Specification**: A full OpenAPI 3.0 (Swagger) JSON is generated automatically.
+4. **OpenAPI Specification**: A full OpenAPI 3.2 (Swagger) JSON is generated automatically.
 5. **Reusable Components**: Standard response objects can be reused across multiple endpoints.
 
 ## The Documentation Flow
 
-1. **Define**: You implement `getRequestDocumentation()` and `getResponseDocumentation()` in your controllers using the **Property System**.
-2. **Generate DocBlocks**: Use the `DocBlockGenerator` to create "Shape" classes and update your request classes with `@property` tags.
+1. **Define**: You implement the static `getDocumentation()` on your request and response classes using the **Property System**. The controller names them through its `__invoke()` parameter and the responses it returns.
+2. **Generate DocBlocks**: Use the `DocBlockGenerator` to create "Shape" interfaces and update your request classes with `@method` tags.
 3. **Run & Validate**: The `RequestValidationMiddleware` uses your definitions to validate incoming data.
 4. **Export**: The `OpenAPIGenerator` crawls your routes and documentation to produce a Swagger file.
 

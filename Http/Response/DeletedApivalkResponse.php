@@ -8,6 +8,7 @@ use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 
 class DeletedApivalkResponse extends AbstractApivalkResponse
 {
+    #[\Override]
     public static function getDocumentation(): ApivalkResponseDocumentation
     {
         $responseDocumentation = new ApivalkResponseDocumentation();
@@ -17,11 +18,13 @@ class DeletedApivalkResponse extends AbstractApivalkResponse
         return $responseDocumentation;
     }
 
+    #[\Override]
     public static function getStatusCode(): int
     {
         return self::HTTP_204_NO_CONTENT;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [];

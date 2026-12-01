@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 use apivalk\apivalk\Documentation\Property\FileProperty;
 use PHPUnit\Framework\TestCase;
 
-class FilePropertyTest extends TestCase
+final class FilePropertyTest extends TestCase
 {
     public function testTypes(): void
     {

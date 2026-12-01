@@ -39,11 +39,13 @@ class FilterBag implements \IteratorAggregate, \Countable
     /**
      * @return \Iterator<int|string, FilterInterface>
      */
+    #[\Override]
     public function getIterator(): \Iterator
     {
         return new \ArrayIterator($this->filters);
     }
 
+    #[\Override]
     public function count(): int
     {
         return \count($this->filters);
@@ -69,8 +71,6 @@ class FilterBag implements \IteratorAggregate, \Countable
      * Magic getter for easy access to filters.
      *
      * $filterBag->status -> FilterInterface|null
-     *
-     * @return FilterInterface|null
      */
     public function __get(string $key): ?FilterInterface
     {

@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\PathItemObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\OperationObject;
-use apivalk\apivalk\Http\Method\GetMethod;
 
-class PathItemObjectTest extends TestCase
+final class PathItemObjectTest extends TestCase
 {
     public function testToArray(): void
     {
-        $getOperation = new OperationObject(new GetMethod(), [], null, null, null, [], null, [], null);
+        $getOperation = new OperationObject(HttpMethodEnum::Get, [], null, null, null, [], null, [], null);
         $pathItem = new PathItemObject('Summary', 'Description', $getOperation);
         
         $result = $pathItem->toArray();

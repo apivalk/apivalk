@@ -8,11 +8,11 @@ use apivalk\apivalk\Http\Response\Resource\ResourceUpdatedResponse;
 use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\AnimalResource;
 use PHPUnit\Framework\TestCase;
 
-class ResourceUpdatedResponseTest extends TestCase
+final class ResourceUpdatedResponseTest extends TestCase
 {
     public function testStatusCodeIs200(): void
     {
-        self::assertSame(200, ResourceUpdatedResponse::getStatusCode());
+        $this->assertSame(200, ResourceUpdatedResponse::getStatusCode());
     }
 
     public function testToArrayWrapsDataUnderKey(): void
@@ -22,6 +22,6 @@ class ResourceUpdatedResponseTest extends TestCase
 
         $response = new ResourceUpdatedResponse($resource);
 
-        self::assertArrayHasKey('data', $response->toArray());
+        $this->assertArrayHasKey('data', $response->toArray());
     }
 }

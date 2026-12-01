@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Apivalk;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
@@ -14,7 +15,6 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\ServerObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Documentation\OpenAPI\OpenAPIGenerator;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Router\AbstractRouter;
@@ -22,20 +22,20 @@ use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Security\SecuritySchemeCollection;
 use PHPUnit\Framework\TestCase;
 
-class OpenAPIGeneratorTest extends TestCase
+final class OpenAPIGeneratorTest extends TestCase
 {
     public function testGenerateJson(): void
     {
-        $route = new Route('/test', new GetMethod());
+        $route = new Route('/test', HttpMethodEnum::Get);
         
         $controllerClass = $this->defineTestController();
 
-        $router = $this->createMock(AbstractRouter::class);
+        $router = $this->createStub(AbstractRouter::class);
         $router->method('getRoutes')->willReturn([
             ['route' => $route, 'controllerClass' => $controllerClass]
         ]);
 
-        $apivalk = $this->createMock(Apivalk::class);
+        $apivalk = $this->createStub(Apivalk::class);
         $apivalk->method('getRouter')->willReturn($router);
 
         $info = new InfoObject('Title', '1.0.0');
@@ -58,19 +58,19 @@ class OpenAPIGeneratorTest extends TestCase
     {
         $controllerClass = $this->defineTestController();
 
-        $router = $this->createMock(AbstractRouter::class);
+        $router = $this->createStub(AbstractRouter::class);
         $router->method('getRoutes')->willReturn([
-            ['route' => new Route('/test', new GetMethod()), 'controllerClass' => $controllerClass],
+            ['route' => new Route('/test', HttpMethodEnum::Get), 'controllerClass' => $controllerClass],
             [
                 'route' => Route::get('/internal')->excludeFromDocumentation(),
                 'controllerClass' => $controllerClass
             ],
         ]);
 
-        $apivalk = $this->createMock(Apivalk::class);
+        $apivalk = $this->createStub(Apivalk::class);
         $apivalk->method('getRouter')->willReturn($router);
 
-        $json = (new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0')))->generate();
+        $json = new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0'))->generate();
         $data = json_decode($json, true);
 
         $this->assertArrayHasKey('/test', $data['paths']);
@@ -82,7 +82,7 @@ class OpenAPIGeneratorTest extends TestCase
         $controllerClass = $this->defineTestController();
 
         $generator = $this->createGeneratorForRoutes([
-            ['route' => new Route('/test', new GetMethod()), 'controllerClass' => $controllerClass],
+            ['route' => new Route('/test', HttpMethodEnum::Get), 'controllerClass' => $controllerClass],
             [
                 'route' => Route::get('/internal')->excludeFromDocumentation(),
                 'controllerClass' => $controllerClass
@@ -172,7 +172,7 @@ class OpenAPIGeneratorTest extends TestCase
         $controllerClass = $this->defineTestController();
 
         $generator = $this->createGeneratorForRoutes([
-            ['route' => new Route('/test', new GetMethod()), 'controllerClass' => $controllerClass],
+            ['route' => new Route('/test', HttpMethodEnum::Get), 'controllerClass' => $controllerClass],
             [
                 'route' => Route::get('/internal')->excludeFromDocumentation(),
                 'controllerClass' => $controllerClass
@@ -204,7 +204,7 @@ class OpenAPIGeneratorTest extends TestCase
         ]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown OpenAPI tag(s) "Internal"');
+        $this->expectExceptionMessageIsOrContains('Unknown OpenAPI tag(s) "Internal"');
 
         $generator->onlyWithTags(['Internal'])->generate();
     }
@@ -221,14 +221,14 @@ class OpenAPIGeneratorTest extends TestCase
         ]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown OpenAPI tag(s) "animals"');
+        $this->expectExceptionMessageIsOrContains('Unknown OpenAPI tag(s) "animals"');
 
         $generator->onlyWithTags(['animals'])->generate();
     }
 
     public function testEmptyTagNameIsRejected(): void
     {
-        $generator = new OpenAPIGenerator($this->createMock(Apivalk::class));
+        $generator = new OpenAPIGenerator($this->createStub(Apivalk::class));
 
         $this->expectException(\InvalidArgumentException::class);
 
@@ -237,7 +237,7 @@ class OpenAPIGeneratorTest extends TestCase
 
     public function testGenerateUnsupportedFormat(): void
     {
-        $apivalk = $this->createMock(Apivalk::class);
+        $apivalk = $this->createStub(Apivalk::class);
         $generator = new OpenAPIGenerator($apivalk);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -249,10 +249,10 @@ class OpenAPIGeneratorTest extends TestCase
      */
     private function createGeneratorForRoutes(array $routes): OpenAPIGenerator
     {
-        $router = $this->createMock(AbstractRouter::class);
+        $router = $this->createStub(AbstractRouter::class);
         $router->method('getRoutes')->willReturn($routes);
 
-        $apivalk = $this->createMock(Apivalk::class);
+        $apivalk = $this->createStub(Apivalk::class);
         $apivalk->method('getRouter')->willReturn($router);
 
         return new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0'));
@@ -262,19 +262,19 @@ class OpenAPIGeneratorTest extends TestCase
     {
         $controllerClass = $this->defineTestController();
 
-        $router = $this->createMock(AbstractRouter::class);
+        $router = $this->createStub(AbstractRouter::class);
         $router->method('getRoutes')->willReturn([
-            ['route' => new Route('/test', new GetMethod()), 'controllerClass' => $controllerClass]
+            ['route' => new Route('/test', HttpMethodEnum::Get), 'controllerClass' => $controllerClass]
         ]);
 
         $schemes = new SecuritySchemeCollection();
         $schemes->add(SecuritySchemeObject::http('bearer', 'bearer', null, 'JWT', ['dev-client']));
 
-        $apivalk = $this->createMock(Apivalk::class);
+        $apivalk = $this->createStub(Apivalk::class);
         $apivalk->method('getRouter')->willReturn($router);
         $apivalk->method('getSecuritySchemes')->willReturn($schemes);
 
-        $data = json_decode((new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0')))->generate(), true);
+        $data = json_decode(new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0'))->generate(), true);
 
         $this->assertSame(
             ['type' => 'http', 'x-audience' => ['dev-client'], 'scheme' => 'bearer', 'bearerFormat' => 'JWT'],
@@ -286,16 +286,16 @@ class OpenAPIGeneratorTest extends TestCase
     {
         $controllerClass = $this->defineTestController();
 
-        $router = $this->createMock(AbstractRouter::class);
+        $router = $this->createStub(AbstractRouter::class);
         $router->method('getRoutes')->willReturn([
-            ['route' => new Route('/test', new GetMethod()), 'controllerClass' => $controllerClass]
+            ['route' => new Route('/test', HttpMethodEnum::Get), 'controllerClass' => $controllerClass]
         ]);
 
-        $apivalk = $this->createMock(Apivalk::class);
+        $apivalk = $this->createStub(Apivalk::class);
         $apivalk->method('getRouter')->willReturn($router);
         $apivalk->method('getSecuritySchemes')->willReturn(new SecuritySchemeCollection());
 
-        $data = json_decode((new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0')))->generate(), true);
+        $data = json_decode(new OpenAPIGenerator($apivalk, new InfoObject('Title', '1.0.0'))->generate(), true);
 
         $this->assertArrayNotHasKey('components', $data);
     }
@@ -336,13 +336,11 @@ class OpenApiTestController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/test', new GetMethod());
+        return new Route('/test', HttpMethodEnum::Get);
     }
 
     public function __invoke(OpenApiTestRequest $request): AbstractApivalkResponse
     {
-        $response = new OpenApiTestResponse();
-
-        return $response;
+        return new OpenApiTestResponse();
     }
 }

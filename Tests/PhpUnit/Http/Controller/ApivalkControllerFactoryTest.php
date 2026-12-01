@@ -4,26 +4,24 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Http\Controller;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Router\Route\Route;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
 use apivalk\apivalk\Http\Controller\ApivalkControllerFactory;
+use apivalk\apivalk\Tests\PhpUnit\Http\Controller\Stub\InvokableController;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
-class ApivalkControllerFactoryTest extends TestCase
+final class ApivalkControllerFactoryTest extends TestCase
 {
     public function testCreateWithContainer(): void
     {
-        $controller = $this->getMockBuilder(AbstractApivalkController::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['__invoke'])
-            ->getMockForAbstractClass();
+        $controller = $this->createStub(InvokableController::class);
         $container = $this->createMock(ContainerInterface::class);
-        $container->method('has')->with('MyController')->willReturn(true);
-        $container->method('get')->with('MyController')->willReturn($controller);
+        $container->expects($this->once())->method('has')->with('MyController')->willReturn(true);
+        $container->expects($this->once())->method('get')->with('MyController')->willReturn($controller);
 
         $factory = new ApivalkControllerFactory($container);
         $result = $factory->create('MyController');
@@ -33,15 +31,15 @@ class ApivalkControllerFactoryTest extends TestCase
 
     public function testCreateRejectsAControllerWithoutInvoke(): void
     {
-        $controller = $this->getMockForAbstractClass(AbstractApivalkController::class);
+        $controller = $this->createStub(AbstractApivalkController::class);
         $container = $this->createMock(ContainerInterface::class);
-        $container->method('has')->with('NoInvokeController')->willReturn(true);
-        $container->method('get')->with('NoInvokeController')->willReturn($controller);
+        $container->expects($this->once())->method('has')->with('NoInvokeController')->willReturn(true);
+        $container->expects($this->once())->method('get')->with('NoInvokeController')->willReturn($controller);
 
         $factory = new ApivalkControllerFactory($container);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('has no __invoke() method');
+        $this->expectExceptionMessageIsOrContains('has no __invoke() method');
 
         $factory->create('NoInvokeController');
     }
@@ -51,10 +49,10 @@ class ApivalkControllerFactoryTest extends TestCase
         $factory = new ApivalkControllerFactory();
         
         // Use an anonymous class that exists
-        $controllerClass = get_class(new class extends AbstractApivalkController {
-            public static function getRoute(): Route { return new Route('/', new GetMethod()); }
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse { return $this->createMock(AbstractApivalkResponse::class); }
-        });
+        $controllerClass = (new class extends AbstractApivalkController {
+            public static function getRoute(): Route { return new Route('/', HttpMethodEnum::Get); }
+            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse { return $this->createStub(AbstractApivalkResponse::class); }
+        })::class;
 
         $result = $factory->create($controllerClass);
         $this->assertInstanceOf($controllerClass, $result);
@@ -63,7 +61,7 @@ class ApivalkControllerFactoryTest extends TestCase
     public function testCreateNonExistentClass(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Controller class "NonExistent" does not exist');
+        $this->expectExceptionMessageIsOrContains('Controller class "NonExistent" does not exist');
         
         $factory = new ApivalkControllerFactory();
         $factory->create('NonExistent');
@@ -72,7 +70,7 @@ class ApivalkControllerFactoryTest extends TestCase
     public function testCreateInvalidClass(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('must extend AbstractApivalkController');
+        $this->expectExceptionMessageIsOrContains('must extend AbstractApivalkController');
         
         $factory = new ApivalkControllerFactory();
         $factory->create(\stdClass::class);

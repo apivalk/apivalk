@@ -12,15 +12,16 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\PathItemObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\SecuritySchemeObject;
 use apivalk\apivalk\Security\SecuritySchemeCollection;
 
-class OpenAPITest extends TestCase
+final class OpenAPITest extends TestCase
 {
     public function testToArray(): void
     {
         $openApi = new OpenAPI();
         $openApi->setInfo(new InfoObject('Title', '1.0.0'));
+
         $pathItem = new PathItemObject();
         $openApi->addPaths(new PathsObject('/test', $pathItem));
-        
+
         $result = $openApi->toArray();
 
         $this->assertEquals('3.2.0', $result['openapi']);

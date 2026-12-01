@@ -14,12 +14,7 @@ use apivalk\apivalk\Router\Route\Route;
 class ResponseGenerator
 {
     /**
-     * @param int                            $statusCode
-     * @param ApivalkResponseDocumentation   $responseDocumentation
-     * @param Route|null                     $route
      * @param array<string, HeaderObject>    $headers
-     *
-     * @return ResponseObject
      */
     public function generate(
         int $statusCode,

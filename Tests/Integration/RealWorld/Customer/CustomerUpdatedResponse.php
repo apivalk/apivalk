@@ -9,13 +9,9 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 
 class CustomerUpdatedResponse extends AbstractApivalkResponse
 {
-    /** @var array<string, mixed> */
-    private array $customer;
-
     /** @param array<string, mixed> $customer */
-    public function __construct(array $customer)
+    public function __construct(private readonly array $customer)
     {
-        $this->customer = $customer;
     }
 
     public static function getDocumentation(): ApivalkResponseDocumentation

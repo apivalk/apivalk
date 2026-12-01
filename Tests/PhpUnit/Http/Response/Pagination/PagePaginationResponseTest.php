@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Response\Pagination;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Response\Pagination\PagePaginationResponse;
 
-class PagePaginationResponseTest extends TestCase
+final class PagePaginationResponseTest extends TestCase
 {
     public function testToArray(): void
     {
@@ -23,7 +23,7 @@ class PagePaginationResponseTest extends TestCase
 
     public function testToArrayOnLastPageOmitsNullTotalPagesAndKeepsHasMoreFalse(): void
     {
-        $response = new PagePaginationResponse(1, 10, false, null);
+        $response = new PagePaginationResponse(1, 10, false);
 
         $this->assertSame(
             ['page' => 1, 'page_size' => 10, 'has_more' => false],

@@ -9,18 +9,18 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\ContactObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\LicenseObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\InfoObject;
 
-class InfoObjectTest extends TestCase
+final class InfoObjectTest extends TestCase
 {
     public function testToArray(): void
     {
-        $contact = $this->createMock(ContactObject::class);
+        $contact = $this->createStub(ContactObject::class);
         $contact->method('toArray')->willReturn([
             'name' => 'Name',
             'url' => 'https://example.com',
             'email' => 'test@example.com'
         ]);
         
-        $license = $this->createMock(LicenseObject::class);
+        $license = $this->createStub(LicenseObject::class);
         $license->method('toArray')->willReturn([
             'name' => 'MIT',
             'identifier' => 'MIT',
@@ -56,11 +56,11 @@ class InfoObjectTest extends TestCase
         ];
 
         $this->assertEquals($expected, $info->toArray());
-        $this->assertEquals('Title', $info->getTitle());
-        $this->assertEquals('1.0.0', $info->getVersion());
-        $this->assertEquals('Summary', $info->getSummary());
-        $this->assertEquals('Description', $info->getDescription());
-        $this->assertEquals('https://example.com/terms', $info->getTermsOfService());
+        $this->assertSame('Title', $info->getTitle());
+        $this->assertSame('1.0.0', $info->getVersion());
+        $this->assertSame('Summary', $info->getSummary());
+        $this->assertSame('Description', $info->getDescription());
+        $this->assertSame('https://example.com/terms', $info->getTermsOfService());
         $this->assertSame($contact, $info->getContact());
         $this->assertSame($license, $info->getLicense());
     }

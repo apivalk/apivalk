@@ -18,7 +18,7 @@ class UpdateCustomerController extends AbstractApivalkController
     {
         return Route::put('/v1/api/customers/{customer_id}')
             ->pathProperty(
-                (new IntegerProperty('customer_id', 'Customer integer ID'))->setMinimumValue(1)
+                new IntegerProperty('customer_id', 'Customer integer ID')->setMinimumValue(1)
             )
             ->routeAuthorization(new RouteAuthorization('bearer', ['api:customers'], ['api:customers:update']));
     }

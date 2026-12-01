@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Resource\Stub;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
 use apivalk\apivalk\Documentation\Property\FloatProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Resource\AbstractResource;
@@ -15,9 +16,9 @@ class AnimalResource extends AbstractResource
         return 'animal';
     }
 
-    public function excludeFromMode(string $mode): array
+    public function excludeFromMode(ResourceModeEnum $mode): array
     {
-        if ($mode === self::MODE_LIST) {
+        if ($mode === ResourceModeEnum::List) {
             return ['weight'];
         }
 
@@ -29,6 +30,6 @@ class AnimalResource extends AbstractResource
         $this->addProperty(new StringProperty('animal_uuid', 'Unique identifier of the animal'));
         $this->addProperty(new StringProperty('name', 'Name of the animal'));
         $this->addProperty(new StringProperty('type', 'Type of the animal'));
-        $this->addProperty((new FloatProperty('weight', 'Weight of the animal in kg'))->setIsRequired(false));
+        $this->addProperty(new FloatProperty('weight', 'Weight of the animal in kg')->setIsRequired(false));
     }
 }

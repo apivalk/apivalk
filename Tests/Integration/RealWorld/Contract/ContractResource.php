@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Integration\RealWorld\Contract;
 
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 use apivalk\apivalk\Documentation\Property\DateProperty;
 use apivalk\apivalk\Documentation\Property\EnumProperty;
 use apivalk\apivalk\Documentation\Property\FloatProperty;
@@ -12,7 +14,7 @@ use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Resource\AbstractResource;
 use apivalk\apivalk\Router\Route\Filter\DateFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\FloatFilter;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
@@ -27,8 +29,8 @@ use apivalk\apivalk\Router\Route\Sort\Sort;
  * @property float $value Contract value
  * @property string|null $currency ISO 4217 currency code
  * @property string $status Contract status
- * @property \DateTime $start_date Contract start date
- * @property \DateTime|null $end_date Contract end date
+ * @property \DateTimeImmutable $start_date Contract start date
+ * @property \DateTimeImmutable|null $end_date Contract end date
  * @property string|null $notes Notes
  * @property string[]|null $tags Free-form contract tags
  * @property int[]|null $attachment_ids IDs of documents attached to the contract
@@ -45,37 +47,37 @@ class ContractResource extends AbstractResource
     protected function init(): void
     {
         $this->addProperty(new StringProperty('contract_uuid', 'Contract UUID v4'));
-        $this->addProperty((new IntegerProperty('customer_id', 'Customer integer ID'))->setMinimumValue(1));
-        $this->addProperty((new StringProperty('title', 'Contract title'))->setMinLength(1)->setMaxLength(255));
-        $this->addProperty((new FloatProperty('value', 'Contract value'))->setMinimumValue(0.01));
+        $this->addProperty(new IntegerProperty('customer_id', 'Customer integer ID')->setMinimumValue(1));
+        $this->addProperty(new StringProperty('title', 'Contract title')->setMinLength(1)->setMaxLength(255));
+        $this->addProperty(new FloatProperty('value', 'Contract value')->setMinimumValue(0.01));
         $this->addProperty(
-            (new StringProperty('currency', 'ISO 4217 currency code'))->setMinLength(3)->setMaxLength(3)->setIsRequired(false)
+            new StringProperty('currency', 'ISO 4217 currency code')->setMinLength(3)->setMaxLength(3)->setIsRequired(false)
         );
         $this->addProperty(
             new EnumProperty('status', 'Contract status', ['draft', 'active', 'expired', 'terminated'])
         );
         $this->addProperty(new DateProperty('start_date', 'Contract start date'));
-        $this->addProperty((new DateProperty('end_date', 'Contract end date'))->setIsRequired(false));
-        $this->addProperty((new StringProperty('notes', 'Notes'))->setMaxLength(5000)->setIsRequired(false));
+        $this->addProperty(new DateProperty('end_date', 'Contract end date')->setIsRequired(false));
+        $this->addProperty(new StringProperty('notes', 'Notes')->setMaxLength(5000)->setIsRequired(false));
         $this->addProperty(
-            (new SimpleArrayProperty('tags', 'Free-form contract tags', SimpleArrayProperty::TYPE_STRING))
+            new SimpleArrayProperty('tags', 'Free-form contract tags', SimpleArrayItemTypeEnum::String)
                 ->setIsRequired(false)
         );
         $this->addProperty(
-            (new SimpleArrayProperty('attachment_ids', 'IDs of documents attached to the contract', SimpleArrayProperty::TYPE_INT))
+            new SimpleArrayProperty('attachment_ids', 'IDs of documents attached to the contract', SimpleArrayItemTypeEnum::Int)
                 ->setIsRequired(false)
         );
         $this->addProperty(new StringProperty('created_at', 'Created at'));
         $this->addProperty(new StringProperty('updated_at', 'Updated at'));
     }
 
-    public function excludeFromMode(string $mode): array
+    public function excludeFromMode(ResourceModeEnum $mode): array
     {
-        if ($mode === self::MODE_CREATE) {
+        if ($mode === ResourceModeEnum::Create) {
             return ['contract_uuid', 'created_at', 'updated_at'];
         }
 
-        if ($mode === self::MODE_UPDATE) {
+        if ($mode === ResourceModeEnum::Update) {
             return ['customer_id', 'contract_uuid', 'created_at', 'updated_at'];
         }
 
@@ -85,11 +87,11 @@ class ContractResource extends AbstractResource
     public function availableFilters(): array
     {
         return [
-            new IntegerFilter(new IntegerProperty('customer_id', 'Customer ID'), Operator::EQ),
-            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active', 'expired', 'terminated']), Operator::IN),
-            new StringFilter(new StringProperty('title', 'Title'), Operator::LIKE),
-            new FloatFilter((new FloatProperty('value', 'Value'))->setMinimumValue(0.01), Operator::GT, Operator::LT),
-            new DateFilter(new DateProperty('start_date', 'Start date'), Operator::GT, Operator::LT),
+            new IntegerFilter(new IntegerProperty('customer_id', 'Customer ID'), OperatorEnum::Eq),
+            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active', 'expired', 'terminated']), OperatorEnum::In),
+            new StringFilter(new StringProperty('title', 'Title'), OperatorEnum::Like),
+            new FloatFilter(new FloatProperty('value', 'Value')->setMinimumValue(0.01), OperatorEnum::Gt, OperatorEnum::Lt),
+            new DateFilter(new DateProperty('start_date', 'Start date'), OperatorEnum::Gt, OperatorEnum::Lt),
         ];
     }
 

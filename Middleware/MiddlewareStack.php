@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Middleware;
 
-use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
-use apivalk\apivalk\Router\RateLimit\RateLimitResult;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
+/**
+ * PSR-15 middleware, run in the order they were added: the first one added sees the request first and the
+ * response last.
+ */
 class MiddlewareStack
 {
-    /** @var MiddlewareInterface[] */
+    /** @var list<MiddlewareInterface> */
     private array $middlewares = [];
 
     public function add(MiddlewareInterface $middleware): void
@@ -18,26 +23,9 @@ class MiddlewareStack
         $this->middlewares[] = $middleware;
     }
 
-    public function handle(ApivalkRequestInterface $request, callable $controller): AbstractApivalkResponse
+    /** Runs the request through every middleware and then through $finalHandler. */
+    public function handle(ServerRequestInterface $request, RequestHandlerInterface $finalHandler): ResponseInterface
     {
-        $next = $controller;
-
-        foreach (array_reverse($this->middlewares) as $middleware) {
-            $next = (static fn(ApivalkRequestInterface $request) => $middleware->process($request, $controller, $next));
-        }
-
-        $response = $next($request);
-
-        if ($request->getRateLimitResult() instanceof RateLimitResult) {
-            $response->addHeaders($request->getRateLimitResult()->toHeaderArray());
-        }
-
-        $response->addHeaders(
-            [
-                'Content-Language' => $request->getLocale()->getTag(),
-            ]
-        );
-
-        return $response;
+        return new MiddlewareChain($this->middlewares, $finalHandler)->handle($request);
     }
 }

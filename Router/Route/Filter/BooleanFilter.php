@@ -8,20 +8,18 @@ use apivalk\apivalk\Documentation\Property\BooleanProperty;
 
 class BooleanFilter extends AbstractFilter
 {
-    /**
-     * @param Operator::* ...$operators
-     */
-    public function __construct(BooleanProperty $property, string ...$operators)
+    public function __construct(BooleanProperty $property, OperatorEnum ...$operators)
     {
         parent::__construct($property, ...$operators);
     }
 
-    /** @return string[] */
+    /** @return list<OperatorEnum> */
+    #[\Override]
     public static function supportedOperators(): array
     {
         return [
-            Operator::EQ,
-            Operator::NULL,
+            OperatorEnum::Eq,
+            OperatorEnum::Null,
         ];
     }
 }

@@ -6,10 +6,10 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Route\Filter;
 
 use apivalk\apivalk\Documentation\Property\BinaryProperty;
 use apivalk\apivalk\Router\Route\Filter\BinaryFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use PHPUnit\Framework\TestCase;
 
-class BinaryFilterTest extends TestCase
+final class BinaryFilterTest extends TestCase
 {
     private function property(string $name = 'field'): BinaryProperty
     {
@@ -18,22 +18,22 @@ class BinaryFilterTest extends TestCase
 
     public function testSupportedOperators(): void
     {
-        $this->assertSame([Operator::EQ, Operator::NEQ, Operator::IN, Operator::NULL], BinaryFilter::supportedOperators());
+        $this->assertSame([OperatorEnum::Eq, OperatorEnum::Neq, OperatorEnum::In, OperatorEnum::Null], BinaryFilter::supportedOperators());
     }
 
     public function testDeclaredOperatorsAreKeptInOrder(): void
     {
-        $filter = new BinaryFilter($this->property(), Operator::NEQ, Operator::EQ);
+        $filter = new BinaryFilter($this->property(), OperatorEnum::Neq, OperatorEnum::Eq);
 
-        $this->assertSame([Operator::NEQ, Operator::EQ], $filter->getAllowedOperators());
-        $this->assertSame(Operator::NEQ, $filter->getDefaultOperator());
-        $this->assertTrue($filter->allows(Operator::EQ));
+        $this->assertSame([OperatorEnum::Neq, OperatorEnum::Eq], $filter->getAllowedOperators());
+        $this->assertSame(OperatorEnum::Neq, $filter->getDefaultOperator());
+        $this->assertTrue($filter->allows(OperatorEnum::Eq));
     }
 
     public function testRejectsAnEmptyOperatorList(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('declares no operator');
+        $this->expectExceptionMessageIsOrContains('declares no operator');
 
         new BinaryFilter($this->property());
     }
@@ -41,67 +41,67 @@ class BinaryFilterTest extends TestCase
     public function testRejectsAnUnsupportedOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not supported by');
+        $this->expectExceptionMessageIsOrContains('is not supported by');
 
-        new BinaryFilter($this->property(), Operator::GT);
+        new BinaryFilter($this->property(), OperatorEnum::Gt);
     }
 
     public function testRejectsADuplicateOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('duplicate operator');
+        $this->expectExceptionMessageIsOrContains('duplicate operator');
 
-        new BinaryFilter($this->property(), Operator::EQ, Operator::EQ);
+        new BinaryFilter($this->property(), OperatorEnum::Eq, OperatorEnum::Eq);
     }
 
     public function testConditionRoundTrip(): void
     {
-        $filter = new BinaryFilter($this->property('created'), Operator::EQ);
+        $filter = new BinaryFilter($this->property('created'), OperatorEnum::Eq);
 
-        $this->assertFalse($filter->has(Operator::EQ));
-        $this->assertNull($filter->raw(Operator::EQ));
+        $this->assertFalse($filter->has(OperatorEnum::Eq));
+        $this->assertNull($filter->raw(OperatorEnum::Eq));
 
-        $filter->setCondition(Operator::EQ, '0101', '0101');
+        $filter->setCondition(OperatorEnum::Eq, '0101', '0101');
 
-        $this->assertTrue($filter->has(Operator::EQ));
+        $this->assertTrue($filter->has(OperatorEnum::Eq));
         $this->assertSame('0101', $filter->equal);
-        $this->assertSame('0101', $filter->raw(Operator::EQ));
+        $this->assertSame('0101', $filter->raw(OperatorEnum::Eq));
         $this->assertSame('created', $filter->getField());
     }
 
     public function testSetConditionRejectsAnUndeclaredOperator(): void
     {
-        $filter = new BinaryFilter($this->property(), Operator::EQ);
+        $filter = new BinaryFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not allowed on field');
+        $this->expectExceptionMessageIsOrContains('is not allowed on field');
 
-        $filter->setCondition(Operator::NEQ, '0101', '0101');
+        $filter->setCondition(OperatorEnum::Neq, '0101', '0101');
     }
 
     public function testReadingAnUndeclaredOperatorThrows(): void
     {
-        $filter = new BinaryFilter($this->property(), Operator::EQ);
+        $filter = new BinaryFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('is not declared on field');
+        $this->expectExceptionMessageIsOrContains('is not declared on field');
 
         $filter->notEqual;
     }
 
     public function testReadingAnUnknownAccessorThrows(): void
     {
-        $filter = new BinaryFilter($this->property(), Operator::EQ);
+        $filter = new BinaryFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Unknown filter accessor');
+        $this->expectExceptionMessageIsOrContains('Unknown filter accessor');
 
         $filter->nonsense;
     }
 
     public function testIssetReflectsTheDeclaredOperators(): void
     {
-        $filter = new BinaryFilter($this->property(), Operator::EQ);
+        $filter = new BinaryFilter($this->property(), OperatorEnum::Eq);
 
         $this->assertTrue(isset($filter->equal));
         $this->assertFalse(isset($filter->notEqual));
@@ -110,17 +110,17 @@ class BinaryFilterTest extends TestCase
     public function testGetPropertyKeepsTheDeclaredProperty(): void
     {
         $property = $this->property();
-        $filter = new BinaryFilter($property, Operator::EQ);
+        $filter = new BinaryFilter($property, OperatorEnum::Eq);
 
         $this->assertSame($property, $filter->getProperty());
     }
 
     public function testInIsAList(): void
     {
-        $filter = new BinaryFilter($this->property(), Operator::IN);
+        $filter = new BinaryFilter($this->property(), OperatorEnum::In);
         $this->assertSame([], $filter->in);
 
-        $filter->setCondition(Operator::IN, ['0101'], '0101');
+        $filter->setCondition(OperatorEnum::In, ['0101'], '0101');
         $this->assertSame(['0101'], $filter->in);
     }
 }

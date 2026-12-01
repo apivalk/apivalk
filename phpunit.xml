@@ -1,24 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
+         cacheDirectory=".phpunit.cache"
          colors="true"
-         verbose="true"
          beStrictAboutOutputDuringTests="true"
-         beStrictAboutTodoAnnotatedTests="true"
-         convertErrorsToExceptions="true"
-         convertNoticesToExceptions="true"
-         convertWarningsToExceptions="true"
+         failOnDeprecation="true"
+         failOnPhpunitDeprecation="true"
+         failOnNotice="true"
+         failOnWarning="true"
+         failOnRisky="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnPhpunitDeprecations="true"
          stopOnFailure="false">
     <testsuites>
         <testsuite name="Apivalk Unit Tests">
             <directory>Tests/PhpUnit</directory>
+            <!-- abstract bases named *Test.php, PHPUnit 12 warns when it meets them as test files -->
+            <exclude>Tests/PhpUnit/AbstractApiControllerTest.php</exclude>
+            <exclude>Tests/PhpUnit/AbstractRequestTest.php</exclude>
+            <exclude>Tests/PhpUnit/AbstractResponseTest.php</exclude>
         </testsuite>
         <testsuite name="Integration">
             <directory>Tests/Integration/RealWorld/Tests</directory>
         </testsuite>
     </testsuites>
-    <coverage processUncoveredFiles="true">
+    <source>
         <include>
             <directory suffix=".php">.</directory>
         </include>
@@ -26,5 +33,5 @@
             <directory>vendor</directory>
             <directory>Tests</directory>
         </exclude>
-    </coverage>
+    </source>
 </phpunit>

@@ -13,13 +13,8 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class PathsObject implements ObjectInterface
 {
-    private string $url;
-    private PathItemObject $pathItem;
-
-    public function __construct(string $url, PathItemObject $pathItem)
+    public function __construct(private readonly string $url, private readonly PathItemObject $pathItem)
     {
-        $this->url = $url;
-        $this->pathItem = $pathItem;
     }
 
     public function getPathItem(): PathItemObject
@@ -32,6 +27,7 @@ class PathsObject implements ObjectInterface
         return $this->url;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

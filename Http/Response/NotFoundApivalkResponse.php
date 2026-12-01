@@ -11,6 +11,7 @@ class NotFoundApivalkResponse extends AbstractApivalkResponse
 {
     private string $errorMessage = 'Not found';
 
+    #[\Override]
     public static function getDocumentation(): ApivalkResponseDocumentation
     {
         $responseDocumentation = new ApivalkResponseDocumentation();
@@ -21,6 +22,7 @@ class NotFoundApivalkResponse extends AbstractApivalkResponse
         return $responseDocumentation;
     }
 
+    #[\Override]
     public static function getStatusCode(): int
     {
         return self::HTTP_404_NOT_FOUND;
@@ -33,6 +35,7 @@ class NotFoundApivalkResponse extends AbstractApivalkResponse
         return $this;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

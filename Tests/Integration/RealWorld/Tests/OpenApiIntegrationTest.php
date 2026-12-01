@@ -6,7 +6,6 @@ namespace Tests\Integration\RealWorld\Tests;
 
 use apivalk\apivalk\Documentation\OpenAPI\Object\InfoObject;
 use apivalk\apivalk\Documentation\OpenAPI\OpenAPIGenerator;
-use apivalk\apivalk\Http\Method\MethodInterface;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\ApiFactory;
 use Tests\Integration\RealWorld\Bootstrap\InMemoryCache;
@@ -18,7 +17,7 @@ use Tests\Integration\RealWorld\Bootstrap\OpenApiSchemaValidator;
  * generators in isolation; this catches a change that only breaks once real routes with
  * filters, sorting, pagination, path parameters, uploads and auth are combined.
  */
-class OpenApiIntegrationTest extends TestCase
+final class OpenApiIntegrationTest extends TestCase
 {
     /** @var array<string, mixed> */
     private static array $document;
@@ -36,17 +35,14 @@ class OpenApiIntegrationTest extends TestCase
     private static array $declaredFilters = [];
 
     /** @var string[] */
-    private const OPERATION_KEYS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
+    private const array OPERATION_KEYS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
 
     /** @var string[] */
-    private const OPERATORS = ['eq', 'neq', 'in', 'gt', 'gte', 'lt', 'lte', 'like', 'contains', 'null'];
+    private const array OPERATORS = ['eq', 'neq', 'in', 'gt', 'gte', 'lt', 'lte', 'like', 'contains', 'null'];
 
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-
-        $_SERVER['REQUEST_METHOD'] = MethodInterface::METHOD_GET;
-        $_SERVER['REQUEST_URI'] = '/';
 
         $apivalk = ApiFactory::create(new InMemoryCache());
 
@@ -60,7 +56,7 @@ class OpenApiIntegrationTest extends TestCase
 
             sort($fields);
 
-            self::$declaredFilters[$route->getUrl()][strtolower($route->getMethod()->getName())] = $fields;
+            self::$declaredFilters[$route->getUrl()][strtolower($route->getMethod()->value)] = $fields;
         }
 
         $generator = new OpenAPIGenerator(

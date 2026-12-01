@@ -9,11 +9,13 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class EnumValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getValue();
         if (!\is_string($value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_A_STRING);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAString);
         }
 
         /** @var EnumProperty $property */
@@ -22,7 +24,7 @@ class EnumValidator extends AbstractValidator
         $enums = $property->getEnums();
 
         if (\count($enums) > 0 && !\in_array($value, $enums, true)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_A_VALID_ENUM_VALUE);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAValidEnumValue);
         }
 
         return new ValidatorResult(true);

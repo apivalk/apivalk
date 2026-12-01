@@ -5,7 +5,7 @@ description: "The `ApivalkResponseDocumentation` class defines the structure of 
 
 ## Purpose
 
-It provides a formal definition of the successful response (HTTP 200/201), which is used to generate the OpenAPI specification. It ensures that the consumer of your API knows exactly what fields to expect in the JSON response.
+It provides a formal definition of the body of one response class, success or error, which is used to generate the OpenAPI specification under that class's `getStatusCode()`. It ensures that the consumer of your API knows exactly what fields to expect in the JSON response.
 
 ## Key Features
 
@@ -28,7 +28,7 @@ $doc->setDescription('Returns the profile of the authenticated user');
 
 ### Pagination Envelopes
 
-Response pagination envelopes are produced automatically when your controller attaches a `PaginationResponseInterface` via `$response->setPaginationResponse(...)`. The `JsonRenderer` emits the `pagination` key and the OpenAPI generator adds the corresponding envelope schema — no flag needs to be set on the documentation.
+Response pagination envelopes are produced automatically when your controller attaches a `PaginationResponseInterface` via `$response->setPaginationResponse(...)`. The `Responder` adds the `pagination` key next to what `toArray()` returns. The OpenAPI generator adds the matching `pagination` schema to every `2xx` response of a route that declares `pagination()`. No flag needs to be set on the documentation.
 
 See [Pagination](/http/pagination) for the concrete response objects.
 

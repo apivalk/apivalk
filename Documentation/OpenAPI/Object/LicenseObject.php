@@ -13,15 +13,11 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class LicenseObject implements ObjectInterface
 {
-    private string $name;
-    private ?string $identifier;
-    private ?string $url;
-
-    public function __construct(string $name, ?string $identifier, ?string $url)
-    {
-        $this->name = $name;
-        $this->identifier = $identifier;
-        $this->url = $url;
+    public function __construct(
+        private readonly string $name,
+        private readonly ?string $identifier,
+        private readonly ?string $url
+    ) {
     }
 
     public function getName(): string
@@ -39,6 +35,7 @@ class LicenseObject implements ObjectInterface
         return $this->url;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return array_filter(

@@ -4,23 +4,17 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\Property;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
+
+/**
+ * @implements \IteratorAggregate<int, AbstractProperty>
+ */
 abstract class AbstractPropertyCollection implements \IteratorAggregate
 {
-    /** @var string */
-    public const MODE_LIST = 'list';
-    /** @var string */
-    public const MODE_UPDATE = 'update';
-    /** @var string */
-    public const MODE_VIEW = 'view';
-    /** @var string */
-    public const MODE_CREATE = 'create';
-    /** @var string */
-    public const MODE_DELETE = 'delete';
-
     /** @var AbstractProperty[] */
     private array $properties = [];
 
-    abstract public function __construct(string $mode);
+    abstract public function __construct(ResourceModeEnum $mode);
 
     public function addProperty(AbstractProperty $property): void
     {
@@ -30,6 +24,7 @@ abstract class AbstractPropertyCollection implements \IteratorAggregate
     /**
      * @return \Iterator<int, AbstractProperty>
      */
+    #[\Override]
     public function getIterator(): \Iterator
     {
         return new \ArrayIterator($this->properties);

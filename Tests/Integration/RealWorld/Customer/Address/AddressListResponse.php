@@ -9,13 +9,9 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 
 class AddressListResponse extends AbstractApivalkResponse
 {
-    /** @var array<int, array<string, mixed>> */
-    private array $addresses;
-
     /** @param array<int, array<string, mixed>> $addresses */
-    public function __construct(array $addresses)
+    public function __construct(private readonly array $addresses)
     {
-        $this->addresses = $addresses;
     }
 
     public static function getDocumentation(): ApivalkResponseDocumentation

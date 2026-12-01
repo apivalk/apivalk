@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Generator;
 
+use apivalk\apivalk\Documentation\OpenAPI\Object\ParameterObject;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Documentation\OpenAPI\Generator\OperationGenerator;
 use apivalk\apivalk\Documentation\OpenAPI\Object\OperationObject;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 use apivalk\apivalk\Security\RouteAuthorization;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use PHPUnit\Framework\TestCase;
 
 class TestResponse extends AbstractApivalkResponse
@@ -41,14 +42,13 @@ class TestResponse extends AbstractApivalkResponse
     }
 }
 
-class OperationGeneratorTest extends TestCase
+final class OperationGeneratorTest extends TestCase
 {
     private function createRouteMock(array $overrides = []): Route
     {
-        $method = $this->createMock(GetMethod::class);
-        $method->method('getName')->willReturn('GET');
+        $method = HttpMethodEnum::Get;
 
-        $route = $this->createMock(Route::class);
+        $route = $this->createStub(Route::class);
         $route->method('getMethod')->willReturn($overrides['method'] ?? $method);
         $route->method('getDescription')->willReturn($overrides['description'] ?? 'Route desc');
         $route->method('getUrl')->willReturn($overrides['url'] ?? '/test');
@@ -66,7 +66,7 @@ class OperationGeneratorTest extends TestCase
 
     private function createRequestDocMock(): ApivalkRequestDocumentation
     {
-        $requestDoc = $this->createMock(ApivalkRequestDocumentation::class);
+        $requestDoc = $this->createStub(ApivalkRequestDocumentation::class);
         $requestDoc->method('getPathProperties')->willReturn([]);
         $requestDoc->method('getQueryProperties')->willReturn([]);
         $requestDoc->method('getBodyProperties')->willReturn([]);
@@ -80,12 +80,12 @@ class OperationGeneratorTest extends TestCase
 
         $route = $this->createRouteMock([
             'sortings' => [Sort::asc('id'), Sort::desc('price')],
-            'filters' => [new StringFilter(new StringProperty('status'), Operator::EQ)],
+            'filters' => [new StringFilter(new StringProperty('status'), OperatorEnum::Eq)],
         ]);
 
         $operation = $generator->generate($route, $this->createRequestDocMock(), [TestResponse::class]);
 
-        $this->assertEquals('Route desc', $operation->getDescription());
+        $this->assertSame('Route desc', $operation->getDescription());
         $this->assertNull($operation->getSummary());
         // 200 from the controller, 405 always, 422 because the route declares sortings and filters
         $this->assertCount(3, $operation->getResponses());
@@ -105,19 +105,20 @@ class OperationGeneratorTest extends TestCase
             }
         }
 
-        $this->assertNotNull($orderByParameter, 'Expected order_by parameter to be generated.');
-        $this->assertNotNull($filterParameter, 'Expected a query parameter for the status filter.');
+        $this->assertInstanceOf(ParameterObject::class, $orderByParameter, 'Expected order_by parameter to be generated.');
+        $this->assertInstanceOf(ParameterObject::class, $filterParameter, 'Expected a query parameter for the status filter.');
 
-        $this->assertEquals('query', $orderByParameter->getIn());
-        $this->assertEquals('query', $filterParameter->getIn());
+        $this->assertSame('query', $orderByParameter->getIn());
+        $this->assertSame('query', $filterParameter->getIn());
 
-        $this->assertEquals(
-            'Comma-separated list of fields prefixed with + (asc) or - (desc)',
+        $this->assertSame(
+            'Comma-separated list of fields. A field prefixed with - sorts descending, no prefix or + sorts ascending.'
+            . ' Default: +id,-price.',
             $orderByParameter->getDescription()
         );
         $this->assertFalse($orderByParameter->isRequired());
         $this->assertEquals(
-            '^([+-](id|price))(,([+-](id|price)))*$',
+            '^\\s*[+-]?(id|price)(\\s*,\\s*[+-]?(id|price))*\\s*$',
             $orderByParameter->toArray()['schema']['pattern']
         );
 
@@ -130,12 +131,38 @@ class OperationGeneratorTest extends TestCase
         $this->assertEquals('Equals filtering on `status`.', $filterArray['description']);
     }
 
+    public function testOrderByPatternAcceptsFieldsWithAndWithoutPrefix(): void
+    {
+        $pattern = OperationGenerator::getOrderProperty(
+            Route::get('/animals')->sorting([Sort::asc('id'), Sort::desc('price')])
+        )?->getPattern();
+        $this->assertNotNull($pattern);
+
+        foreach (['id', '+id', '-id', ' id', 'id,-price', '-price, id', ' id, price'] as $orderBy) {
+            $this->assertMatchesRegularExpression($pattern, $orderBy, \sprintf('"%s" should match', $orderBy));
+        }
+
+        foreach (['', 'password', '*id', '++id', 'id,', 'id;price'] as $orderBy) {
+            $this->assertDoesNotMatchRegularExpression($pattern, $orderBy, \sprintf('"%s" should not match', $orderBy));
+        }
+    }
+
+    public function testOrderByDescriptionStatesTheRouteDefaultOrder(): void
+    {
+        $orderProperty = OperationGenerator::getOrderProperty(
+            Route::get('/animals')->sorting([Sort::desc('created_at'), Sort::asc('name')])
+        );
+
+        $this->assertInstanceOf(StringProperty::class, $orderProperty);
+        $this->assertStringEndsWith('Default: -created_at,+name.', $orderProperty->getPropertyDescription());
+    }
+
     public function testOperationGeneratorDocumentsAMultiOperatorFilterAsADeepObject(): void
     {
         $generator = new OperationGenerator();
 
         $route = $this->createRouteMock([
-            'filters' => [new StringFilter(new StringProperty('status'), Operator::EQ, Operator::NEQ)],
+            'filters' => [new StringFilter(new StringProperty('status'), OperatorEnum::Eq, OperatorEnum::Neq)],
         ]);
 
         $operation = $generator->generate($route, $this->createRequestDocMock(), [TestResponse::class]);
@@ -147,7 +174,7 @@ class OperationGeneratorTest extends TestCase
             }
         }
 
-        $this->assertNotNull($filterParameter, 'Expected a deepObject parameter for the status filter.');
+        $this->assertInstanceOf(ParameterObject::class, $filterParameter, 'Expected a deepObject parameter for the status filter.');
 
         $filterArray = $filterParameter->toArray();
         $this->assertEquals('deepObject', $filterArray['style']);
@@ -161,12 +188,23 @@ class OperationGeneratorTest extends TestCase
      * A single-operator field is flat either way, so the flag is only observable on a field
      * that would otherwise be a deepObject.
      */
+    public function testDocumentingAFilterLeavesTheFiltersPropertyAsDeclared(): void
+    {
+        $price = new IntegerProperty('price', 'Price');
+        $route = $this->createRouteMock(['filters' => [new IntegerFilter($price, OperatorEnum::Gt)]]);
+
+        $filterProperties = OperationGenerator::getFilterProperties($route);
+
+        $this->assertFalse($filterProperties[0]->isRequired(), 'a filter is an optional query parameter');
+        $this->assertTrue($price->isRequired(), 'the shared property keeps its own setting');
+    }
+
     public function testOperationGeneratorWithFlatFilters(): void
     {
         $generator = new OperationGenerator(true, true); // flatFilters=true
 
         $route = $this->createRouteMock([
-            'filters' => [new IntegerFilter(new IntegerProperty('price', 'Price'), Operator::GT, Operator::LT)],
+            'filters' => [new IntegerFilter(new IntegerProperty('price', 'Price'), OperatorEnum::Gt, OperatorEnum::Lt)],
         ]);
 
         $operation = $generator->generate($route, $this->createRequestDocMock(), [TestResponse::class]);
@@ -175,7 +213,7 @@ class OperationGeneratorTest extends TestCase
         // price (flat) + Accept-Language, no order_by since no sortings
         $this->assertCount(2, $parameters);
 
-        $names = array_map(static fn($p) => $p->getName(), $parameters);
+        $names = array_map(static fn(ParameterObject $p): string => $p->getName(), $parameters);
         $this->assertContains('price', $names);
         $this->assertNotContains('filter', $names);
 
@@ -203,7 +241,7 @@ class OperationGeneratorTest extends TestCase
 
         $operation = $generator->generate($route, $this->createRequestDocMock(), [TestResponse::class]);
 
-        $this->assertEquals('Route desc', $operation->getDescription());
+        $this->assertSame('Route desc', $operation->getDescription());
         $this->assertNull($operation->getSummary());
         // 200 from the controller plus 405; a bare route switches nothing else on
         $this->assertCount(2, $operation->getResponses());
@@ -227,10 +265,10 @@ class OperationGeneratorTest extends TestCase
             }
         }
 
-        $this->assertNotNull($acceptLanguageParam, 'Expected Accept-Language parameter to be generated.');
-        $this->assertEquals('header', $acceptLanguageParam->getIn());
+        $this->assertInstanceOf(ParameterObject::class, $acceptLanguageParam, 'Expected Accept-Language parameter to be generated.');
+        $this->assertSame('header', $acceptLanguageParam->getIn());
         $this->assertFalse($acceptLanguageParam->isRequired());
-        $this->assertStringContainsString('BCP 47', $acceptLanguageParam->getDescription());
+        $this->assertStringContainsString('BCP 47', (string) $acceptLanguageParam->getDescription());
     }
 
     public function testContentLanguageHeaderIsAlwaysPresentInResponses(): void
@@ -269,7 +307,7 @@ class OperationGeneratorTest extends TestCase
     {
         $generator = new OperationGenerator();
 
-        $rateLimit = $this->createMock(RateLimitInterface::class);
+        $rateLimit = $this->createStub(RateLimitInterface::class);
         $rateLimit->method('getWindowInSeconds')->willReturn(60);
         $rateLimit->method('getMaxAttempts')->willReturn(100);
 
@@ -294,7 +332,7 @@ class OperationGeneratorTest extends TestCase
     {
         $generator = new OperationGenerator();
 
-        $rateLimit = $this->createMock(RateLimitInterface::class);
+        $rateLimit = $this->createStub(RateLimitInterface::class);
         $rateLimit->method('getWindowInSeconds')->willReturn(120);
         $rateLimit->method('getMaxAttempts')->willReturn(50);
 
@@ -305,14 +343,31 @@ class OperationGeneratorTest extends TestCase
         $firstResponse = $operation->getResponses()[0];
         $rateLimitHeader = $firstResponse->getHeaders()['X-RateLimit-Limit'];
 
-        $this->assertStringContainsString('120 seconds', $rateLimitHeader->getDescription());
+        $this->assertStringContainsString('120 seconds', (string) $rateLimitHeader->getDescription());
+    }
+
+    public function testRetryAfterIsDocumentedInSeconds(): void
+    {
+        $rateLimit = $this->createStub(RateLimitInterface::class);
+        $rateLimit->method('getWindowInSeconds')->willReturn(60);
+        $rateLimit->method('getMaxAttempts')->willReturn(10);
+
+        $operation = new OperationGenerator()->generate(
+            $this->createRouteMock(['rateLimit' => $rateLimit]),
+            $this->createRequestDocMock(),
+            [TestResponse::class]
+        );
+
+        $description = (string)$operation->getResponses()[0]->getHeaders()['Retry-After']->getDescription();
+        $this->assertStringContainsString('Seconds', $description);
+        $this->assertStringNotContainsString('epoch', $description);
     }
 
     public function testResponseHeadersSerializeCorrectlyInToArray(): void
     {
         $generator = new OperationGenerator();
 
-        $rateLimit = $this->createMock(RateLimitInterface::class);
+        $rateLimit = $this->createStub(RateLimitInterface::class);
         $rateLimit->method('getWindowInSeconds')->willReturn(60);
         $rateLimit->method('getMaxAttempts')->willReturn(100);
 
@@ -357,7 +412,7 @@ class OperationGeneratorTest extends TestCase
 
     public function testLocaleHeadersDisabledStillIncludesRateLimitHeaders(): void
     {
-        $rateLimit = $this->createMock(RateLimitInterface::class);
+        $rateLimit = $this->createStub(RateLimitInterface::class);
         $rateLimit->method('getWindowInSeconds')->willReturn(60);
         $rateLimit->method('getMaxAttempts')->willReturn(100);
 
@@ -413,7 +468,7 @@ class OperationGeneratorTest extends TestCase
             $documentations
         );
 
-        $this->assertEquals('Route desc', $operation->getDescription());
+        $this->assertSame('Route desc', $operation->getDescription());
         $this->assertCount(2, $operation->getResponses());
     }
 
@@ -493,7 +548,7 @@ class OperationGeneratorTest extends TestCase
         $this->assertSame([405], $this->getStatusCodes($bare));
 
         $rateLimited = $generator->generateFromDocumentation(
-            $this->createRouteMock(['rateLimit' => $this->createMock(RateLimitInterface::class)]),
+            $this->createRouteMock(['rateLimit' => $this->createStub(RateLimitInterface::class)]),
             $this->createRequestDocMock(),
             []
         );

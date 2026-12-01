@@ -6,24 +6,13 @@ namespace apivalk\apivalk\Router\RateLimit;
 
 class RateLimitResult
 {
-    private int $limit;
-    private int $remaining;
-    private ?int $resetAt;
-    private string $name;
-    private int $windowSeconds;
-
     public function __construct(
-        string $name,
-        int $limit,
-        int $remaining,
-        int $windowSeconds,
-        ?int $resetAt
+        private readonly string $name,
+        private readonly int $limit,
+        private readonly int $remaining,
+        private readonly int $windowSeconds,
+        private readonly ?int $resetAt
     ) {
-        $this->name = $name;
-        $this->limit = $limit;
-        $this->remaining = $remaining;
-        $this->windowSeconds = $windowSeconds;
-        $this->resetAt = $resetAt;
     }
 
     public function getLimit(): int
@@ -31,9 +20,19 @@ class RateLimitResult
         return $this->limit;
     }
 
+    /** Requests left in the window, 0 once the limit is reached or exceeded. */
     public function getRemaining(): int
     {
-        return $this->remaining;
+        return max(0, $this->remaining);
+    }
+
+    /**
+     * Whether this request went past the limit. The request that reaches the limit is still allowed, so a limit
+     * of N lets N requests through per window.
+     */
+    public function isExceeded(): bool
+    {
+        return $this->remaining < 0;
     }
 
     public function getResetAt(): ?int
@@ -51,17 +50,24 @@ class RateLimitResult
         return $this->windowSeconds;
     }
 
-    /** @return array{X-RateLimit-Limit: int, X-RateLimit-Remaining: int, X-RateLimit-Reset: int, Retry-After?: int} */
+    /**
+     * @return array{X-RateLimit-Limit: int, X-RateLimit-Remaining: int, X-RateLimit-Reset?: int, Retry-After?: int}
+     */
     public function toHeaderArray(): array
     {
         $array = [
             'X-RateLimit-Limit' => $this->limit,
-            'X-RateLimit-Remaining' => $this->remaining,
-            'X-RateLimit-Reset' => $this->resetAt,
+            'X-RateLimit-Remaining' => $this->getRemaining(),
         ];
 
-        if ($this->getRemaining() <= 0) {
-            $array['Retry-After'] = $this->resetAt;
+        // Without a known reset time the headers would go out empty, which clients misread as 0.
+        if ($this->resetAt !== null) {
+            $array['X-RateLimit-Reset'] = $this->resetAt;
+
+            if ($this->isExceeded()) {
+                // RFC 9110 section 10.2.3: a delay in seconds, not a point in time.
+                $array['Retry-After'] = max(0, $this->resetAt - time());
+            }
         }
 
         return $array;

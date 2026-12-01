@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\Request;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
+use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\OpenAPI\Generator\OperationGenerator;
 use apivalk\apivalk\Http\Controller\Resource\AbstractCreateResourceController;
@@ -29,11 +31,11 @@ final class RequestDocumentationFactory
      */
     public static function createRequestDocumentation(
         AbstractResource $resource,
-        string $mode
+        ResourceModeEnum $mode
     ): ApivalkRequestDocumentation {
         $documentation = new ApivalkRequestDocumentation();
 
-        if ($mode === AbstractResource::MODE_CREATE || $mode === AbstractResource::MODE_UPDATE) {
+        if ($mode === ResourceModeEnum::Create || $mode === ResourceModeEnum::Update) {
             $excluded = $resource->excludeFromMode($mode);
 
             foreach ($resource->getProperties() as $property) {
@@ -41,7 +43,7 @@ final class RequestDocumentationFactory
                     continue;
                 }
 
-                if ($mode === AbstractResource::MODE_UPDATE) {
+                if ($mode === ResourceModeEnum::Update) {
                     $property = clone $property;
                     $property->setIsRequired(false);
                 }
@@ -58,8 +60,7 @@ final class RequestDocumentationFactory
      * request documentation, resource body properties, and route-derived path/query properties
      * (path params, pagination, sorting, filtering).
      *
-     * @param Route  $route
-     * @param string $controllerClass class-string<\apivalk\apivalk\Http\Controller\AbstractApivalkController>
+     * @param class-string<\apivalk\apivalk\Http\Controller\AbstractApivalkController> $controllerClass
      */
     public static function buildRuntimeDocumentation(
         Route $route,
@@ -87,8 +88,10 @@ final class RequestDocumentationFactory
         }
 
         $orderProperty = OperationGenerator::getOrderProperty($route);
-        if ($orderProperty !== null) {
-            $documentation->addQueryProperty($orderProperty);
+        if ($orderProperty instanceof StringProperty) {
+            // The pattern documents the syntax in OpenAPI. At runtime RequestValidator checks every
+            // sort field and names the bad one, so the pattern would only add a second, vaguer error.
+            $documentation->addQueryProperty($orderProperty->setPattern(null));
         }
 
         foreach (OperationGenerator::getFilterProperties($route) as $property) {
@@ -105,24 +108,24 @@ final class RequestDocumentationFactory
     /**
      * @param class-string<AbstractResourceController<AbstractResource>> $controllerClass
      */
-    public static function getModeFromController(string $controllerClass): string
+    public static function getModeFromController(string $controllerClass): ResourceModeEnum
     {
         if (\is_subclass_of($controllerClass, AbstractCreateResourceController::class)) {
-            return AbstractResource::MODE_CREATE;
+            return ResourceModeEnum::Create;
         }
         if (\is_subclass_of($controllerClass, AbstractUpdateResourceController::class)) {
-            return AbstractResource::MODE_UPDATE;
+            return ResourceModeEnum::Update;
         }
         if (\is_subclass_of($controllerClass, AbstractDeleteResourceController::class)) {
-            return AbstractResource::MODE_DELETE;
+            return ResourceModeEnum::Delete;
         }
         if (\is_subclass_of($controllerClass, AbstractViewResourceController::class)) {
-            return AbstractResource::MODE_VIEW;
+            return ResourceModeEnum::View;
         }
         if (\is_subclass_of($controllerClass, AbstractListResourceController::class)) {
-            return AbstractResource::MODE_LIST;
+            return ResourceModeEnum::List;
         }
 
-        return AbstractResource::MODE_VIEW;
+        return ResourceModeEnum::View;
     }
 }

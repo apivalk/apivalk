@@ -7,7 +7,7 @@ namespace Tests\Integration\RealWorld\Tests;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 
-class MiddlewareIntegrationTest extends TestCase
+final class MiddlewareIntegrationTest extends TestCase
 {
     use RequestTrait;
 
@@ -17,6 +17,7 @@ class MiddlewareIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', '/v1/api/customers');
         $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
     }
 
     public function testAuth_unknownToken_returns401(): void
@@ -24,6 +25,7 @@ class MiddlewareIntegrationTest extends TestCase
         // TestAuthenticator returns null for unrecognised tokens → GuestAuthIdentity → unauthenticated
         $response = $this->makeRequest('GET', '/v1/api/customers', [], [], 'completely-unknown-token-xyz');
         $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('Bearer error="invalid_token"', $response->getHeaderLine('WWW-Authenticate'));
     }
 
     public function testAuth_validToken_returns200(): void
@@ -90,7 +92,7 @@ class MiddlewareIntegrationTest extends TestCase
             'status'    => 'active',
         ], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayHasKey('errors', $data);
         $this->assertNotEmpty($data['errors']);
     }
@@ -123,6 +125,11 @@ class MiddlewareIntegrationTest extends TestCase
         // PATCH on a list-only route resolves to no matching controller → 405 Method Not Allowed
         $response = $this->makeRequest('PATCH', '/v1/api/customers', [], [], 'admin-token');
         $this->assertSame(405, $response->getStatusCode());
+
+        // The list route is query-enabled, so QUERY is accepted next to GET; POST creates.
+        $allowed = explode(', ', $response->getHeaderLine('Allow'));
+        sort($allowed);
+        $this->assertSame(['GET', 'POST', 'QUERY'], $allowed);
     }
 
     // --- RateLimitMiddleware ---
@@ -136,13 +143,17 @@ class MiddlewareIntegrationTest extends TestCase
 
     public function testRateLimit_exhaustLimit_returns429(): void
     {
-        // Each test uses a fresh InMemoryCache; list-customers allows 60 requests before blocking.
-        // The 60th request gets remaining=0 → 429.
-        $lastResponse = null;
-        for ($i = 0; $i < 60; $i++) {
-            $lastResponse = $this->makeRequest('GET', '/v1/api/customers', [], [], 'admin-token');
+        // Each test uses a fresh InMemoryCache; list-customers allows exactly 60 requests per window.
+        for ($i = 1; $i <= 60; $i++) {
+            $response = $this->makeRequest('GET', '/v1/api/customers', [], [], 'admin-token');
+            $this->assertSame(200, $response->getStatusCode(), \sprintf('request %d is within the limit', $i));
         }
-        $this->assertSame(429, $lastResponse->getStatusCode());
+        $this->assertSame('0', $response->getHeaderLine('X-RateLimit-Remaining'));
+
+        $exceeded = $this->makeRequest('GET', '/v1/api/customers', [], [], 'admin-token');
+        $this->assertSame(429, $exceeded->getStatusCode());
+        $this->assertSame('0', $exceeded->getHeaderLine('X-RateLimit-Remaining'));
+        $this->assertNotSame('', $exceeded->getHeaderLine('Retry-After'));
     }
 
     public function testRateLimit_differentPublicIpHasSeparateCounter(): void

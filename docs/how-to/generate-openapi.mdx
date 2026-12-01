@@ -81,14 +81,14 @@ Make it executable and run it:
 
 ```bash
 chmod +x bin/generate-openapi
-docker compose run --rm php74 php bin/generate-openapi
+docker compose run --rm php85 php bin/generate-openapi
 ```
 
 ## 3. Regenerate docblocks
 
-The `DocBlockGenerator` walks your controllers and rewrites request classes (and resource classes) with `@property` / `@method` annotations plus typed `Shape/` classes. Running it is identical in spirit: boot Apivalk, point at your controller directory, run.
+The `DocBlockGenerator` walks your controllers and rewrites request classes (and resource classes) with `@property` / `@method` annotations plus typed `Shape/` interfaces. Running it is identical in spirit: boot Apivalk, point at your controller directory, run.
 
-Because `DocBlockGenerator` uses its own `ClassLocator`, you can invoke it without a full bootstrap — but running it after you've loaded the router guarantees you're operating against the exact same tree the framework saw.
+`DocBlockGenerator` finds controllers with its own `ClassLocator` in the directory you pass and never reads the router, so a full bootstrap is optional. Boot anyway if your `getRoute()` or `getDocumentation()` depend on setup the bootstrap does (constants, env).
 
 ```php
 #!/usr/bin/env php
@@ -117,15 +117,15 @@ $generator->run(
 
 What you get:
 
-- For every non-resource request class: a rewritten docblock with `@method` annotations and shape classes in `…/Request/Shape/`.
+- For every non-resource request class: a rewritten docblock with `@method` annotations and shape interfaces in a `Shape/` folder next to the request class.
 - For every `AbstractResource` subclass touched by a resource controller: `@property` annotations on the resource so `$animal->name`, `$animal->status` autocomplete.
-- For every `AbstractListResourceController`: a generated (or updated) `*ListRequest` class with `@method sorting()` / `filtering()` / `paginator()` tied to typed shape interfaces.
+- For every resource controller: a generated (or updated) request class such as `AnimalListRequest` in a `Request/` folder next to the controller, with `@method path()` / `sorting()` / `filtering()` / `paginator()` tied to typed shape interfaces.
 
 Run both scripts together as a single build step:
 
 ```bash
-docker compose run --rm php74 php bin/generate-docblocks && \
-docker compose run --rm php74 php bin/generate-openapi
+docker compose run --rm php85 php bin/generate-docblocks && \
+docker compose run --rm php85 php bin/generate-openapi
 ```
 
 ## 4. Wiring into CI
@@ -133,7 +133,7 @@ docker compose run --rm php74 php bin/generate-openapi
 Two things you want to guard against:
 
 1. **Stale `openapi.json`.** If the file is committed, fail CI when regenerating produces a diff. If it isn't committed, publish it as a build artifact.
-2. **Stale docblocks.** Same pattern — `git diff --quiet` after regeneration.
+2. **Stale docblocks.** Same pattern, `git diff --quiet` after regeneration. The docblock generator prints a failing controller as `Error in controller ...` and carries on, its exit code stays `0`, so the diff check is what catches it.
 
 Sketch:
 
@@ -141,8 +141,8 @@ Sketch:
 # .github/workflows/openapi.yml
 - name: Regenerate OpenAPI + docblocks
   run: |
-    docker compose run --rm php74 php bin/generate-docblocks
-    docker compose run --rm php74 php bin/generate-openapi
+    docker compose run --rm php85 php bin/generate-docblocks
+    docker compose run --rm php85 php bin/generate-openapi
     git diff --exit-code public/openapi.json src/
 ```
 
@@ -155,9 +155,11 @@ public function __invoke(ApivalkRequestInterface $request): AbstractApivalkRespo
 {
     $json = \file_get_contents($this->rootDir . '/public/openapi.json');
 
-    return new RawJsonResponse($json); // a custom response class that emits $json verbatim
+    return new RawJsonResponse($json); // a custom response class, see below
 }
 ```
+
+The `Responder` JSON-encodes what `toArray()` returns for every response except `FileApivalkResponse`, so `RawJsonResponse::toArray()` returns `json_decode($json, true)`, not the string. Construct the response with `new` in `__invoke()`: the OpenAPI generator finds a controller's responses only that way.
 
 Or regenerate on-the-fly in a non-production environment:
 

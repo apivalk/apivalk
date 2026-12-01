@@ -26,7 +26,7 @@ abstract class AbstractApiControllerTest extends TestCase
         /** @var ApivalkRequestInterface $request */
         $request = new $requestClass();
 
-        if ($authIdentity !== null) {
+        if ($authIdentity instanceof AbstractAuthIdentity) {
             $request->setAuthIdentity($authIdentity);
         }
 
@@ -35,8 +35,10 @@ abstract class AbstractApiControllerTest extends TestCase
         return $request;
     }
 
-    public function invoke(ApivalkRequestInterface $request, AbstractApivalkController $controller): AbstractApivalkResponse
-    {
+    public function invoke(
+        ApivalkRequestInterface $request,
+        AbstractApivalkController $controller
+    ): AbstractApivalkResponse {
         return $controller($request);
     }
 

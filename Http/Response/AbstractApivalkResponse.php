@@ -98,16 +98,18 @@ abstract class AbstractApivalkResponse
     /** @var int */
     public const HTTP_505_VERSION_NOT_SUPPORTED = 505;
 
-    /** @var array */
-    private $headers = [];
+    /** @var array<string, string|bool|float|int> */
+    private array $headers = [];
     private ?PaginationResponseInterface $paginationResponse = null;
 
     abstract public static function getDocumentation(): ApivalkResponseDocumentation;
 
     abstract public static function getStatusCode(): int;
 
+    /** @return array<string, mixed> the response body before JSON encoding */
     abstract public function toArray(): array;
 
+    /** @param array<string, string|bool|float|int> $headers */
     public function setHeaders(array $headers): void
     {
         $this->headers = $headers;
@@ -121,6 +123,7 @@ abstract class AbstractApivalkResponse
         }
     }
 
+    /** @return array<string, string|bool|float|int> */
     public function getHeaders(): array
     {
         return $this->headers;
@@ -133,7 +136,7 @@ abstract class AbstractApivalkResponse
 
     public function hasPagination(): bool
     {
-        return $this->paginationResponse !== null;
+        return $this->paginationResponse instanceof PaginationResponseInterface;
     }
 
     public function getPaginationResponse(): ?PaginationResponseInterface

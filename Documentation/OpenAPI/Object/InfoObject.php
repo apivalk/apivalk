@@ -13,30 +13,15 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class InfoObject implements ObjectInterface
 {
-    private string $title;
-    private ?string $summary;
-    private ?string $description;
-    private ?string $termsOfService;
-    private ?ContactObject $contact;
-    private ?LicenseObject $license;
-    private string $version;
-
     public function __construct(
-        string $title,
-        string $version,
-        ?string $summary = null,
-        ?string $description = null,
-        ?string $termsOfService = null,
-        ?ContactObject $contact = null,
-        ?LicenseObject $license = null
+        private readonly string $title,
+        private readonly string $version,
+        private readonly ?string $summary = null,
+        private readonly ?string $description = null,
+        private readonly ?string $termsOfService = null,
+        private readonly ?ContactObject $contact = null,
+        private readonly ?LicenseObject $license = null
     ) {
-        $this->title = $title;
-        $this->version = $version;
-        $this->summary = $summary;
-        $this->description = $description;
-        $this->termsOfService = $termsOfService;
-        $this->contact = $contact;
-        $this->license = $license;
     }
 
     public function getTitle(): string
@@ -74,6 +59,7 @@ class InfoObject implements ObjectInterface
         return $this->version;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return array_filter(

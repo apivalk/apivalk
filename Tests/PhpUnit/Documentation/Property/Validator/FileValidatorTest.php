@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property\Validator;
 
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
+use Nyholm\Psr7\UploadedFile;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\FileProperty;
 use apivalk\apivalk\Documentation\Property\Validator\FileValidator;
-use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 use apivalk\apivalk\Http\Request\File\File;
 
-class FileValidatorTest extends TestCase
+final class FileValidatorTest extends TestCase
 {
     /** @var string[] */
     private array $tmpFiles = [];
@@ -38,12 +39,12 @@ class FileValidatorTest extends TestCase
     public function testFailedUpload(): void
     {
         $validator = new FileValidator(new FileProperty('file'));
-        $file = new File('invoice.pdf', 'application/pdf', '/tmp/php123', UPLOAD_ERR_PARTIAL, 0, 'file');
+        $file = new File(new UploadedFile('/tmp/php123', 0, UPLOAD_ERR_PARTIAL, 'invoice.pdf', 'application/pdf'), 'file');
 
         $result = $validator->validate($file);
 
         $this->assertFalse($result->isSuccess());
-        $this->assertSame(ValidatorResult::FILE_UPLOAD_FAILED, $result->getErrorKey());
+        $this->assertSame(ValidationErrorEnum::FileUploadFailed, $result->getError());
     }
 
     /**
@@ -52,18 +53,19 @@ class FileValidatorTest extends TestCase
     public function testPhpSizeLimitIsReportedAsASizeError(): void
     {
         $validator = new FileValidator(new FileProperty('file'));
-        $file = new File('invoice.pdf', 'application/pdf', '/tmp/php123', UPLOAD_ERR_INI_SIZE, 0, 'file');
+        $file = new File(new UploadedFile('/tmp/php123', 0, UPLOAD_ERR_INI_SIZE, 'invoice.pdf', 'application/pdf'), 'file');
 
         $result = $validator->validate($file);
 
         $this->assertFalse($result->isSuccess());
-        $this->assertSame(ValidatorResult::FILE_IS_LARGER_THAN_MAX_SIZE, $result->getErrorKey());
+        $this->assertSame(ValidationErrorEnum::FileIsLargerThanMaxSize, $result->getError());
     }
 
     public function testMaxSizeInBytes(): void
     {
         $property = new FileProperty('file');
         $property->setMaxSizeInBytes(17);
+
         $validator = new FileValidator($property);
 
         $this->assertTrue($validator->validate($this->createFile('%PDF-1.7 contents'))->isSuccess());
@@ -72,13 +74,14 @@ class FileValidatorTest extends TestCase
         $result = $validator->validate($this->createFile('%PDF-1.7 contents'));
 
         $this->assertFalse($result->isSuccess());
-        $this->assertSame(ValidatorResult::FILE_IS_LARGER_THAN_MAX_SIZE, $result->getErrorKey());
+        $this->assertSame(ValidationErrorEnum::FileIsLargerThanMaxSize, $result->getError());
     }
 
     public function testAllowedMediaTypes(): void
     {
         $property = new FileProperty('file');
         $property->setAllowedMediaTypes(['application/pdf']);
+
         $validator = new FileValidator($property);
 
         $this->assertTrue($validator->validate($this->createFile('%PDF-1.7 contents'))->isSuccess());
@@ -86,7 +89,7 @@ class FileValidatorTest extends TestCase
         $result = $validator->validate($this->createFile('plain text contents'));
 
         $this->assertFalse($result->isSuccess());
-        $this->assertSame(ValidatorResult::FILE_MEDIA_TYPE_IS_NOT_ALLOWED, $result->getErrorKey());
+        $this->assertSame(ValidationErrorEnum::FileMediaTypeIsNotAllowed, $result->getError());
     }
 
     /**
@@ -96,13 +99,14 @@ class FileValidatorTest extends TestCase
     {
         $property = new FileProperty('file');
         $property->setAllowedMediaTypes(['application/pdf']);
+
         $validator = new FileValidator($property);
 
         $file = $this->createFile('plain text contents', 'application/pdf');
         $result = $validator->validate($file);
 
         $this->assertFalse($result->isSuccess());
-        $this->assertSame(ValidatorResult::FILE_MEDIA_TYPE_IS_NOT_ALLOWED, $result->getErrorKey());
+        $this->assertSame(ValidationErrorEnum::FileMediaTypeIsNotAllowed, $result->getError());
     }
 
     private function createFile(string $contents, string $clientType = 'application/pdf'): File
@@ -112,6 +116,6 @@ class FileValidatorTest extends TestCase
 
         $this->tmpFiles[] = $tmpFile;
 
-        return new File('invoice.pdf', $clientType, $tmpFile, UPLOAD_ERR_OK, \strlen($contents), 'file');
+        return new File(new UploadedFile($tmpFile, \strlen($contents), UPLOAD_ERR_OK, 'invoice.pdf', $clientType), 'file');
     }
 }

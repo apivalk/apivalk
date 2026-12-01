@@ -9,11 +9,13 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class FloatValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getValue();
         if (!is_numeric($value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_NUMERIC);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotNumeric);
         }
 
         $value = (float) $value;
@@ -30,7 +32,7 @@ class FloatValidator extends AbstractValidator
                 : $value >= $minimumValue;
 
             if (!$minimumValidation) {
-                return new ValidatorResult(false, ValidatorResult::VALUE_IS_LOWER_THAN_MINIMUM);
+                return new ValidatorResult(false, ValidationErrorEnum::ValueIsLowerThanMinimum);
             }
         }
 
@@ -40,7 +42,7 @@ class FloatValidator extends AbstractValidator
                 : $value <= $maximumValue;
 
             if (!$maximumValidation) {
-                return new ValidatorResult(false, ValidatorResult::VALUE_IS_HIGHER_THAN_MAXIMUM);
+                return new ValidatorResult(false, ValidationErrorEnum::ValueIsHigherThanMaximum);
             }
         }
 

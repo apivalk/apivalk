@@ -6,17 +6,15 @@ namespace apivalk\apivalk\Http\Request\Parameter;
 
 class Parameter
 {
-    private string $name;
-    /** @var string|int|float|bool|array|\DateTime|null */
-    private $value;
-    /** @var string|int|float|bool|array|null */
-    private $rawValue;
-
-    public function __construct(string $name, $value, $rawValue)
-    {
-        $this->name = $name;
-        $this->value = $value;
-        $this->rawValue = $rawValue;
+    /**
+     * @param mixed[]|bool|\DateTimeInterface|float|int|string|null $value
+     * @param mixed[]|bool|float|int|string|null $rawValue
+     */
+    public function __construct(
+        private readonly string $name,
+        private array|bool|\DateTimeInterface|float|int|string|null $value,
+        private array|bool|float|int|string|null $rawValue
+    ) {
     }
 
     public function getName(): string
@@ -24,22 +22,26 @@ class Parameter
         return $this->name;
     }
 
-    public function getValue()
+    /** @return mixed[]|bool|\DateTimeInterface|float|int|string|null */
+    public function getValue(): array|bool|\DateTimeInterface|float|int|string|null
     {
         return $this->value;
     }
 
-    public function setValue($value): void
+    /** @param mixed[]|bool|\DateTimeInterface|float|int|string|null $value */
+    public function setValue(array|bool|\DateTimeInterface|float|int|string|null $value): void
     {
         $this->value = $value;
     }
 
-    public function getRawValue()
+    /** @return mixed[]|bool|float|int|string|null */
+    public function getRawValue(): array|bool|float|int|string|null
     {
         return $this->rawValue;
     }
     
-    public function setRawValue($rawValue): void
+    /** @param mixed[]|bool|float|int|string|null $rawValue */
+    public function setRawValue(array|bool|float|int|string|null $rawValue): void
     {
         $this->rawValue = $rawValue;
     }

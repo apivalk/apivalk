@@ -4,27 +4,25 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Router;
 
-use apivalk\apivalk\Apivalk;
 use apivalk\apivalk\Cache\CacheInterface;
-use apivalk\apivalk\Http\Controller\ApivalkControllerFactory;
-use apivalk\apivalk\Http\Controller\ApivalkControllerFactoryInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
-use apivalk\apivalk\Middleware\MiddlewareStack;
+use apivalk\apivalk\Http\Response\MethodNotAllowedApivalkResponse;
+use apivalk\apivalk\Http\Response\NotFoundApivalkResponse;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\RouteCacheFactory;
 use apivalk\apivalk\Util\ClassLocator;
+use Psr\Http\Message\ServerRequestInterface;
 
 abstract class AbstractRouter
 {
-    private ApivalkControllerFactoryInterface $controllerFactory;
-    private ClassLocator $classLocator;
-    private CacheInterface $cache;
-    private ?Apivalk $apivalk = null;
-
     public const CACHE_INDEX_KEY = 'apivalk.router.index';
     public const CACHE_ROUTE_KEY = 'apivalk.router.route';
 
-    abstract public function dispatch(MiddlewareStack $middlewareStack): AbstractApivalkResponse;
+    /**
+     * The route and controller for the request's method and path, or the 404 or 405 to answer with.
+     */
+    abstract public function match(
+        ServerRequestInterface $serverRequest
+    ): RouteMatch|NotFoundApivalkResponse|MethodNotAllowedApivalkResponse;
 
     /**
      * @return array<int, array{route: Route, controllerClass: string}>
@@ -32,18 +30,19 @@ abstract class AbstractRouter
     abstract public function getRoutes(): array;
 
     public function __construct(
-        ClassLocator $classLocator,
-        CacheInterface $routerCache,
-        ?ApivalkControllerFactoryInterface $controllerFactory = null
+        private readonly ClassLocator $classLocator,
+        private readonly CacheInterface $cache
     ) {
-        $this->classLocator = $classLocator;
+        // PHP drops a surplus argument silently, so the 3.x controller factory argument would just vanish.
+        if (\func_num_args() > 2) {
+            throw new \ArgumentCountError(\sprintf(
+                '%s takes no controller factory since apivalk 4.0, '
+                . 'pass it to ApivalkConfiguration::setControllerFactory()',
+                static::class
+            ));
+        }
 
-        $controllerFactory ??= new ApivalkControllerFactory();
-
-        $this->controllerFactory = $controllerFactory;
-        $this->cache = $routerCache;
-
-        (new RouteCacheFactory($this))->build();
+        new RouteCacheFactory($this)->build();
     }
 
     public function getCache(): CacheInterface
@@ -56,18 +55,4 @@ abstract class AbstractRouter
         return $this->classLocator;
     }
 
-    public function getControllerFactory(): ApivalkControllerFactoryInterface
-    {
-        return $this->controllerFactory;
-    }
-
-    public function setApivalk(Apivalk $apivalk): void
-    {
-        $this->apivalk = $apivalk;
-    }
-
-    public function getApivalk(): Apivalk
-    {
-        return $this->apivalk;
-    }
 }

@@ -4,45 +4,44 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Router;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
-use apivalk\apivalk\Http\Method\GetMethod;
-use apivalk\apivalk\Http\Method\PostMethod;
 use apivalk\apivalk\Router\RateLimit\IpRateLimit;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\RouteJsonSerializer;
 use apivalk\apivalk\Security\RouteAuthorization;
 use PHPUnit\Framework\TestCase;
 
-class RouteTest extends TestCase
+final class RouteTest extends TestCase
 {
     public function testGetters(): void
     {
-        $method = new GetMethod();
+        $method = HttpMethodEnum::Get;
         $tag = new TagObject('user');
         $security = new RouteAuthorization('Bearer');
 
         $route = new Route('/users', $method, 'Description', null, [$tag], $security);
 
-        $this->assertEquals('/users', $route->getUrl());
+        $this->assertSame('/users', $route->getUrl());
         $this->assertSame($method, $route->getMethod());
-        $this->assertEquals('Description', $route->getDescription());
+        $this->assertSame('Description', $route->getDescription());
         $this->assertEquals([$tag], $route->getTags());
         $this->assertSame($security, $route->getRouteAuthorization());
     }
 
     public function testFluentBuilderApi(): void
     {
-        $getRoute = new Route('/users', new GetMethod(), 'Description', 's');
+        $getRoute = new Route('/users', HttpMethodEnum::Get, 'Description', 's');
         $this->assertEquals($getRoute, Route::get('/users')->summary('s')->description('Description'));
 
-        $getRoute = new Route('/users', new GetMethod());
+        $getRoute = new Route('/users', HttpMethodEnum::Get);
         $this->assertEquals($getRoute, Route::get('/users'));
 
         $postRoute = new Route(
             '/cr/{d}',
-            new PostMethod(),
+            HttpMethodEnum::Post,
             'Nice',
             null,
             [new TagObject('abc')],
@@ -98,7 +97,7 @@ class RouteTest extends TestCase
 
     public function testJsonSerialization(): void
     {
-        $method = new GetMethod();
+        $method = HttpMethodEnum::Get;
         $tag = new TagObject('user', 'User tag');
         $security = new RouteAuthorization('Bearer', ['read']);
 
@@ -109,13 +108,13 @@ class RouteTest extends TestCase
 
         $newRoute = RouteJsonSerializer::deserialize($json);
 
-        $this->assertEquals('/users', $newRoute->getUrl());
-        $this->assertEquals('GET', $newRoute->getMethod()->getName());
-        $this->assertEquals('Desc', $newRoute->getDescription());
+        $this->assertSame('/users', $newRoute->getUrl());
+        $this->assertSame('GET', $newRoute->getMethod()->value);
+        $this->assertSame('Desc', $newRoute->getDescription());
         $this->assertCount(1, $newRoute->getTags());
         $this->assertEquals('user', $newRoute->getTags()[0]->getName());
         $this->assertInstanceOf(RouteAuthorization::class, $newRoute->getRouteAuthorization());
-        $this->assertEquals('Bearer', $newRoute->getRouteAuthorization()->getSecuritySchemeName());
+        $this->assertSame('Bearer', $newRoute->getRouteAuthorization()->getSecuritySchemeName());
         $this->assertEquals('read', $newRoute->getRouteAuthorization()->getRequiredScopes()[0]);
     }
 }

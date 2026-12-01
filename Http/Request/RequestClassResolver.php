@@ -18,9 +18,10 @@ final class RequestClassResolver
      *
      * @return class-string<ApivalkRequestInterface>
      */
+    #[\NoDiscard]
     public static function resolve(string $controllerClass): string
     {
-        $parameters = (new \ReflectionMethod($controllerClass, '__invoke'))->getParameters();
+        $parameters = new \ReflectionMethod($controllerClass, '__invoke')->getParameters();
 
         if ($parameters === []) {
             throw new \LogicException(\sprintf(
@@ -60,7 +61,7 @@ final class RequestClassResolver
 
         // An interface or abstract parameter names nothing to instantiate. Everything such a
         // request carries then comes from the route, which is exactly what ResourceRequest is.
-        if (!(new \ReflectionClass($requestClass))->isInstantiable()) {
+        if (!new \ReflectionClass($requestClass)->isInstantiable()) {
             return ResourceRequest::class;
         }
 

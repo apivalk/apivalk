@@ -33,6 +33,8 @@ Resolve the response language in this order:
 
 If the requested language is not supported, the API must fall back to English and continue processing.
 
+Apivalk falls back to the default locale of the `LocalizationConfiguration`, which is `en` unless you pass another one. Only locales added with `addSupportedLocale()` are matched from the header.
+
 ### Response language declaration
 
 Return the resolved language via Content-Language.

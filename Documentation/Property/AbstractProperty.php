@@ -9,8 +9,6 @@ use apivalk\apivalk\Documentation\Property\Validator\ValidatorFactory;
 
 abstract class AbstractProperty
 {
-    private string $propertyName;
-    private string $propertyDescription;
     private bool $isRequired = true;
     private ?string $example = null;
     /** @var array<string, AbstractValidator> */
@@ -26,14 +24,13 @@ abstract class AbstractProperty
      */
     abstract public function getPhpType(): string;
 
+    /** @return array<string, mixed> the property's OpenAPI schema */
     abstract public function getDocumentationArray(): array;
 
     public function __construct(
-        string $propertyName,
-        string $propertyDescription = ''
+        private readonly string $propertyName,
+        private readonly string $propertyDescription = ''
     ) {
-        $this->propertyName = $propertyName;
-        $this->propertyDescription = $propertyDescription;
     }
 
     final public function getPropertyName(): string
@@ -72,7 +69,7 @@ abstract class AbstractProperty
 
     final public function addValidator(AbstractValidator $validator): self
     {
-        $this->validators[\get_class($validator)] = $validator;
+        $this->validators[$validator::class] = $validator;
 
         return $this;
     }

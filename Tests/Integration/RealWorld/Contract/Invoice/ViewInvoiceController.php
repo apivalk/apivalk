@@ -15,17 +15,17 @@ use apivalk\apivalk\Security\RouteAuthorization;
 
 class ViewInvoiceController extends AbstractViewResourceController
 {
-    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
-    private const NOT_FOUND_UUID = '00000000-0000-4000-8000-000000000001';
+    private const string UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+    private const string NOT_FOUND_UUID = '00000000-0000-4000-8000-000000000001';
 
     protected static function buildRoute(): Route
     {
         return Route::get('/v1/api/contracts/{contract_uuid}/invoices/{invoice_uuid}')
             ->pathProperty(
-                (new StringProperty('contract_uuid', 'Contract UUID v4'))->setPattern(self::UUID_PATTERN)
+                new StringProperty('contract_uuid', 'Contract UUID v4')->setPattern(self::UUID_PATTERN)
             )
             ->pathProperty(
-                (new StringProperty('invoice_uuid', 'Invoice UUID v4'))->setPattern(self::UUID_PATTERN)
+                new StringProperty('invoice_uuid', 'Invoice UUID v4')->setPattern(self::UUID_PATTERN)
             )
             ->routeAuthorization(new RouteAuthorization('bearer', ['api:contracts:invoices'], ['api:contracts:invoices:read']));
     }
