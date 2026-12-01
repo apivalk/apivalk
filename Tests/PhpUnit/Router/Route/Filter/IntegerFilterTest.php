@@ -6,10 +6,10 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Route\Filter;
 
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use PHPUnit\Framework\TestCase;
 
-class IntegerFilterTest extends TestCase
+final class IntegerFilterTest extends TestCase
 {
     private function property(string $name = 'field'): IntegerProperty
     {
@@ -18,22 +18,22 @@ class IntegerFilterTest extends TestCase
 
     public function testSupportedOperators(): void
     {
-        $this->assertSame([Operator::EQ, Operator::NEQ, Operator::IN, Operator::GT, Operator::GTE, Operator::LT, Operator::LTE, Operator::NULL], IntegerFilter::supportedOperators());
+        $this->assertSame([OperatorEnum::Eq, OperatorEnum::Neq, OperatorEnum::In, OperatorEnum::Gt, OperatorEnum::Gte, OperatorEnum::Lt, OperatorEnum::Lte, OperatorEnum::Null], IntegerFilter::supportedOperators());
     }
 
     public function testDeclaredOperatorsAreKeptInOrder(): void
     {
-        $filter = new IntegerFilter($this->property(), Operator::NEQ, Operator::EQ);
+        $filter = new IntegerFilter($this->property(), OperatorEnum::Neq, OperatorEnum::Eq);
 
-        $this->assertSame([Operator::NEQ, Operator::EQ], $filter->getAllowedOperators());
-        $this->assertSame(Operator::NEQ, $filter->getDefaultOperator());
-        $this->assertTrue($filter->allows(Operator::EQ));
+        $this->assertSame([OperatorEnum::Neq, OperatorEnum::Eq], $filter->getAllowedOperators());
+        $this->assertSame(OperatorEnum::Neq, $filter->getDefaultOperator());
+        $this->assertTrue($filter->allows(OperatorEnum::Eq));
     }
 
     public function testRejectsAnEmptyOperatorList(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('declares no operator');
+        $this->expectExceptionMessageIsOrContains('declares no operator');
 
         new IntegerFilter($this->property());
     }
@@ -41,67 +41,67 @@ class IntegerFilterTest extends TestCase
     public function testRejectsAnUnsupportedOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not supported by');
+        $this->expectExceptionMessageIsOrContains('is not supported by');
 
-        new IntegerFilter($this->property(), Operator::LIKE);
+        new IntegerFilter($this->property(), OperatorEnum::Like);
     }
 
     public function testRejectsADuplicateOperator(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('duplicate operator');
+        $this->expectExceptionMessageIsOrContains('duplicate operator');
 
-        new IntegerFilter($this->property(), Operator::EQ, Operator::EQ);
+        new IntegerFilter($this->property(), OperatorEnum::Eq, OperatorEnum::Eq);
     }
 
     public function testConditionRoundTrip(): void
     {
-        $filter = new IntegerFilter($this->property('created'), Operator::EQ);
+        $filter = new IntegerFilter($this->property('created'), OperatorEnum::Eq);
 
-        $this->assertFalse($filter->has(Operator::EQ));
-        $this->assertNull($filter->raw(Operator::EQ));
+        $this->assertFalse($filter->has(OperatorEnum::Eq));
+        $this->assertNull($filter->raw(OperatorEnum::Eq));
 
-        $filter->setCondition(Operator::EQ, 42, '42');
+        $filter->setCondition(OperatorEnum::Eq, 42, '42');
 
-        $this->assertTrue($filter->has(Operator::EQ));
+        $this->assertTrue($filter->has(OperatorEnum::Eq));
         $this->assertSame(42, $filter->equal);
-        $this->assertSame('42', $filter->raw(Operator::EQ));
+        $this->assertSame('42', $filter->raw(OperatorEnum::Eq));
         $this->assertSame('created', $filter->getField());
     }
 
     public function testSetConditionRejectsAnUndeclaredOperator(): void
     {
-        $filter = new IntegerFilter($this->property(), Operator::EQ);
+        $filter = new IntegerFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not allowed on field');
+        $this->expectExceptionMessageIsOrContains('is not allowed on field');
 
-        $filter->setCondition(Operator::NEQ, 42, '42');
+        $filter->setCondition(OperatorEnum::Neq, 42, '42');
     }
 
     public function testReadingAnUndeclaredOperatorThrows(): void
     {
-        $filter = new IntegerFilter($this->property(), Operator::EQ);
+        $filter = new IntegerFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('is not declared on field');
+        $this->expectExceptionMessageIsOrContains('is not declared on field');
 
         $filter->notEqual;
     }
 
     public function testReadingAnUnknownAccessorThrows(): void
     {
-        $filter = new IntegerFilter($this->property(), Operator::EQ);
+        $filter = new IntegerFilter($this->property(), OperatorEnum::Eq);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Unknown filter accessor');
+        $this->expectExceptionMessageIsOrContains('Unknown filter accessor');
 
         $filter->nonsense;
     }
 
     public function testIssetReflectsTheDeclaredOperators(): void
     {
-        $filter = new IntegerFilter($this->property(), Operator::EQ);
+        $filter = new IntegerFilter($this->property(), OperatorEnum::Eq);
 
         $this->assertTrue(isset($filter->equal));
         $this->assertFalse(isset($filter->notEqual));
@@ -110,17 +110,17 @@ class IntegerFilterTest extends TestCase
     public function testGetPropertyKeepsTheDeclaredProperty(): void
     {
         $property = $this->property();
-        $filter = new IntegerFilter($property, Operator::EQ);
+        $filter = new IntegerFilter($property, OperatorEnum::Eq);
 
         $this->assertSame($property, $filter->getProperty());
     }
 
     public function testInIsAList(): void
     {
-        $filter = new IntegerFilter($this->property(), Operator::IN);
+        $filter = new IntegerFilter($this->property(), OperatorEnum::In);
         $this->assertSame([], $filter->in);
 
-        $filter->setCondition(Operator::IN, [42], '42');
+        $filter->setCondition(OperatorEnum::In, [42], '42');
         $this->assertSame([42], $filter->in);
     }
 }

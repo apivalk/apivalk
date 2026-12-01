@@ -8,11 +8,28 @@ description: "The `RequestValidationMiddleware` is a core component of Apivalk's
 The middleware intercepts the request before it reaches the controller and performs the following steps:
 
 1. **Extract Runtime Documentation**: It retrieves the **merged** documentation from `$request->getRuntimeDocumentation()` — the developer-declared properties plus route-derived metadata (filters, pagination params, available sort fields).
-2. **Property Validation**: It iterates Body, Query, and Path properties and checks each corresponding value in the `ParameterBag` — running all validators attached to the property (`StringValidator`, `IntegerValidator`, `EnumValidator`, ...).
+2. **Property Validation**: It iterates Body, Query, and Path properties and checks each corresponding value in the `ParameterBag`, running all validators attached to the property (`StringValidator`, `IntegerValidator`, `EnumValidator`, ...). Uploaded files are checked against their `FileProperty` (upload error, size, media type). Headers are not validated.
 3. **Required Field Check**: If a property is marked `required` but missing, a validation error is recorded.
-4. **Filter Validation**: Each filter in `$request->filtering()` is validated against its underlying property (required / type / custom validators).
-5. **Sort Field Validation**: Each `Sort` in `$request->sorting()` must correspond to a field declared on the route via `Route::sorting([...])`. Unknown fields sent via `?order_by=...` produce a validation error (key `order_by`, message `Invalid sort field "X"`). Routes without declared sortings skip this check.
+4. **Filter Validation**: Each filter the client sent is validated against its underlying property (type / custom validators) and its operators. Filters are optional, a filter that was not sent is never an error.
+5. **Sort Field Validation**: Each `Sort` in `$request->sorting()` must correspond to a field declared on the route via `Route::sorting([...])`. Each unknown field sent via `?order_by=...` produces a validation error with the key `sort_field_is_not_allowed` on the parameter `order_by[X]`. On a route without declared sortings every requested field is unknown.
 6. **Error Collection**: All errors are collected into `ValidationErrorObject[]`.
+
+The checks live in `RequestValidator`; the middleware only turns its result into a `422` or hands the request on. Neither keeps anything between requests, so one instance serves every request of a long-running worker.
+
+### Validating without the middleware
+
+Call `RequestValidator` directly when a request has to be validated outside the middleware stack. It returns the same errors the middleware would send, and an empty list for a valid request:
+
+```php
+use apivalk\apivalk\Http\Request\Validation\RequestValidator;
+use apivalk\apivalk\Http\Response\BadValidationApivalkResponse;
+
+$errors = new RequestValidator($translator)->validate($request);
+
+if ($errors !== []) {
+    return new BadValidationApivalkResponse($errors);
+}
+```
 
 ## Automatic Response
 
@@ -22,16 +39,16 @@ If one or more validation errors are found, the middleware **short-circuits** th
 
 ```json
 {
-    "status": "error",
-    "message": "Validation failed",
     "errors": [
         {
-            "property": "email",
-            "message": "Value is not a valid email address"
+            "parameter": "name",
+            "message": "This field is required.",
+            "key": "field_is_required"
         },
         {
-            "property": "age",
-            "message": "Field is required"
+            "parameter": "age",
+            "message": "This value is lower than the minimum allowed value.",
+            "key": "value_is_lower_than_minimum"
         }
     ]
 }
@@ -50,16 +67,17 @@ Enable the middleware in your configuration:
 ```php
 use apivalk\apivalk\Middleware\RequestValidationMiddleware;
 
-$configuration->addMiddleware(new RequestValidationMiddleware());
+$configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 ```
 
 ## Translate Validation Messages
 
 Validation messages are English. To translate them, pass a `ValidationMessageTranslatorInterface` to the middleware. It receives the `ValidatorResult` and the request locale, and returns the text to send. The error key and the parameter stay unchanged.
 
-The error key is usually one of the `ValidatorResult` constants. For an unknown sort field it is free text (`Invalid sort field "X"`), so return `getLocalizedErrorMessage()` for every key you do not translate.
+`getError()` returns a `ValidationErrorEnum` case for apivalk's own errors, so a `match` covers them with autocompletion. Custom validators report a plain string instead, so keep a `default` arm that returns `getLocalizedErrorMessage()`. `getErrorKey()` is the key as the client receives it.
 
 ```php
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
 use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 use apivalk\apivalk\Http\i18n\Locale;
 use apivalk\apivalk\Http\i18n\ValidationMessageTranslatorInterface;
@@ -68,13 +86,17 @@ use apivalk\apivalk\Middleware\RequestValidationMiddleware;
 $translator = new class implements ValidationMessageTranslatorInterface {
     public function translate(ValidatorResult $validatorResult, Locale $locale): string
     {
-        if ($locale->getLanguage() === 'de' && $validatorResult->getErrorKey() === ValidatorResult::FIELD_IS_REQUIRED) {
-            return 'Dieses Feld ist erforderlich.';
+        if ($locale->getLanguage() !== 'de') {
+            return $validatorResult->getLocalizedErrorMessage();
         }
 
-        return $validatorResult->getLocalizedErrorMessage();
+        return match ($validatorResult->getError()) {
+            ValidationErrorEnum::FieldIsRequired => 'Dieses Feld ist erforderlich.',
+            ValidationErrorEnum::ValueIsNotNumeric => 'Dieser Wert ist keine Zahl.',
+            default => $validatorResult->getLocalizedErrorMessage(),
+        };
     }
 };
 
-$configuration->addMiddleware(new RequestValidationMiddleware($translator));
+$configuration->getMiddlewareStack()->add(new RequestValidationMiddleware($translator));
 ```

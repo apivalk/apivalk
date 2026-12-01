@@ -24,7 +24,7 @@ Route::get('/api/v1/animals')
     ->pagination(Pagination::cursor()->setMaxLimit(50));
 ```
 
-`setMaxLimit()` caps what a client can request; the default max is `100`. `RequestValidationMiddleware` rejects `limit` values above that with `422`.
+`setMaxLimit()` caps what a client can request; the default max is `100`. `RequestValidationMiddleware` rejects `limit` values above that with `422`. Without `limit` the paginator uses `50`, or the max limit when that is lower. `page` defaults to `1`, `offset` to `0` and `cursor` to `null`.
 
 ### When to pick which
 
@@ -121,7 +121,7 @@ Exact keys depend on the strategy — `limit` / `offset` / `total` for offset, `
 
 ## Inside a resource
 
-`AbstractListResourceController::pagination()` is the hook:
+Pagination goes on the route that `buildRoute()` returns, like on any other route:
 
 ```php
 /**
@@ -134,12 +134,16 @@ final class ListAnimalController extends AbstractListResourceController
         return AnimalResource::class;
     }
 
-    public static function pagination(): ?Pagination
+    protected static function buildRoute(): Route
     {
-        return Pagination::page()->setMaxLimit(50);
+        return Route::get('/api/v1/animals')->pagination(Pagination::page()->setMaxLimit(50));
     }
 
-    // __invoke() reads $request->paginator() as normal
+    public function __invoke(ResourceRequest $request): AbstractApivalkResponse
+    {
+        $paginator = $request->paginator();
+        // ...
+    }
 }
 ```
 

@@ -6,47 +6,37 @@ namespace apivalk\apivalk\Security\AuthIdentity;
 
 class JwtAuthIdentity extends AbstractAuthIdentity
 {
-    private ?string $username;
-    private ?string $email;
-    private ?string $sub;
-    /** @var string[] */
-    private array $scopes;
-    /** @var string[] */
-    private array $permissions;
-
     /**
      * @param string[] $scopes
      * @param string[] $permissions
      * @param string[] $aud
      */
     public function __construct(
-        ?string $username,
-        ?string $email,
-        ?string $sub,
-        array $scopes,
-        array $permissions,
+        private readonly ?string $username,
+        private readonly ?string $email,
+        private readonly ?string $sub,
+        private readonly array $scopes,
+        private readonly array $permissions,
         array $aud = []
     ) {
-        $this->scopes = $scopes;
-        $this->permissions = $permissions;
-        $this->username = $username;
-        $this->email = $email;
-        $this->sub = $sub;
         $this->aud = $aud;
     }
 
     /** @return string[] */
+    #[\Override]
     public function getScopes(): array
     {
         return $this->scopes;
     }
 
     /** @return string[] */
+    #[\Override]
     public function getPermissions(): array
     {
         return $this->permissions;
     }
 
+    #[\Override]
     public function isAuthenticated(): bool
     {
         return true;

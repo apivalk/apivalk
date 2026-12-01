@@ -15,18 +15,18 @@ It allows you to specify exactly what data your endpoint expects, where it shoul
 
 Apivalk distinguishes between two forms of request documentation:
 
-- **Base documentation** — returned by the static `AbstractApivalkRequest::getDocumentation()`. Describes the request's own body/query/path properties as declared by the developer.
-- **Runtime documentation** — available on the request instance via `$request->getRuntimeDocumentation()`. This is the base documentation merged with route-derived metadata (pagination query parameters, filter fields, `order_by`, available sort fields). The `RequestValidationMiddleware` validates against this merged documentation.
+- **Base documentation**: returned by the static `AbstractApivalkRequest::getDocumentation()`. Describes the request's own body/query/path properties as declared by the developer.
+- **Runtime documentation**: available on the request instance via `$request->getRuntimeDocumentation()`. This is the base documentation merged with route-derived metadata (path properties declared with `Route::pathProperty()`, pagination query parameters, filter fields, `order_by`, available sort fields). The `RequestValidationMiddleware` validates against this merged documentation.
 
 You normally only define the **base** documentation. The framework builds the runtime view for you via `RequestDocumentationFactory::buildRuntimeDocumentation()`.
 
 ## Structure
 
-The class separates properties into three distinct bags:
+The class separates properties into four distinct bags:
 
 ### 1. Body Properties
 
-Used for data sent in the request body (JSON, XML, or Form Data).
+Used for data sent in the request body: a JSON body or form fields. When both carry the same key, the form field wins.
 
 ```php
 $doc->addBodyProperty(new StringProperty('username', 'The unique username'));
@@ -48,6 +48,16 @@ Used for data embedded in the URL path (e.g., `/users/{id}`).
 $doc->addPathProperty(new IntegerProperty('id', 'The unique identifier of the resource'));
 ```
 
+### 4. File Properties
+
+Used for files uploaded as `multipart/form-data`. They land in the request's file bag, not in the body. See [`FileProperty`](/documentation/property#fileproperty).
+
+```php
+$doc->addFileProperty(new FileProperty('document', 'The document to archive'));
+```
+
+Every property is required unless you call `setIsRequired(false)` on it.
+
 ## Route-Derived Properties
 
 You do **not** need to manually add pagination, sorting, or filter query parameters. When a route declares `pagination()`, `sorting()`, or `filtering()`, the framework automatically injects the corresponding properties into the runtime documentation — and they are automatically exposed in your OpenAPI spec.
@@ -60,7 +70,7 @@ public static function getDocumentation(): ApivalkRequestDocumentation
     $doc = new ApivalkRequestDocumentation();
 
     $doc->addPathProperty(new StringProperty('slug', 'Post slug'));
-    $doc->addQueryProperty(new BooleanProperty('include_comments', 'Whether to include comments'));
+    $doc->addQueryProperty(new BooleanProperty('include_comments', 'Whether to include comments', false));
     $doc->addBodyProperty(new StringProperty('title', 'Updated title'));
 
     return $doc;

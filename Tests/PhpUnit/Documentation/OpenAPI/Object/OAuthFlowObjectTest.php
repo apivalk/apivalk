@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\OAuthFlowObject;
 
-class OAuthFlowObjectTest extends TestCase
+final class OAuthFlowObjectTest extends TestCase
 {
     public function testToArray(): void
     {
@@ -26,9 +26,9 @@ class OAuthFlowObjectTest extends TestCase
         ];
 
         $this->assertEquals($expected, $flow->toArray());
-        $this->assertEquals('https://example.com/auth', $flow->getAuthorizationUrl());
-        $this->assertEquals('https://example.com/token', $flow->getTokenUrl());
-        $this->assertEquals('https://example.com/refresh', $flow->getRefreshUrl());
+        $this->assertSame('https://example.com/auth', $flow->getAuthorizationUrl());
+        $this->assertSame('https://example.com/token', $flow->getTokenUrl());
+        $this->assertSame('https://example.com/refresh', $flow->getRefreshUrl());
         $this->assertEquals(['read' => 'Read access'], $flow->getScopes());
     }
 

@@ -4,36 +4,42 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Request\Parameter;
 
+use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
+use apivalk\apivalk\Router\Route\Filter\FilterInterface;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\ArrayProperty;
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
 use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 use apivalk\apivalk\Router\Route\Route;
+use Psr\Http\Message\ServerRequestInterface;
 
 final class ParameterBagFactory
 {
-    public static function createHeaderBag(): ParameterBag
+    /**
+     * Keys keep the form apivalk 3 read from $_SERVER, upper case with underscores (X-Api-Key becomes X_API_KEY),
+     * so $request->header()->X_API_KEY works. A header sent several times is joined with ", ".
+     */
+    public static function createHeaderBag(ServerRequestInterface $serverRequest): ParameterBag
     {
         $headerBag = new ParameterBag();
 
-        foreach ($_SERVER as $key => $value) {
-            if (strncmp($key, 'HTTP_', 5) !== 0) {
-                continue;
-            }
-
-            $headerBag->set(new Parameter(strtoupper(substr($key, 5)), $value, $value));
+        foreach ($serverRequest->getHeaders() as $name => $values) {
+            $value = implode(', ', $values);
+            $headerBag->set(new Parameter(strtoupper(str_replace('-', '_', $name)), $value, $value));
         }
 
         return $headerBag;
     }
 
     /**
-     * @param AbstractProperty[] $queryProperties
+     * @param AbstractProperty[]      $queryProperties
+     * @param array<array-key, mixed> $queryParams
      */
-    public static function createQueryBag(Route $route, array $queryProperties): ParameterBag
+    public static function createQueryBag(Route $route, array $queryProperties, array $queryParams): ParameterBag
     {
         $queryBag = new ParameterBag();
 
-        foreach ($_GET as $key => $value) {
+        foreach ($queryParams as $key => $value) {
             if ($value === null) {
                 continue;
             }
@@ -76,19 +82,13 @@ final class ParameterBagFactory
 
     private static function isFilterField(Route $route, string $key): bool
     {
-        foreach ($route->getFilters() as $filter) {
-            if ($filter->getField() === $key) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($route->getFilters(), fn(FilterInterface $filter): bool => $filter->getField() === $key);
     }
 
     /**
      * @param AbstractProperty[] $pathProperties
      */
-    public static function createPathBag(Route $route, array $pathProperties): ParameterBag
+    public static function createPathBag(Route $route, array $pathProperties, string $requestPath): ParameterBag
     {
         $pathBag = new ParameterBag();
 
@@ -98,7 +98,7 @@ final class ParameterBagFactory
         $url = $route->getUrl();
         $escapedUrl = preg_replace_callback(
             '/(\{[a-zA-Z0-9_]+\})|([^{]+)/',
-            static function ($matches) {
+            static function ($matches): string {
                 if (!empty($matches[1])) {
                     return '([a-zA-Z0-9-_\.]+)';
                 }
@@ -109,13 +109,8 @@ final class ParameterBagFactory
         );
         $regexPattern = '#^' . $escapedUrl . '$#';
 
-        $requestUriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-        if (!$requestUriPath) {
-            throw new \RuntimeException('Invalid request URI');
-        }
-
         $result = [];
-        if (preg_match($regexPattern, $requestUriPath, $parameterValues)) {
+        if (preg_match($regexPattern, $requestPath, $parameterValues)) {
             array_shift($parameterValues);
 
             if (\count($parameterNames) === \count($parameterValues)) {
@@ -125,10 +120,6 @@ final class ParameterBagFactory
 
         foreach ($result as $parameterName => $parameterValue) {
             if (!isset($pathProperties[$parameterName])) {
-                continue;
-            }
-
-            if ($parameterValue === null) {
                 continue;
             }
 
@@ -145,23 +136,46 @@ final class ParameterBagFactory
     }
 
     /**
-     * @param AbstractProperty[] $bodyProperties
+     * The body is JSON-decoded whatever Content-Type says, and parsed form fields win key by key, as in
+     * apivalk 3. A body that is not JSON contributes nothing.
+     *
+     * @return array<array-key, mixed>
      */
-    public static function createBodyBag(array $bodyProperties): ParameterBag
+    #[\NoDiscard]
+    public static function readBodyValues(ServerRequestInterface $serverRequest): array
     {
-        $inputValues = [];
+        $bodyValues = [];
 
-        $bodyJsonData = json_decode(file_get_contents('php://input'), true);
+        $body = $serverRequest->getBody();
+        $bodyJsonData = json_decode((string)$body, true);
+
+        // Reading leaves the stream at its end; middleware that read it with getContents() need it at the start.
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
         if (\is_array($bodyJsonData)) {
             foreach ($bodyJsonData as $key => $value) {
-                $inputValues[$key] = $value;
+                $bodyValues[$key] = $value;
             }
         }
 
-        foreach ($_POST as $key => $value) {
-            $inputValues[$key] = $value;
+        $parsedBody = $serverRequest->getParsedBody();
+        if (\is_array($parsedBody)) {
+            foreach ($parsedBody as $key => $value) {
+                $bodyValues[$key] = $value;
+            }
         }
 
+        return $bodyValues;
+    }
+
+    /**
+     * @param AbstractProperty[]      $bodyProperties
+     * @param array<array-key, mixed> $inputValues
+     */
+    public static function createBodyBag(array $bodyProperties, array $inputValues): ParameterBag
+    {
         $inputBag = new ParameterBag();
 
         foreach ($bodyProperties as $inputProperty) {
@@ -186,9 +200,9 @@ final class ParameterBagFactory
     /**
      * ToDo: Refactor this, move this to a class. Something like PropertyTypeCaster or so
      *
-     * @return bool|float|int|object|array|string|null
+     * @return bool|float|int|\DateTimeImmutable|array<mixed>|string|null
      */
-    public static function typeCastValueByProperty($value, AbstractProperty $property)
+    public static function typeCastValueByProperty(mixed $value, AbstractProperty $property): bool|float|int|\DateTimeImmutable|array|string|null
     {
         if (($property instanceof ArrayProperty)
             && \is_string($value)) {
@@ -212,25 +226,28 @@ final class ParameterBagFactory
                         return $item;
                     }
 
-                    switch ($itemType) {
-                        case SimpleArrayProperty::TYPE_INT:
-                            return (int)$item;
-                        case SimpleArrayProperty::TYPE_NUMBER:
-                            return (float)$item;
-                        case SimpleArrayProperty::TYPE_BOOL:
-                            return filter_var($item, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-                        case SimpleArrayProperty::TYPE_STRING:
-                        default:
-                            return (string)$item;
-                    }
+                    return match ($itemType) {
+                        SimpleArrayItemTypeEnum::Int => (int)$item,
+                        SimpleArrayItemTypeEnum::Number => (float)$item,
+                        SimpleArrayItemTypeEnum::Bool => filter_var(
+                            $item,
+                            FILTER_VALIDATE_BOOLEAN,
+                            FILTER_NULL_ON_FAILURE
+                        ),
+                        SimpleArrayItemTypeEnum::String => (string)$item,
+                    };
                 },
                 $value
             );
         }
 
-        switch ($property->getPhpType()) {
+        // An object property reports its own class as PHP type; its value arrives like any object.
+        $phpType = $property instanceof AbstractObjectProperty ? 'object' : $property->getPhpType();
+
+        switch ($phpType) {
             case 'string':
-                return (string)$value;
+                // An array or object would raise "Array to string conversion"; null lets the validator answer 422.
+                return \is_scalar($value) ? (string)$value : null;
             case 'int':
                 return (int)$value;
             case 'float':
@@ -251,10 +268,14 @@ final class ParameterBagFactory
                 }
 
                 return null;
-            case '\DateTime':
+            case '\DateTimeImmutable':
+                if (!\is_string($value)) {
+                    return null;
+                }
+
                 try {
-                    return new \DateTime($value);
-                } catch (\Exception $e) {
+                    return new \DateTimeImmutable($value);
+                } catch (\Exception) {
                     return null;
                 }
             default:

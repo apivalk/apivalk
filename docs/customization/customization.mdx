@@ -3,48 +3,68 @@ title: "Customization"
 description: "Apivalk is designed with a \"Modular by Design\" philosophy. Almost every core component of the framework can be replaced, extended, or reconfigured to suit your project's specific needs."
 ---
 
-Whether you need to change how routes are cached, how responses are rendered, or how controllers are instantiated, Apivalk provides the interfaces and abstract classes to make it possible.
+Whether you need to change how routes are cached, what format responses go out in, or how controllers are instantiated, Apivalk provides the interfaces and abstract classes to make it possible.
 
 ## 🛠️ Core Component Customization
 
 The `ApivalkConfiguration` object is the central point for customizing the framework's behavior.
 
-### Custom Renderer
+### Custom Output Format
 
-By default, Apivalk uses the `JsonRenderer`. If you need to support other formats like XML, YAML, or even HTML, you can implement the `RendererInterface`.
+Apivalk answers in JSON: the `Responder` turns every typed response into a PSR-7 response with `Content-Type: application/json`. There is no renderer to replace. To serve another format like XML, rewrite the PSR-7 response in a PSR-15 middleware:
 
 ```php
-use apivalk\apivalk\Http\Renderer\RendererInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
-class XmlRenderer implements RendererInterface
+final readonly class XmlResponseMiddleware implements MiddlewareInterface
 {
-    public function render(AbstractApivalkResponse $response): void
+    public function __construct(private StreamFactoryInterface $streamFactory)
     {
-        header('Content-Type: application/xml');
-        // Convert response array to XML and echo it
+    }
+
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $response = $handler->handle($request);
+
+        if ($response->getHeaderLine('Content-Type') !== 'application/json'
+            || !str_contains($request->getHeaderLine('Accept'), 'application/xml')) {
+            return $response;
+        }
+
+        $data = json_decode((string)$response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+
+        return $response
+            ->withHeader('Content-Type', 'application/xml')
+            ->withBody($this->streamFactory->createStream(YourXmlEncoder::encode($data)));
     }
 }
 
-// In your bootstrap:
-$config = new ApivalkConfiguration($router, new XmlRenderer());
+// In your bootstrap. The global stack also covers the 404, 405 and 500 responses.
+$config->getGlobalMiddlewareStack()->add(new XmlResponseMiddleware($config->getStreamFactory()));
 ```
+
+The generated OpenAPI document keeps documenting `application/json`.
+
+For a single endpoint, return your own `AbstractApivalkResponse` subclass (`toArray()`, `getHeaders()`) or a `FileApivalkResponse`, which keeps its own stream and headers.
 
 ### Custom Router
 
-If the built-in `Router` doesn't meet your needs (e.g., you want to use a different matching algorithm), you can extend `AbstractRouter` and provide your own implementation of the `dispatch()` method.
+If the built-in `Router` doesn't meet your needs (e.g., you want to use a different matching algorithm), you can extend `AbstractRouter` and implement `match(ServerRequestInterface)`, which returns a `RouteMatch` or the `NotFoundApivalkResponse` / `MethodNotAllowedApivalkResponse` to answer with, and `getRoutes()`.
 
 ### Custom Exception Handling
 
-You can replace the default global exception handler by passing a `callable` to the configuration. This is useful for integrating with logging services like Sentry or Bugsnag.
+You can replace the default exception handler by passing a `callable(\Throwable, ServerRequestInterface): AbstractApivalkResponse` to the configuration; one that takes only the throwable works too. Apivalk has already logged the throwable via the PSR-3 logger when it runs, so the handler only decides the response.
 
 ```php
-$exceptionHandler = function (\Throwable $e) {
-    // Log to external service
+$exceptionHandler = function (\Throwable $e): AbstractApivalkResponse {
     // Return a custom error response
 };
 
-$config = new ApivalkConfiguration($router, null, $exceptionHandler);
+$config = new ApivalkConfiguration($router, $exceptionHandler);
 ```
 
 ## 💾 Discovery & Optimization
@@ -57,7 +77,7 @@ By implementing `CacheInterface`, you can create a cache provider for:
 
 - **Redis / Memcached**
 - **Database**
-- **Swoole / RoadRunner shared memory**
+- **APCu shared memory**
 
 [Learn how to implement your own cache](/cache/filesystem-cache)
 
@@ -71,6 +91,8 @@ Apivalk is fully compatible with PSR-11. You can pass any compliant container (P
 
 The `ApivalkControllerFactory` is responsible for instantiating controllers. By implementing `ApivalkControllerFactoryInterface`, you can customize this process—for example, to inject dependencies from your container into controller constructors.
 
+Set your factory on the configuration before you build `Apivalk`: `$configuration->setControllerFactory(new MyControllerFactory())`. Without one, Apivalk uses `ApivalkControllerFactory` with the container from `ApivalkConfiguration`, which asks the container for every controller it `has()` and falls back to `new $controllerClass()`.
+
 ## 🌐 HTTP Layer Customization
 
 ### Base Request & Response
@@ -82,18 +104,17 @@ While Apivalk provides `AbstractApivalkRequest` and `AbstractApivalkResponse`, y
 
 ### Middleware Pipeline
 
-The `MiddlewareStack` is fully customizable. You can:
+Both middleware stacks take any PSR-15 middleware. You can:
 
 1. **Add** your own business logic middlewares.
-2. **Remove** built-in middlewares if they don't fit your use case.
-3. **Reorder** middlewares to change the execution sequence.
+2. **Leave out** built-in middlewares if they don't fit your use case, none is registered by default.
+3. **Order** middlewares: they run in the order you `add()` them, the first is the outermost.
 
 ```php
-$apivalk = new Apivalk($config);
-$stack = $apivalk->getMiddlewareStack();
+$stack = $config->getMiddlewareStack();
 
-// Add a custom Auth middleware at the beginning
-$stack->push(new MyAuthMiddleware());
+// Added first, so it runs first
+$stack->add(new MyAuthMiddleware());
 ```
 
 ## 🚀 Why Customize?

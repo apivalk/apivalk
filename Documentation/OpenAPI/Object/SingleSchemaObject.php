@@ -13,15 +13,11 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class SingleSchemaObject implements ObjectInterface
 {
-    private string $propertyName;
-    private string $type;
-    private bool $required;
-
-    public function __construct(string $propertyName, string $type, bool $required = true)
-    {
-        $this->propertyName = $propertyName;
-        $this->type = $type;
-        $this->required = $required;
+    public function __construct(
+        private readonly string $propertyName,
+        private readonly string $type,
+        private readonly bool $required = true
+    ) {
     }
 
     public function getPropertyName(): string
@@ -39,6 +35,7 @@ class SingleSchemaObject implements ObjectInterface
         return $this->required;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $requiredPropertyNames = [];

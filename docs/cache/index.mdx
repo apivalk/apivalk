@@ -17,7 +17,8 @@ The cache system is built around three primary components in the `apivalk\apival
 
 The `CacheInterface` defines a standard contract for any cache implementation. This makes the framework agnostic to the storage backend.
 
-- **Methods**: `get`, `set`, `delete`, `clear`, `getDefaultCacheLifetime` and `has`.
+- **Methods**: `get`, `set`, `increment`, `delete`, `clear`, `getDefaultCacheLifetime` and `has`.
+- **`increment(string $key, int $ttlInSeconds): CacheItem`** adds one to an integer item atomically and returns the new item. A missing or expired item starts a new window at 1 that lives `$ttlInSeconds`; an existing one keeps its `createdAt` and TTL. The rate limiter counts with it, so concurrent requests never lose a hit. A Redis or Memcached adapter maps it onto `INCR`.
 - **Learn more**: [Implementation details](/cache/filesystem-cache)
 
 ### 2. Cache Item
@@ -26,16 +27,17 @@ A `CacheItem` is a value object that encapsulates the cached data along with its
 - **Key**: A unique identifier for the item.
 - **Value**: The data being stored (serialized/deserialized automatically).
 - **TTL**: Time-to-live in seconds.
-- **Created At**: When the item was created (UTC DateTime object).
+- **Created At**: When the item was created, as a UTC `\DateTimeImmutable`.
 
 Make sure that you always use the `CacheItem` class to interact with the cache.
-When you want a custom "createdAt", you can pass it as a second argument to the constructor. If you do that, make sure to use UTC as a timezone in the given DateTime object because the createdAt focuses on ZULU Timestamp (serialization/deserialization is done automatically).
+When you want a custom "createdAt", pass it as the fourth constructor argument. Any `\DateTimeInterface` works, it is stored as a `\DateTimeImmutable`. Use UTC as its timezone, because createdAt is serialized as a Zulu timestamp.
 
 ### 3. Implementations
 
 Apivalk provides a robust default implementation and allows for easy extension:
 
 - **FilesystemCache**: The standard implementation that stores data as JSON files on disk.
+- **PhpFileCache**: Stores data as PHP files so OPcache serves them from shared memory. Made for the route index, see [PhpFileCache](/cache/php-file-cache).
 - **Custom Adapters**: You can implement `CacheInterface` to use Redis, Memcached, or any other storage system.
 
 ## Integration in Apivalk
@@ -43,7 +45,8 @@ Apivalk provides a robust default implementation and allows for easy extension:
 While the cache system is generic, its primary use cases within the framework are:
 
 1. **Routing System**: Storing route indexes and definitions for near-instant dispatch.
-2. **Rate Limiting**: Tracking request counts across multiple requests.
+2. **Rate Limiting**: Tracking request counts across multiple requests, through `increment()`.
+3. **JWT Authentication**: `JwtAuthenticator` keeps the fetched JWKS key set for an hour when you pass it a cache.
 
 ### Routing System Integration
 1. **Route Index**: A mapping of regex patterns to route definitions.
@@ -54,6 +57,6 @@ By caching this information, the router can achieve near-instant dispatch times 
 ## Performance & Production
 
 In a production environment, it is recommended to:
-- Use a long TTL for routing data.
-- Ensure the cache directory (if using `FilesystemCache`) is writable by the web server.
+- Use a long TTL for routing data (the cache's default lifetime, the second constructor argument of `FilesystemCache` and `PhpFileCache`).
+- Ensure the cache directory (if using `FilesystemCache`) is writable by the web server. A router whose cache cannot write the route index throws a `RuntimeException` instead of answering every request with 404.
 - Pre-warm the cache during deployment to ensure the first request is as fast as the rest.

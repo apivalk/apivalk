@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\Response;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Resource\AbstractResource;
 
@@ -14,10 +15,10 @@ final class ResponseDocumentationFactory
      */
     public static function create(
         AbstractResource $resource,
-        string $mode
+        ResourceModeEnum $mode
     ): ApivalkResponseDocumentation {
         $documentation = new ApivalkResponseDocumentation();
-        $documentation->setDescription(\ucfirst($mode) . ' ' . $resource->getName() . ' response');
+        $documentation->setDescription(\ucfirst($mode->value) . ' ' . $resource->getName() . ' response');
 
         $excluded = $resource->excludeFromMode($mode);
 

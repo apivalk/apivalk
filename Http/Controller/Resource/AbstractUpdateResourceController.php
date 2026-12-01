@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Controller\Resource;
 
-use apivalk\apivalk\Http\Method\PatchMethod;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Request\Resource\ResourceRequest;
 use apivalk\apivalk\Http\Response\BadRequestApivalkResponse;
@@ -24,13 +24,14 @@ abstract class AbstractUpdateResourceController extends AbstractResourceControll
      * only correct for PATCH. A PUT route would promise a full replace while accepting a partial body,
      * so buildRoute() is required to return a PATCH route.
      */
+    #[\Override]
     public static function getRoute(): Route
     {
         $route = parent::getRoute();
 
         static::assertRouteMethod(
             $route,
-            [PatchMethod::class],
+            [HttpMethodEnum::Patch],
             'Update resource controllers apply partial-update semantics.'
         );
 
@@ -50,7 +51,6 @@ abstract class AbstractUpdateResourceController extends AbstractResourceControll
     protected function getResource(ApivalkRequestInterface $request): AbstractResource
     {
         $resourceClass = static::getResourceClass();
-        /** @var AbstractResource $resource */
         $resource = $resourceClass::byRequest($request);
 
         foreach ($request->path()->getIterator() as $pathParam) {

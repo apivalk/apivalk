@@ -13,6 +13,7 @@ use apivalk\apivalk\Http\Request\Resource\ResourceRequest;
 use apivalk\apivalk\Resource\AbstractResource;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
+use apivalk\apivalk\Router\Route\Pagination\PaginationTypeEnum;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 
@@ -25,7 +26,7 @@ final class DocBlockResourceRequestGenerator
     {
         $resource = $controllerClass::getEmptyResource();
         $mode = RequestDocumentationFactory::getModeFromController($controllerClass);
-        $requestName = \ucfirst($resource->getName()) . \ucfirst($mode);
+        $requestName = \ucfirst($resource->getName()) . \ucfirst($mode->value);
 
         $filterFieldShapes = [];
         $pathShape = new DocBlockShape($requestName, 'Path');
@@ -54,15 +55,15 @@ final class DocBlockResourceRequestGenerator
         $paginatorClass = null;
         $pagination = $route->getPagination();
 
-        if ($pagination !== null) {
+        if ($pagination instanceof Pagination) {
             switch ($pagination->getType()) {
-                case Pagination::TYPE_PAGE:
+                case PaginationTypeEnum::Page:
                     $paginatorClass = PagePaginator::class;
                     break;
-                case Pagination::TYPE_OFFSET:
+                case PaginationTypeEnum::Offset:
                     $paginatorClass = OffsetPaginator::class;
                     break;
-                case Pagination::TYPE_CURSOR:
+                case PaginationTypeEnum::Cursor:
                     $paginatorClass = CursorPaginator::class;
                     break;
             }

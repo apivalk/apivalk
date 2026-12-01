@@ -4,50 +4,24 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Http\Request\File;
 
+use apivalk\apivalk\Http\Request\File\File;
+use Nyholm\Psr7\ServerRequest;
+use Nyholm\Psr7\Stream;
+use Nyholm\Psr7\UploadedFile;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Request\File\FileBagFactory;
 
-class FileBagFactoryTest extends TestCase
+final class FileBagFactoryTest extends TestCase
 {
-    private array $filesBackup;
-
-    protected function setUp(): void
-    {
-        $this->filesBackup = $_FILES;
-        $_FILES = [];
-    }
-
-    protected function tearDown(): void
-    {
-        $_FILES = $this->filesBackup;
-    }
-
     public function testCreateEmpty(): void
     {
-        $bag = FileBagFactory::create();
-        $this->assertCount(0, $bag);
+        $this->assertCount(0, FileBagFactory::create(new ServerRequest('POST', '/')));
     }
 
     public function testCreateWithFiles(): void
     {
-        $_FILES = [
-            'avatar' => [
-                'name' => 'avatar.png',
-                'type' => 'image/png',
-                'tmp_name' => '/tmp/php1',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 100
-            ],
-            'documents' => [
-                'name' => ['doc1.pdf', 'doc2.pdf'],
-                'type' => ['application/pdf', 'application/pdf'],
-                'tmp_name' => ['/tmp/php2', '/tmp/php3'],
-                'error' => [UPLOAD_ERR_OK, UPLOAD_ERR_OK],
-                'size' => [200, 300]
-            ]
-        ];
+        $bag = FileBagFactory::create($this->requestWithAvatarAndTwoDocuments());
 
-        $bag = FileBagFactory::create();
         $this->assertCount(3, $bag);
         $this->assertTrue($bag->has('avatar'));
         // A field carrying several files is disambiguated by index.
@@ -57,62 +31,47 @@ class FileBagFactoryTest extends TestCase
 
     public function testCreateKeepsTheFormFieldNameOnEveryFile(): void
     {
-        $_FILES = [
-            'avatar' => [
-                'name' => 'avatar.png',
-                'type' => 'image/png',
-                'tmp_name' => '/tmp/php1',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 100
-            ],
-            'documents' => [
-                'name' => ['doc1.pdf', 'doc2.pdf'],
-                'type' => ['application/pdf', 'application/pdf'],
-                'tmp_name' => ['/tmp/php2', '/tmp/php3'],
-                'error' => [UPLOAD_ERR_OK, UPLOAD_ERR_OK],
-                'size' => [200, 300]
-            ]
-        ];
-
-        $bag = FileBagFactory::create();
+        $bag = FileBagFactory::create($this->requestWithAvatarAndTwoDocuments());
 
         $avatar = $bag->get('avatar');
-        $this->assertNotNull($avatar);
-        $this->assertEquals('avatar', $avatar->getFieldName());
-        $this->assertEquals('avatar.png', $avatar->getName());
+        $this->assertInstanceOf(File::class, $avatar);
+        $this->assertSame('avatar', $avatar->getFieldName());
+        $this->assertSame('avatar.png', $avatar->getName());
 
         $document = $bag->get('documents[1]');
-        $this->assertNotNull($document);
-        $this->assertEquals('documents', $document->getFieldName());
-        $this->assertEquals('doc2.pdf', $document->getName());
+        $this->assertInstanceOf(File::class, $document);
+        $this->assertSame('documents', $document->getFieldName());
+        $this->assertSame('doc2.pdf', $document->getName());
     }
 
-    public function testNormalizeUploadedFilesSingle(): void
+    public function testAListWithOneFileKeepsThePlainFieldName(): void
     {
-        $data = [
-            'name' => 'test.txt',
-            'type' => 'text/plain',
-            'tmp_name' => '/tmp/test',
-            'error' => 0,
-            'size' => 10
-        ];
-        $normalized = FileBagFactory::normalizeUploadedFiles($data);
-        $this->assertCount(1, $normalized);
-        $this->assertEquals($data, $normalized[0]);
+        $bag = FileBagFactory::create(
+            new ServerRequest('POST', '/')->withUploadedFiles(['documents' => [$this->uploadedFile('doc1.pdf')]])
+        );
+
+        $this->assertTrue($bag->has('documents'));
     }
 
-    public function testNormalizeUploadedFilesMultiple(): void
+    public function testDeeperNestingIsIgnored(): void
     {
-        $data = [
-            'name' => ['f1', 'f2'],
-            'type' => ['t1', 't2'],
-            'tmp_name' => ['tmp1', 'tmp2'],
-            'error' => [0, 0],
-            'size' => [1, 2]
-        ];
-        $normalized = FileBagFactory::normalizeUploadedFiles($data);
-        $this->assertCount(2, $normalized);
-        $this->assertEquals('f1', $normalized[0]['name']);
-        $this->assertEquals('f2', $normalized[1]['name']);
+        $bag = FileBagFactory::create(
+            new ServerRequest('POST', '/')->withUploadedFiles(['documents' => [['a' => $this->uploadedFile('doc1.pdf')]]])
+        );
+
+        $this->assertCount(0, $bag);
+    }
+
+    private function requestWithAvatarAndTwoDocuments(): ServerRequest
+    {
+        return new ServerRequest('POST', '/')->withUploadedFiles([
+            'avatar' => $this->uploadedFile('avatar.png'),
+            'documents' => [$this->uploadedFile('doc1.pdf'), $this->uploadedFile('doc2.pdf')],
+        ]);
+    }
+
+    private function uploadedFile(string $clientFilename): UploadedFile
+    {
+        return new UploadedFile(Stream::create('x'), 1, UPLOAD_ERR_OK, $clientFilename, 'application/octet-stream');
     }
 }

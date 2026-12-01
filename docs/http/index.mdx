@@ -1,6 +1,6 @@
 ---
 title: "Overview"
-description: "The HTTP layer in Apivalk provides a robust, type-safe, and structured way to handle the web request/response cycle. It bridges the gap between raw PHP superglobals and your business logic."
+description: "The HTTP layer in Apivalk provides a robust, type-safe, and structured way to handle the web request/response cycle. It bridges the gap between the raw PSR-7 request and your business logic."
 ---
 
 ## Core Components
@@ -17,7 +17,7 @@ Controllers are the entry points for your business logic. Each controller typica
 
 ### 2. Requests
 
-Requests in Apivalk are more than just wrappers around `$_GET` and `$_POST`. They are strongly typed objects that automatically populate and validate themselves based on your documentation.
+Requests in Apivalk are more than just wrappers around the PSR-7 server request. They are strongly typed objects that automatically populate and validate themselves based on your documentation.
 
 - **Base Class**: `AbstractApivalkRequest`
 - **Data Storage**: Data is organized into "Bags" (Query, Body, Path, Header, File).
@@ -33,26 +33,27 @@ Apivalk encourages the use of semantic response objects rather than raw arrays o
 
 ### 4. HTTP Methods
 
-HTTP verbs are represented as objects implementing `MethodInterface`. This allows the framework to handle routing and method validation cleanly.
+HTTP verbs are cases of the backed enum `HttpMethodEnum`. The backing value is the method name as it arrives in the request, so routing compares one value instead of instantiating classes.
 
-- **Implementations**: `GetMethod`, `PostMethod`, `PutMethod`, `DeleteMethod`, `PatchMethod`.
-- **Factory**: `MethodFactory` is used to instantiate these from strings.
+- **Cases**: `Get`, `Post`, `Put`, `Patch`, `Delete`, `Query`.
+- **From a string**: `HttpMethodEnum::from('POST')`, or `tryFrom()` for input you have not validated.
+- **Back to a string**: `$route->getMethod()->value`.
 
-### 5. Renderers
+### 5. Responder and Emitter
 
-Renderers are responsible for taking an `AbstractApivalkResponse` and sending the appropriate headers and body to the client.
+The `Responder` turns an `AbstractApivalkResponse` into a PSR-7 response: JSON body, status code, headers and `Content-Type: application/json`. A `FileApivalkResponse` keeps its own stream and headers.
 
-- **Interface**: `RendererInterface`
-- **Default**: `JsonRenderer`, which automatically handles JSON encoding and `Content-Type: application/json` headers.
+- **PSR-15**: `Apivalk::handle()` returns that PSR-7 response, a host or runtime sends it.
+- **Plain PHP**: `Apivalk::run()` sends it through the `SapiEmitter` (`header()`, status code, chunked body).
 
 ## The HTTP Workflow
 
-1. **Routing**: The `Router` matches the incoming request URI and method to a specific Controller.
-2. **Request Preparation**: The framework instantiates the controller and its associated `AbstractApivalkRequest`.
-3. **Population & Validation**: The Request object is populated from superglobals. `RequestValidationMiddleware` then ensures the data matches the defined schema.
-4. **Execution**: The Controller's `__invoke()` method is called with the populated Request.
+1. **Routing**: The `Router` matches the incoming request path and method to a specific Controller, or answers 404 or 405.
+2. **Request Preparation**: The framework instantiates the request class named by the controller's `__invoke()` parameter.
+3. **Population & Validation**: The Request object is populated from the PSR-7 server request (`run()` builds it from PHP's globals). If you added `RequestValidationMiddleware` to the middleware stack, it then ensures the data matches the defined schema.
+4. **Execution**: After the middleware stack, the controller is instantiated and its `__invoke()` method is called with the populated Request.
 5. **Return**: The Controller returns an `AbstractApivalkResponse`.
-6. **Rendering**: The `Renderer` (e.g., `JsonRenderer`) converts the Response object into the final HTTP output.
+6. **Responding**: The `Responder` converts the Response object into a PSR-7 response, which `run()` emits or `handle()` returns.
 
 ## Specialized Helpers
 

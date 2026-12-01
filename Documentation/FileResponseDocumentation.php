@@ -6,12 +6,10 @@ namespace apivalk\apivalk\Documentation;
 
 class FileResponseDocumentation extends ApivalkResponseDocumentation
 {
-    private string $mediaType;
-
-    public function __construct(string $mediaType = 'application/octet-stream', ?string $description = null)
-    {
-        $this->mediaType = $mediaType;
-
+    public function __construct(
+        private readonly string $mediaType = 'application/octet-stream',
+        ?string $description = null
+    ) {
         if ($description !== null) {
             $this->setDescription($description);
         }

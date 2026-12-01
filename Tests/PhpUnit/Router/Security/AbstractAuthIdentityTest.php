@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Security;
 use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 use PHPUnit\Framework\TestCase;
 
-class AbstractAuthIdentityTest extends TestCase
+final class AbstractAuthIdentityTest extends TestCase
 {
     public function testAbstractAuthIdentity(): void
     {
@@ -57,13 +57,8 @@ class AbstractAuthIdentityTest extends TestCase
     private function identity(array $scopes, array $permissions, array $aud): AbstractAuthIdentity
     {
         return new class($scopes, $permissions, $aud) extends AbstractAuthIdentity {
-            private array $scopes;
-            private array $permissions;
-
-            public function __construct(array $scopes, array $permissions, array $aud)
+            public function __construct(private readonly array $scopes, private readonly array $permissions, array $aud)
             {
-                $this->scopes = $scopes;
-                $this->permissions = $permissions;
                 $this->aud = $aud;
             }
 

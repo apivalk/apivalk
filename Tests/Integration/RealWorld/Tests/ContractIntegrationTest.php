@@ -7,15 +7,15 @@ namespace Tests\Integration\RealWorld\Tests;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 
-class ContractIntegrationTest extends TestCase
+final class ContractIntegrationTest extends TestCase
 {
     use RequestTrait;
 
-    private const VALID_UUID        = '550e8400-e29b-41d4-a716-446655440000';
-    private const NOT_FOUND_UUID    = '00000000-0000-4000-8000-000000000000';
-    private const INVALID_UUID      = 'not-a-uuid';
+    private const string VALID_UUID        = '550e8400-e29b-41d4-a716-446655440000';
+    private const string NOT_FOUND_UUID    = '00000000-0000-4000-8000-000000000000';
+    private const string INVALID_UUID      = 'not-a-uuid';
 
-    private const VALID_CONTRACT_BODY = [
+    private const array VALID_CONTRACT_BODY = [
         'customer_id' => 42,
         'title'       => 'Test Contract',
         'value'       => 1000.00,
@@ -286,7 +286,7 @@ class ContractIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('POST', $this->listUrl(), [], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayHasKey('errors', $data);
         $this->assertNotEmpty($data['errors']);
     }
@@ -302,7 +302,7 @@ class ContractIntegrationTest extends TestCase
         $response = $this->makeRequest('POST', $this->listUrl(), [], $body, 'admin-token');
         $this->assertSame(201, $response->getStatusCode());
 
-        $data = $response->toArray()['data'];
+        $data = $this->json($response)['data'];
         $this->assertSame(['vip', 'renewal'], $data['tags']);
         $this->assertSame([11, 22, 33], $data['attachment_ids']);
     }
@@ -384,7 +384,7 @@ class ContractIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', $this->itemUrl(self::VALID_UUID), [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayHasKey('data', $data);
         $this->assertArrayHasKey('contract_uuid', $data['data']);
     }
@@ -393,7 +393,7 @@ class ContractIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', $this->itemUrl(self::VALID_UUID), [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray()['data'];
+        $data = $this->json($response)['data'];
         $this->assertSame(['vip', 'enterprise', 'renewal'], $data['tags']);
     }
 
@@ -401,7 +401,7 @@ class ContractIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', $this->itemUrl(self::VALID_UUID), [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray()['data'];
+        $data = $this->json($response)['data'];
         $this->assertSame([101, 102, 103], $data['attachment_ids']);
     }
 

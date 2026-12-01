@@ -7,9 +7,9 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 
-class AbstractPropertyTest extends TestCase
+final class AbstractPropertyTest extends TestCase
 {
-    public function testAbstractProperty()
+    public function testAbstractProperty(): void
     {
         $property = new class('testProp', 'Description') extends AbstractProperty {
             public function getType(): string
@@ -28,8 +28,8 @@ class AbstractPropertyTest extends TestCase
             }
         };
 
-        $this->assertEquals('testProp', $property->getPropertyName());
-        $this->assertEquals('Description', $property->getPropertyDescription());
+        $this->assertSame('testProp', $property->getPropertyName());
+        $this->assertSame('Description', $property->getPropertyDescription());
         $this->assertTrue($property->isRequired());
 
         $property->setIsRequired(false);

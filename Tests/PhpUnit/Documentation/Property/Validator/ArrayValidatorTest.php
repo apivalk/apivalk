@@ -10,11 +10,11 @@ use apivalk\apivalk\Documentation\Property\ArrayProperty;
 use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class ArrayValidatorTest extends TestCase
+final class ArrayValidatorTest extends TestCase
 {
-    public function testArrayValidator()
+    public function testArrayValidator(): void
     {
-        $objProp = $this->createMock(AbstractObjectProperty::class);
+        $objProp = $this->createStub(AbstractObjectProperty::class);
         $property = new ArrayProperty('test', '', $objProp);
         $validator = new ArrayValidator($property);
 

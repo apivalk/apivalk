@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\RealWorld\Contract\Invoice;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
 use apivalk\apivalk\Documentation\Property\DateProperty;
 use apivalk\apivalk\Documentation\Property\DateTimeProperty;
 use apivalk\apivalk\Documentation\Property\EnumProperty;
@@ -11,7 +12,7 @@ use apivalk\apivalk\Documentation\Property\FloatProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Resource\AbstractResource;
 use apivalk\apivalk\Router\Route\Filter\DateFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\DateTimeFilter;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\FloatFilter;
@@ -26,8 +27,8 @@ use apivalk\apivalk\Router\Route\Sort\Sort;
  * @property float $tax_rate Tax rate percentage
  * @property float $total_amount Total amount including tax
  * @property string $status Invoice status
- * @property \DateTime $due_date Due date
- * @property \DateTime|null $paid_at Paid at
+ * @property \DateTimeImmutable $due_date Due date
+ * @property \DateTimeImmutable|null $paid_at Paid at
  * @property string $created_at Created at
  */
 class InvoiceResource extends AbstractResource
@@ -42,22 +43,22 @@ class InvoiceResource extends AbstractResource
         $this->addProperty(new StringProperty('invoice_uuid', 'Invoice UUID v4'));
         $this->addProperty(new StringProperty('contract_uuid', 'Contract UUID v4'));
         $this->addProperty(new StringProperty('invoice_number', 'Invoice number'));
-        $this->addProperty((new FloatProperty('amount', 'Invoice amount'))->setMinimumValue(0.01));
+        $this->addProperty(new FloatProperty('amount', 'Invoice amount')->setMinimumValue(0.01));
         $this->addProperty(
-            (new FloatProperty('tax_rate', 'Tax rate percentage'))->setMinimumValue(0.0)->setMaximumValue(100.0)
+            new FloatProperty('tax_rate', 'Tax rate percentage')->setMinimumValue(0.0)->setMaximumValue(100.0)
         );
         $this->addProperty(new FloatProperty('total_amount', 'Total amount including tax'));
         $this->addProperty(
             new EnumProperty('status', 'Invoice status', ['draft', 'sent', 'paid', 'overdue', 'cancelled'])
         );
         $this->addProperty(new DateProperty('due_date', 'Due date'));
-        $this->addProperty((new DateTimeProperty('paid_at', 'Paid at'))->setIsRequired(false));
+        $this->addProperty(new DateTimeProperty('paid_at', 'Paid at')->setIsRequired(false));
         $this->addProperty(new StringProperty('created_at', 'Created at'));
     }
 
-    public function excludeFromMode(string $mode): array
+    public function excludeFromMode(ResourceModeEnum $mode): array
     {
-        if ($mode === self::MODE_CREATE || $mode === self::MODE_UPDATE) {
+        if ($mode === ResourceModeEnum::Create || $mode === ResourceModeEnum::Update) {
             return ['invoice_uuid', 'contract_uuid', 'invoice_number', 'total_amount', 'created_at'];
         }
 
@@ -67,10 +68,10 @@ class InvoiceResource extends AbstractResource
     public function availableFilters(): array
     {
         return [
-            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'sent', 'paid', 'overdue', 'cancelled']), Operator::EQ),
-            new FloatFilter((new FloatProperty('amount', 'Amount'))->setMinimumValue(0.01), Operator::GT, Operator::LT),
-            new DateFilter(new DateProperty('due_date', 'Due date'), Operator::GT, Operator::LT),
-            new DateTimeFilter(new DateTimeProperty('paid_at', 'Paid at'), Operator::GT, Operator::LT),
+            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'sent', 'paid', 'overdue', 'cancelled']), OperatorEnum::Eq),
+            new FloatFilter(new FloatProperty('amount', 'Amount')->setMinimumValue(0.01), OperatorEnum::Gt, OperatorEnum::Lt),
+            new DateFilter(new DateProperty('due_date', 'Due date'), OperatorEnum::Gt, OperatorEnum::Lt),
+            new DateTimeFilter(new DateTimeProperty('paid_at', 'Paid at'), OperatorEnum::Gt, OperatorEnum::Lt),
         ];
     }
 

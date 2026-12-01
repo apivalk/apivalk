@@ -8,12 +8,12 @@ use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Request\File\FileBag;
 use apivalk\apivalk\Http\Request\File\File;
 
-class FileBagTest extends TestCase
+final class FileBagTest extends TestCase
 {
     public function testBag(): void
     {
         $bag = new FileBag();
-        $file = $this->createMock(File::class);
+        $file = $this->createStub(File::class);
         $file->method('getName')->willReturn('avatar');
 
         $bag->set($file);
@@ -25,7 +25,7 @@ class FileBagTest extends TestCase
         $this->assertCount(1, $bag);
 
         foreach ($bag as $name => $f) {
-            $this->assertEquals('avatar', $name);
+            $this->assertSame('avatar', $name);
             $this->assertSame($file, $f);
         }
     }
@@ -33,7 +33,7 @@ class FileBagTest extends TestCase
     public function testFieldNameIsPreferredOverTheClientFilename(): void
     {
         $bag = new FileBag();
-        $file = $this->createMock(File::class);
+        $file = $this->createStub(File::class);
         $file->method('getFieldName')->willReturn('avatar');
         $file->method('getName')->willReturn('avatar.png');
 
@@ -46,7 +46,7 @@ class FileBagTest extends TestCase
     public function testMagicGetterReturnsTheFile(): void
     {
         $bag = new FileBag();
-        $file = $this->createMock(File::class);
+        $file = $this->createStub(File::class);
         $file->method('getFieldName')->willReturn('avatar');
 
         $bag->set($file);
@@ -58,7 +58,7 @@ class FileBagTest extends TestCase
     public function testExplicitKeyWins(): void
     {
         $bag = new FileBag();
-        $file = $this->createMock(File::class);
+        $file = $this->createStub(File::class);
         $file->method('getFieldName')->willReturn('documents');
         $file->method('getName')->willReturn('doc1.pdf');
 

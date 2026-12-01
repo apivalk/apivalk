@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\ServerObject;
 
-class ServerObjectTest extends TestCase
+final class ServerObjectTest extends TestCase
 {
     public function testToArray(): void
     {

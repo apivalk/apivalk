@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Response\Pagination;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Response\Pagination\CursorPaginationResponse;
 
-class CursorPaginationResponseTest extends TestCase
+final class CursorPaginationResponseTest extends TestCase
 {
     public function testToArray(): void
     {

@@ -4,90 +4,145 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Middleware;
 
-use apivalk\apivalk\Http\Controller\AbstractApivalkController;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Request\Parameter\Parameter;
-use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Middleware\AuthenticationMiddleware;
-use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
+use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
+use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Server\RequestHandlerInterface;
 
-class AuthenticationMiddlewareTest extends TestCase
+final class AuthenticationMiddlewareTest extends TestCase
 {
-    public function testProcessWithValidToken(): void
+    use MiddlewareTestTrait;
+
+    #[DataProvider('authorizationHeaderNames')]
+    public function testAValidBearerTokenSetsTheIdentity(string $headerName): void
     {
-        $token = 'valid-token';
-        $identity = $this->createMock(AbstractAuthIdentity::class);
-        
+        $identity = $this->createStub(AbstractAuthIdentity::class);
+
         $authenticator = $this->createMock(AuthenticatorInterface::class);
-        $authenticator->expects($this->once())
-            ->method('authenticate')
-            ->with($token)
-            ->willReturn($identity);
+        $authenticator->expects($this->once())->method('authenticate')->with('valid-token')->willReturn($identity);
 
-        $headerBag = new ParameterBag();
-        $headerBag->set(new Parameter('Authorization', 'Bearer ' . $token, 'Bearer ' . $token));
+        $typedRequest = $this->createMock(ApivalkRequestInterface::class);
+        $typedRequest->expects($this->once())->method('setAuthIdentity')->with($identity);
 
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $request->method('header')->willReturn($headerBag);
-        $request->expects($this->once())
-            ->method('setAuthIdentity')
-            ->with($identity);
+        $response = $this->runMiddleware(
+            new AuthenticationMiddleware($authenticator),
+            $typedRequest,
+            $this->createStub(Route::class),
+            new ServerRequest('GET', '/', [$headerName => 'Bearer valid-token'])
+        );
 
-        $middleware = new AuthenticationMiddleware($authenticator);
-        
-        $response = $this->createMock(AbstractApivalkResponse::class);
-        $next = (fn($req) => $response);
-
-        $result = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertSame($response, $result);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
-    public function testProcessWithNoAuthorizationHeader(): void
+    public function testWithoutAuthorizationHeaderNothingIsAuthenticated(): void
     {
         $authenticator = $this->createMock(AuthenticatorInterface::class);
         $authenticator->expects($this->never())->method('authenticate');
 
-        $headerBag = new ParameterBag();
+        $typedRequest = $this->createMock(ApivalkRequestInterface::class);
+        $typedRequest->expects($this->never())->method('setAuthIdentity');
 
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $request->method('header')->willReturn($headerBag);
-        $request->expects($this->never())->method('setAuthIdentity');
+        $response = $this->runMiddleware(
+            new AuthenticationMiddleware($authenticator),
+            $typedRequest,
+            $this->createStub(Route::class)
+        );
 
-        $middleware = new AuthenticationMiddleware($authenticator);
-        
-        $response = $this->createMock(AbstractApivalkResponse::class);
-        $next = (fn($req) => $response);
-
-        $result = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertSame($response, $result);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
-    public function testProcessWithInvalidToken(): void
+    public function testAnInvalidTokenLeavesTheGuestIdentity(): void
     {
-        $token = 'invalid-token';
-        
         $authenticator = $this->createMock(AuthenticatorInterface::class);
-        $authenticator->expects($this->once())
-            ->method('authenticate')
-            ->with($token)
-            ->willReturn(null);
+        $authenticator->expects($this->once())->method('authenticate')->with('invalid-token')->willReturn(null);
 
-        $headerBag = new ParameterBag();
-        $headerBag->set(new Parameter('Authorization', 'Bearer ' . $token, 'Bearer ' . $token));
+        $typedRequest = $this->createMock(ApivalkRequestInterface::class);
+        $typedRequest->expects($this->never())->method('setAuthIdentity');
 
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $request->method('header')->willReturn($headerBag);
-        $request->expects($this->never())->method('setAuthIdentity');
+        $response = $this->runMiddleware(
+            new AuthenticationMiddleware($authenticator),
+            $typedRequest,
+            $this->createStub(Route::class),
+            new ServerRequest('GET', '/', ['Authorization' => 'Bearer invalid-token'])
+        );
 
-        $middleware = new AuthenticationMiddleware($authenticator);
-        
-        $response = $this->createMock(AbstractApivalkResponse::class);
-        $next = (fn($req) => $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
+    }
 
-        $result = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertSame($response, $result);
+    public function testTheSchemeNameIsCaseInsensitive(): void
+    {
+        $authenticator = $this->createMock(AuthenticatorInterface::class);
+        $authenticator->expects($this->once())->method('authenticate')->with('valid-token')->willReturn(null);
+
+        $this->runMiddleware(
+            new AuthenticationMiddleware($authenticator),
+            $this->createStub(ApivalkRequestInterface::class),
+            $this->createStub(Route::class),
+            new ServerRequest('GET', '/', ['Authorization' => 'bearer valid-token'])
+        );
+    }
+
+    /** @return \Iterator<string, array{string}> */
+    public static function headersWithoutABearerToken(): \Iterator
+    {
+        yield 'another scheme' => ['Basic dXNlcjpwYXNz'];
+        yield 'Bearer later in the value' => ['Token NotBearer abc'];
+        yield 'Bearer without a token' => ['Bearer '];
+        yield 'token with a space' => ['Bearer abc def'];
+    }
+
+    #[DataProvider('headersWithoutABearerToken')]
+    public function testAHeaderWithoutABearerTokenNeverReachesTheAuthenticator(string $authorization): void
+    {
+        $authenticator = $this->createMock(AuthenticatorInterface::class);
+        $authenticator->expects($this->never())->method('authenticate');
+
+        $response = $this->runMiddleware(
+            new AuthenticationMiddleware($authenticator),
+            $this->createStub(ApivalkRequestInterface::class),
+            $this->createStub(Route::class),
+            new ServerRequest('GET', '/', ['Authorization' => $authorization])
+        );
+
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
+    }
+
+    public function testAFailingAuthenticatorIsNotSwallowed(): void
+    {
+        $authenticator = $this->createStub(AuthenticatorInterface::class);
+        $authenticator->method('authenticate')->willThrowException(new \RuntimeException('identity provider down'));
+
+        $this->expectExceptionMessageIsOrContains('identity provider down');
+
+        $this->runMiddleware(
+            new AuthenticationMiddleware($authenticator),
+            $this->createStub(ApivalkRequestInterface::class),
+            $this->createStub(Route::class),
+            new ServerRequest('GET', '/', ['Authorization' => 'Bearer valid-token'])
+        );
+    }
+
+    public function testInTheGlobalStackItFailsForEveryRequest(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        // no ApivalkContext: the global stack runs before routing
+        new AuthenticationMiddleware($this->createStub(AuthenticatorInterface::class))->process(
+            new ServerRequest('GET', '/'),
+            $this->createStub(RequestHandlerInterface::class)
+        );
+    }
+
+    /** @return \Iterator<string, array{string}> */
+    public static function authorizationHeaderNames(): \Iterator
+    {
+        yield 'canonical' => ['Authorization'];
+        yield 'lower case' => ['authorization'];
+        yield 'upper case' => ['AUTHORIZATION'];
     }
 }

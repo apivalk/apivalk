@@ -10,12 +10,14 @@ use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 
 class QueryParameterPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $request->setQueryParameterBag(
             ParameterBagFactory::createQueryBag(
                 $context->getRoute(),
-                $context->getDocumentation()->getQueryProperties()
+                $context->getDocumentation()->getQueryProperties(),
+                $context->getServerRequest()->getQueryParams()
             )
         );
     }

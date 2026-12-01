@@ -1,7 +1,7 @@
 DC = docker compose
-RUN = $(DC) run --rm php74
+RUN = $(DC) run --rm php85
 
-.PHONY: build composer test phpstan ci
+.PHONY: build composer rector test phpstan docblocks ci
 
 build:
 	$(DC) build
@@ -12,7 +12,14 @@ composer:
 test:
 	$(RUN) composer test-unit && $(RUN) composer test-integration
 
+rector:
+	$(RUN) composer rector
+
 phpstan:
 	$(RUN) composer phpstan
 
-ci: composer phpstan test
+# Regenerates the docblocks and shapes of the RealWorld fixtures, CI fails when they are out of date
+docblocks:
+	$(RUN) php Tests/Integration/RealWorld/Bootstrap/generate-docblocks.php
+
+ci: composer rector phpstan test

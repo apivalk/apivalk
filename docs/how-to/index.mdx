@@ -34,7 +34,11 @@ Pick the guide that matches what you're doing right now:
 - [Add pagination](/how-to/pagination) — page, offset, and cursor strategies, with response envelopes.
 - [Add rate limiting](/how-to/rate-limiting) — per-IP limits and custom strategies.
 
+## Running in production
+
+- [Run in FrankenPHP worker mode](/how-to/frankenphp-worker): boot Apivalk once per worker, the request loop, and what has to stay stateless.
+
 ## Extending Apivalk
 
-- [Write a custom middleware](/how-to/custom-middleware) — the `MiddlewareInterface` contract, ordering, and request/response mutation.
+- [Write a custom middleware](/how-to/custom-middleware) — the PSR-15 contract, the routed and global stacks, ordering, and request/response mutation.
 - [Generate OpenAPI and request docblocks](/how-to/generate-openapi) — a small PHP script you can drop in `bin/` to render `openapi.json` and generate IDE autocomplete shapes.

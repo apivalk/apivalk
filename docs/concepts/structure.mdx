@@ -36,7 +36,7 @@ The defining feature of Apivalk is that **documentation is code**. Instead of wr
 
 #### Type Safety
 
-Even in PHP 7.4, Apivalk enforces strict type-safety through its Property system. Every incoming piece of data is validated against a schema before it ever reaches your controller.
+On top of PHP's native types, Apivalk enforces strict type-safety through its Property system. Every incoming piece of data is validated against a schema before it ever reaches your controller.
 
 #### Automated Discovery
 
@@ -50,9 +50,9 @@ The project is organized into logical modules, each with a clear responsibility:
 
 The heart of the framework. It contains the Property and Validator system.
 
-- `Property/`: Definitions for String, Number, Boolean, Array, and Object properties.
-- `Validator/`: Logic to validate raw data against Property definitions.
-- `OpenAPI/`: Generators that transform Property schemas into OpenAPI 3.0 JSON.
+- `Property/`: Definitions for String, Integer, Float, Boolean, Enum, Date, DateTime, Array, SimpleArray, Object, Binary, Byte and File properties.
+- `Property/Validator/`: Logic to validate raw data against Property definitions.
+- `OpenAPI/`: Generators that transform Property schemas into OpenAPI 3.2 JSON.
 - `DocBlock/`: Generators that create PHP DocBlocks for type-hinting Request objects.
 
 #### `Http/`
@@ -60,11 +60,13 @@ The heart of the framework. It contains the Property and Validator system.
 The standard web layer.
 
 - `Request/`: Abstractions for HTTP requests, divided into "Bags" (Header, Query, Path, Body, File).
-- `Request/Population/`: The strategy pipeline that populates the request object (11 strategies + a collection that wires the defaults).
+- `Request/Population/`: The strategy pipeline that populates the request object (10 strategies + a collection that wires the defaults).
 - `Response/`: A suite of pre-defined response types (200, 400, 404, 500, etc.) ensuring consistent API output.
 - `Controller/`: Base classes for your business logic. Includes `Controller/Resource/` — abstract CRUD controllers that pair with `AbstractResource` to eliminate boilerplate.
 - `Method/`: Typed representations of HTTP verbs.
-- `Renderer/`: Handles the final conversion of Response objects to the output stream (defaulting to JSON).
+- `Response/Responder`: Turns a typed response into a PSR-7 response (JSON, or the stream of a file download).
+- `Handler/`: The PSR-15 handlers behind `Apivalk::handle()`: `RoutingHandler` routes and builds the typed request, `DispatchHandler` invokes the controller.
+- `Emitter/`: `SapiEmitter` sends a PSR-7 response through PHP's SAPI, used by `Apivalk::run()`.
 
 #### `Resource/`
 
@@ -87,6 +89,7 @@ A generic caching layer used for performance optimization.
 
 - `CacheInterface`: The base contract for all cache adapters.
 - `FilesystemCache`: A disk-based implementation of the cache.
+- `PhpFileCache`: Stores entries as PHP files so OPcache serves them, meant for the route index.
 - `CacheItem`: A standardized object representing a cached entry, including TTL and creation metadata.
 - [Learn more about Cache](/cache/index)
 
@@ -105,7 +108,7 @@ A robust, OpenAPI-compliant security and authorization system.
 
 #### `Util/`
 
-Contains the `ClassLocator`, which is used for scanning namespaces and finding framework-compliant classes.
+Contains the `ClassLocator`, which is used for scanning namespaces and finding framework-compliant classes, and the `IpResolver`, which resolves the client IP (see [Trusted Proxies](/configuration#trusted-proxies)).
 
 ### 3. The Property & Validator System
 

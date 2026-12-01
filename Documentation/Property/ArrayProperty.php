@@ -6,23 +6,21 @@ namespace apivalk\apivalk\Documentation\Property;
 
 class ArrayProperty extends AbstractProperty
 {
-    private AbstractObjectProperty $objectProperty;
-
     public function __construct(
         string $propertyName,
-        string $propertyDescription = '',
-        AbstractObjectProperty $objectProperty
+        string $propertyDescription,
+        private readonly AbstractObjectProperty $objectProperty
     ) {
         parent::__construct($propertyName, $propertyDescription);
-
-        $this->objectProperty = $objectProperty;
     }
 
+    #[\Override]
     public function getType(): string
     {
         return 'array';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'array';
@@ -33,6 +31,7 @@ class ArrayProperty extends AbstractProperty
         return $this->objectProperty;
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         return [

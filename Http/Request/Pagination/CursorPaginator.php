@@ -6,16 +6,13 @@ namespace apivalk\apivalk\Http\Request\Pagination;
 
 class CursorPaginator
 {
-    private ?string $cursor;
-    private int $limit;
+    private readonly int $limit;
 
-    public function __construct(?string $cursor, int $limit)
+    public function __construct(private readonly ?string $cursor, int $limit)
     {
         if ($limit <= 0) {
             $limit = 50;
         }
-
-        $this->cursor = $cursor;
         $this->limit = $limit;
     }
 

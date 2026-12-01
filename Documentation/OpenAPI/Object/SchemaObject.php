@@ -9,6 +9,7 @@ use apivalk\apivalk\Http\Response\Pagination\CursorPaginationResponse;
 use apivalk\apivalk\Http\Response\Pagination\OffsetPaginationResponse;
 use apivalk\apivalk\Http\Response\Pagination\PagePaginationResponse;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
+use apivalk\apivalk\Router\Route\Pagination\PaginationTypeEnum;
 
 /**
  * Class SchemaObject
@@ -19,12 +20,6 @@ use apivalk\apivalk\Router\Route\Pagination\Pagination;
  */
 class SchemaObject implements ObjectInterface
 {
-    private string $type;
-    private bool $required;
-    /** @var AbstractProperty[] */
-    private array $properties;
-    private ?Pagination $pagination;
-
     /** @var array<string, mixed>|null */
     private ?array $rawSchema = null;
 
@@ -43,15 +38,13 @@ class SchemaObject implements ObjectInterface
     }
 
     public function __construct(
-        string $type,
-        bool $required = true,
-        array $properties = [],
-        ?Pagination $pagination = null
-    ) {
-        $this->type = $type;
-        $this->required = $required;
-        $this->properties = $properties;
-        $this->pagination = $pagination;
+        private readonly string $type,
+        private readonly bool $required = true,
+        /** @var AbstractProperty[] */
+        private readonly array $properties = [],
+        private readonly ?Pagination $pagination = null
+    )
+    {
     }
 
     public function getType(): string
@@ -64,6 +57,7 @@ class SchemaObject implements ObjectInterface
         return $this->required;
     }
 
+    /** @return AbstractProperty[] */
     public function getProperties(): array
     {
         return $this->properties;
@@ -74,6 +68,7 @@ class SchemaObject implements ObjectInterface
         return $this->pagination;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         if ($this->rawSchema !== null) {
@@ -90,17 +85,18 @@ class SchemaObject implements ObjectInterface
             }
         }
 
-        if ($this->getPagination() !== null) {
+        $pagination = $this->getPagination();
+        if ($pagination instanceof Pagination) {
             $paginationProperties = [];
 
-            switch ($this->pagination->getType()) {
-                case Pagination::TYPE_PAGE:
+            switch ($pagination->getType()) {
+                case PaginationTypeEnum::Page:
                     $paginationProperties = PagePaginationResponse::getResponseDocumentationProperties();
                     break;
-                case Pagination::TYPE_OFFSET:
+                case PaginationTypeEnum::Offset:
                     $paginationProperties = OffsetPaginationResponse::getResponseDocumentationProperties();
                     break;
-                case Pagination::TYPE_CURSOR:
+                case PaginationTypeEnum::Cursor:
                     $paginationProperties = CursorPaginationResponse::getResponseDocumentationProperties();
                     break;
             }

@@ -9,11 +9,11 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\ResponseObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\MediaTypeObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\HeaderObject;
 
-class ResponseObjectTest extends TestCase
+final class ResponseObjectTest extends TestCase
 {
     public function testResponseObjectToArray(): void
     {
-        $mediaType = $this->createMock(MediaTypeObject::class);
+        $mediaType = $this->createStub(MediaTypeObject::class);
         $mediaType->method('toArray')->willReturn([
             'application/json' => [
                 'schema' => ['type' => 'object']
@@ -40,8 +40,8 @@ class ResponseObjectTest extends TestCase
         );
         $this->assertArrayHasKey('content', $result[200]);
 
-        $this->assertEquals(200, $response->getStatusCode());
-        $this->assertEquals('OK', $response->getDescription());
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('OK', $response->getDescription());
         $this->assertSame($mediaType, $response->getContent());
         $this->assertCount(1, $response->getHeaders());
     }

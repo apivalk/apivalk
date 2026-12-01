@@ -148,7 +148,7 @@ class OpenAPI
             $paths += $path->toArray();
         }
 
-        $webhooks = array_map(static fn($path) => $path->toArray(), $this->webhooks);
+        $webhooks = array_map(static fn(PathItemObject $path): array => $path->toArray(), $this->webhooks);
 
         $tags = [];
         foreach ($this->tags as $tag) {
@@ -180,6 +180,6 @@ class OpenAPI
 
     public function toJson(): string
     {
-        return json_encode($this->toArray());
+        return json_encode($this->toArray(), JSON_THROW_ON_ERROR);
     }
 }

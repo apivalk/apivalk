@@ -21,16 +21,25 @@ use apivalk\apivalk\Http\Controller\AbstractApivalkController;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Router\Route\Route;
-use apivalk\apivalk\Http\Method\GetMethod;
+use apivalk\apivalk\Router\Route\Sort\Sort;
+use apivalk\apivalk\Documentation\Property\IntegerProperty;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use App\Http\Request\Pet\GetPetRequest;
 use App\Http\Response\Pet\GetPetResponse;
 use App\Http\Response\Common\NotFoundResponse;
+use App\Repository\PetRepository;
 
 class GetPetController extends AbstractApivalkController
 {
+    public function __construct(private readonly PetRepository $petRepository)
+    {
+    }
+
     public static function getRoute(): Route
     {
-        return new Route('/pet/{id}', new GetMethod());
+        return new Route('/pet/{id}', HttpMethodEnum::Get)
+            ->pathProperty(new IntegerProperty('id', 'Pet ID'))
+            ->sorting([Sort::asc('status')]);
     }
 
     public function __invoke(GetPetRequest $request): AbstractApivalkResponse
@@ -170,14 +179,15 @@ The error responses the framework produces around your controller are added on t
 
 ## Dependency Injection
 
-If you [configured a PSR-11 container](https://dopodev.mintlify.app/configuration#dependency-injection-psr-11-container), you can use constructor injection:
+If you [configured a PSR-11 container](/configuration#dependency-injection-psr-11-container), you can use constructor injection:
 
 ```php
-public function __construct(PetRepository $petRepository)
+public function __construct(private readonly PetRepository $petRepository)
 {
-    $this->petRepository = $petRepository;
 }
 ```
+
+The container is only asked for controllers it `has()`. Any other controller is created with `new $controllerClass()`, so a controller with constructor arguments that the container does not know fails with an `ArgumentCountError`. A controller factory set with `ApivalkConfiguration::setControllerFactory()` replaces this lookup entirely, see [Configuration](/configuration).
 
 ## Route Discovery
 
@@ -196,7 +206,9 @@ A minimal list controller looks like this:
 ```php
 use apivalk\apivalk\Http\Controller\Resource\AbstractListResourceController;
 use apivalk\apivalk\Http\Request\Resource\ResourceRequest;
+use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\Resource\ResourceListResponse;
+use apivalk\apivalk\Router\Route\Route;
 use App\Resource\AnimalResource;
 
 /**
@@ -207,6 +219,11 @@ final class ListAnimalController extends AbstractListResourceController
     public static function getResourceClass(): string
     {
         return AnimalResource::class;
+    }
+
+    protected static function buildRoute(): Route
+    {
+        return Route::get('/api/v1/animals')->description('List animals');
     }
 
     public function __invoke(ResourceRequest $request): AbstractApivalkResponse

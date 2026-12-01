@@ -4,8 +4,33 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\Property;
 
+use apivalk\apivalk\Documentation\Property\Validator\AbstractValidator;
+
+/**
+ * The cache form of a property: the keys every property has, plus the ones of its type.
+ *
+ * @phpstan-type SerializedProperty array{
+ *     class: class-string<AbstractProperty>,
+ *     name: string,
+ *     description: string,
+ *     isRequired: bool,
+ *     example: string|null,
+ *     validators: list<class-string<AbstractValidator>>,
+ *     default?: mixed,
+ *     enums?: array<array-key, mixed>,
+ *     format?: string,
+ *     minLength?: int|null,
+ *     maxLength?: int|null,
+ *     pattern?: string|null,
+ *     minimumValue?: int|float|null,
+ *     maximumValue?: int|float|null,
+ *     exclusiveMinimum?: bool|null,
+ *     exclusiveMaximum?: bool|null
+ * }
+ */
 class PropertySerializer
 {
+    /** @return SerializedProperty */
     public static function serialize(AbstractProperty $property): array
     {
         if ($property instanceof StringProperty) {
@@ -47,6 +72,7 @@ class PropertySerializer
         return self::serializeBase($property);
     }
 
+    /** @param array<string, mixed> $data */
     public static function deserialize(array $data): AbstractProperty
     {
         $class = $data['class'];
@@ -93,7 +119,18 @@ class PropertySerializer
 
         if (!empty($data['validators'])) {
             foreach (\array_values($data['validators']) as $validatorClass) {
-                $property->addValidator(new $validatorClass($property));
+                $validator = new $validatorClass($property);
+
+                if (!$validator instanceof AbstractValidator) {
+                    throw new \UnexpectedValueException(\sprintf(
+                        'Cached validator "%s" of property "%s" is not an %s',
+                        $validatorClass,
+                        $property->getPropertyName(),
+                        AbstractValidator::class
+                    ));
+                }
+
+                $property->addValidator($validator);
             }
         } else {
             $property->init();
@@ -102,16 +139,17 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeBase(AbstractProperty $property): array
     {
         $validators = [];
 
         foreach ($property->getValidators() as $validator) {
-            $validators[] = \get_class($validator);
+            $validators[] = $validator::class;
         }
 
         return [
-            'class' => \get_class($property),
+            'class' => $property::class,
             'name' => $property->getPropertyName(),
             'description' => $property->getPropertyDescription(),
             'isRequired' => $property->isRequired(),
@@ -120,6 +158,7 @@ class PropertySerializer
         ];
     }
 
+    /** @return SerializedProperty */
     private static function serializeStringProperty(StringProperty $property): array
     {
         $data = self::serializeBase($property);
@@ -132,6 +171,7 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeStringProperty(array $data): StringProperty
     {
         $property = new StringProperty($data['name'], $data['description']);
@@ -152,6 +192,7 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeEnumProperty(EnumProperty $property): array
     {
         $data = self::serializeBase($property);
@@ -162,6 +203,7 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeEnumProperty(array $data): EnumProperty
     {
         $property = new EnumProperty($data['name'], $data['description'], $data['enums'] ?? []);
@@ -173,6 +215,7 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeDateProperty(DateProperty $property): array
     {
         $data = self::serializeBase($property);
@@ -182,6 +225,7 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeDateProperty(array $data): DateProperty
     {
         $property = new DateProperty($data['name'], $data['description']);
@@ -193,6 +237,7 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeDateTimeProperty(DateTimeProperty $property): array
     {
         $data = self::serializeBase($property);
@@ -202,6 +247,7 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeDateTimeProperty(array $data): DateTimeProperty
     {
         $property = new DateTimeProperty($data['name'], $data['description']);
@@ -213,6 +259,7 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeByteProperty(ByteProperty $property): array
     {
         $data = self::serializeBase($property);
@@ -225,6 +272,7 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeByteProperty(array $data): ByteProperty
     {
         $property = new ByteProperty($data['name'], $data['description']);
@@ -245,6 +293,7 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeBinaryProperty(BinaryProperty $property): array
     {
         $data = self::serializeBase($property);
@@ -257,6 +306,7 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeBinaryProperty(array $data): BinaryProperty
     {
         $property = new BinaryProperty($data['name'], $data['description']);
@@ -277,11 +327,12 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeIntegerProperty(IntegerProperty $property): array
     {
         $data = self::serializeBase($property);
 
-        $data['format'] = $property->getFormat();
+        $data['format'] = $property->getFormat()->value;
         $data['minimumValue'] = $property->getMinimumValue();
         $data['maximumValue'] = $property->getMaximumValue();
         $data['exclusiveMinimum'] = $property->isExclusiveMinimum();
@@ -290,12 +341,13 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeIntegerProperty(array $data): IntegerProperty
     {
         $property = new IntegerProperty(
             $data['name'],
             $data['description'],
-            $data['format'] ?? IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::from($data['format'] ?? IntegerFormatEnum::Int64->value)
         );
 
         if (isset($data['minimumValue'])) {
@@ -314,11 +366,12 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeFloatProperty(FloatProperty $property): array
     {
         $data = self::serializeBase($property);
 
-        $data['format'] = $property->getFormat();
+        $data['format'] = $property->getFormat()->value;
         $data['minimumValue'] = $property->getMinimumValue();
         $data['maximumValue'] = $property->getMaximumValue();
         $data['exclusiveMinimum'] = $property->isExclusiveMinimum();
@@ -327,12 +380,13 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeFloatProperty(array $data): FloatProperty
     {
         $property = new FloatProperty(
             $data['name'],
             $data['description'],
-            $data['format'] ?? FloatProperty::FORMAT_DOUBLE
+            FloatFormatEnum::from($data['format'] ?? FloatFormatEnum::Double->value)
         );
 
         if (isset($data['minimumValue'])) {
@@ -351,6 +405,7 @@ class PropertySerializer
         return $property;
     }
 
+    /** @return SerializedProperty */
     private static function serializeBooleanProperty(BooleanProperty $property): array
     {
         $data = self::serializeBase($property);
@@ -360,6 +415,7 @@ class PropertySerializer
         return $data;
     }
 
+    /** @param array<string, mixed> $data */
     private static function deserializeBooleanProperty(array $data): BooleanProperty
     {
         return new BooleanProperty(

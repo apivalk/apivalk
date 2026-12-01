@@ -8,7 +8,7 @@ use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use PHPUnit\Framework\TestCase;
 
-class ApivalkResponseDocumentationTest extends TestCase
+final class ApivalkResponseDocumentationTest extends TestCase
 {
     private ApivalkResponseDocumentation $responseDocumentation;
 

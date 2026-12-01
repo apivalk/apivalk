@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Middleware;
 
+use Psr\Http\Message\ServerRequestInterface;
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
+use PHPUnit\Framework\MockObject\Stub;
 use apivalk\apivalk\Router\Route\Route;
-use apivalk\apivalk\Http\Method\MethodInterface;
 use apivalk\apivalk\Http\Request\File\FileBag;
 use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
@@ -32,7 +35,7 @@ use apivalk\apivalk\Http\Response\BadValidationApivalkResponse;
 use apivalk\apivalk\Middleware\RequestValidationMiddleware;
 use apivalk\apivalk\Router\RateLimit\RateLimitResult;
 use apivalk\apivalk\Router\Route\Filter\BinaryFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\BooleanFilter;
 use apivalk\apivalk\Router\Route\Filter\ByteFilter;
 use apivalk\apivalk\Router\Route\Filter\DateFilter;
@@ -47,9 +50,12 @@ use apivalk\apivalk\Router\Route\Pagination\Pagination;
 use apivalk\apivalk\Router\Route\Sort\SortBag;
 use apivalk\apivalk\Security\AuthIdentity\GuestAuthIdentity;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 
-class RequestValidationMiddlewareTest extends TestCase
+final class RequestValidationMiddlewareTest extends TestCase
 {
+    use MiddlewareTestTrait;
+
     public function testProcessSuccess(): void
     {
         $middleware = new RequestValidationMiddleware();
@@ -88,7 +94,7 @@ class RequestValidationMiddlewareTest extends TestCase
                 return self::$d;
             }
 
-            public function populate(Route $route, ApivalkRequestDocumentation $documentation): void
+            public function populate(Route $route, ApivalkRequestDocumentation $documentation, ServerRequestInterface $serverRequest): void
             {
             }
 
@@ -97,9 +103,9 @@ class RequestValidationMiddlewareTest extends TestCase
                 return self::$d;
             }
 
-            public function getMethod(): MethodInterface
+            public function getMethod(): HttpMethodEnum
             {
-                return $this->createMock(MethodInterface::class);
+                return $this->createStub(HttpMethodEnum::class);
             }
 
             public function header(): ParameterBag
@@ -129,7 +135,7 @@ class RequestValidationMiddlewareTest extends TestCase
                 return new FileBag();
             }
 
-            public function getAuthIdentity(): AbstractAuthIdentity
+            public function getAuthIdentity(): GuestAuthIdentity
             {
                 return new GuestAuthIdentity([]);
             }
@@ -141,6 +147,28 @@ class RequestValidationMiddlewareTest extends TestCase
             public function getIp(): string
             {
                 return '127.0.0.1';
+            }
+
+            public function getServerRequest(): ServerRequestInterface
+            {
+                throw new \LogicException('not used by this test');
+            }
+
+            public function setServerRequest(ServerRequestInterface $serverRequest): void
+            {
+            }
+
+            public function getApivalkTraceId(): string
+            {
+                return 'test-trace-id';
+            }
+
+            public function setApivalkTraceId(string $apivalkTraceId): void
+            {
+            }
+
+            public function setIp(?string $ip): void
+            {
             }
 
             public function getRateLimitResult(): ?RateLimitResult
@@ -171,16 +199,14 @@ class RequestValidationMiddlewareTest extends TestCase
                 return new FilterBag();
             }
 
-            public function paginator()
+            public function paginator(): Pagination
             {
-                return new Pagination('page');
+                return Pagination::page();
             }
         };
 
-        $next = (fn($req) => $this->createMock(AbstractApivalkResponse::class));
-
-        $response = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $response = $this->runMiddleware($middleware, $request, $this->createStub(Route::class));
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testProcessValidationError(): void
@@ -206,7 +232,7 @@ class RequestValidationMiddlewareTest extends TestCase
         };
         $prop->setIsRequired(true);
 
-        $validator = $this->createMock(AbstractValidator::class);
+        $validator = $this->createStub(AbstractValidator::class);
         $validator->method('validate')->willReturn(new ValidatorResult(false, 'Invalid value'));
         $prop->addValidator($validator);
 
@@ -225,7 +251,7 @@ class RequestValidationMiddlewareTest extends TestCase
                 return self::$d;
             }
 
-            public function populate(Route $route, ApivalkRequestDocumentation $documentation): void
+            public function populate(Route $route, ApivalkRequestDocumentation $documentation, ServerRequestInterface $serverRequest): void
             {
             }
 
@@ -234,9 +260,9 @@ class RequestValidationMiddlewareTest extends TestCase
                 return self::$d;
             }
 
-            public function getMethod(): MethodInterface
+            public function getMethod(): HttpMethodEnum
             {
-                return $this->createMock(MethodInterface::class);
+                return $this->createStub(HttpMethodEnum::class);
             }
 
             public function header(): ParameterBag
@@ -266,7 +292,7 @@ class RequestValidationMiddlewareTest extends TestCase
                 return new FileBag();
             }
 
-            public function getAuthIdentity(): AbstractAuthIdentity
+            public function getAuthIdentity(): GuestAuthIdentity
             {
                 return new GuestAuthIdentity([]);
             }
@@ -278,6 +304,28 @@ class RequestValidationMiddlewareTest extends TestCase
             public function getIp(): string
             {
                 return '127.0.0.1';
+            }
+
+            public function getServerRequest(): ServerRequestInterface
+            {
+                throw new \LogicException('not used by this test');
+            }
+
+            public function setServerRequest(ServerRequestInterface $serverRequest): void
+            {
+            }
+
+            public function getApivalkTraceId(): string
+            {
+                return 'test-trace-id';
+            }
+
+            public function setApivalkTraceId(string $apivalkTraceId): void
+            {
+            }
+
+            public function setIp(?string $ip): void
+            {
             }
 
             public function getRateLimitResult(): ?RateLimitResult
@@ -308,18 +356,15 @@ class RequestValidationMiddlewareTest extends TestCase
                 return new FilterBag();
             }
 
-            public function paginator()
+            public function paginator(): Pagination
             {
-                return new Pagination('page');
+                return Pagination::page();
             }
         };
 
-        $next = (fn($req) => $this->createMock(AbstractApivalkResponse::class));
-
-        $response = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
-        /** @var BadValidationApivalkResponse $response */
-        $this->assertCount(1, $response->getErrors());
+        $response = $this->runMiddleware($middleware, $request, $this->createStub(Route::class));
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertCount(1, $this->jsonOf($response)['errors']);
     }
 
     public function testFilterValidationSuccess(): void
@@ -329,18 +374,16 @@ class RequestValidationMiddlewareTest extends TestCase
         $property = new StringProperty('status');
         $property->setIsRequired(false);
 
-        $filter = new StringFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 'active', null);
+        $filter = new StringFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 'active', null);
 
         $filterBag = new FilterBag();
         $filterBag->set($filter);
 
         $request = $this->createRequest(new ApivalkRequestDocumentation(), $filterBag);
 
-        $next = (fn($req) => $this->createMock(AbstractApivalkResponse::class));
-
-        $response = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $response = $this->runMiddleware($middleware, $request, $this->createStub(Route::class));
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testFilterValidationFailsWithInvalidValue(): void
@@ -350,24 +393,21 @@ class RequestValidationMiddlewareTest extends TestCase
         $property = new StringProperty('status');
         $property->setIsRequired(false);
 
-        $validator = $this->createMock(AbstractValidator::class);
+        $validator = $this->createStub(AbstractValidator::class);
         $validator->method('validate')->willReturn(new ValidatorResult(false, 'Invalid value'));
         $property->addValidator($validator);
 
-        $filter = new StringFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 'invalid', null);
+        $filter = new StringFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 'invalid', null);
 
         $filterBag = new FilterBag();
         $filterBag->set($filter);
 
         $request = $this->createRequest(new ApivalkRequestDocumentation(), $filterBag);
 
-        $next = (fn($req) => $this->createMock(AbstractApivalkResponse::class));
-
-        $response = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
-        /** @var BadValidationApivalkResponse $response */
-        $this->assertCount(1, $response->getErrors());
+        $response = $this->runMiddleware($middleware, $request, $this->createStub(Route::class));
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertCount(1, $this->jsonOf($response)['errors']);
     }
 
     public function testFilterValidationSkipsNullValueWhenNotRequired(): void
@@ -377,43 +417,32 @@ class RequestValidationMiddlewareTest extends TestCase
         $property = new StringProperty('status');
         $property->setIsRequired(false);
 
-        $validator = $this->createMock(AbstractValidator::class);
+        $validator = $this->createStub(AbstractValidator::class);
         $validator->method('validate')->willReturn(new ValidatorResult(false, 'Invalid value'));
         $property->addValidator($validator);
 
-        $filter = new StringFilter($property, Operator::EQ);
+        $filter = new StringFilter($property, OperatorEnum::Eq);
 
         $filterBag = new FilterBag();
         $filterBag->set($filter);
 
         $request = $this->createRequest(new ApivalkRequestDocumentation(), $filterBag);
 
-        $next = (fn($req) => $this->createMock(AbstractApivalkResponse::class));
-
-        $response = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $response = $this->runMiddleware($middleware, $request, $this->createStub(Route::class));
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
-    public function testFilterValidationFailsWhenRequiredAndNull(): void
+    public function testAFilterTheClientDidNotSendIsNoError(): void
     {
-        $middleware = new RequestValidationMiddleware();
-
-        $property = new StringProperty('status');
-        $property->setIsRequired(true);
-
-        $filter = new StringFilter($property, Operator::EQ);
-
+        // properties are required by default; as a filter the same property is an optional query parameter
         $filterBag = new FilterBag();
-        $filterBag->set($filter);
+        $filterBag->set(new StringFilter(new StringProperty('status'), OperatorEnum::Eq));
 
         $request = $this->createRequest(new ApivalkRequestDocumentation(), $filterBag);
 
-        $next = (fn($req) => $this->createMock(AbstractApivalkResponse::class));
+        $response = $this->runMiddleware(new RequestValidationMiddleware(), $request, $this->createStub(Route::class));
 
-        $response = $middleware->process($request, $this->createMock(AbstractApivalkController::class), $next);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
-        /** @var BadValidationApivalkResponse $response */
-        $this->assertCount(1, $response->getErrors());
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testDateTimeFilterDoesNotFatalOnTypedValue(): void
@@ -422,11 +451,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new DateTimeFilter($property, Operator::GT);
-        $filter->setCondition(Operator::GT, new \DateTime('2024-01-15T14:30:00+00:00'), '2024-01-15T14:30:00+00:00');
+        $filter = new DateTimeFilter($property, OperatorEnum::Gt);
+        $filter->setCondition(OperatorEnum::Gt, new \DateTime('2024-01-15T14:30:00+00:00'), '2024-01-15T14:30:00+00:00');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testDateTimeFilterReportsErrorForUnparseableInput(): void
@@ -435,13 +464,12 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new DateTimeFilter($property, Operator::GT);
-        $filter->setCondition(Operator::GT, null, 'not-a-datetime');
+        $filter = new DateTimeFilter($property, OperatorEnum::Gt);
+        $filter->setCondition(OperatorEnum::Gt, null, 'not-a-datetime');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
-        /** @var BadValidationApivalkResponse $response */
-        $this->assertCount(1, $response->getErrors());
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertCount(1, $this->jsonOf($response)['errors']);
     }
 
     public function testDateFilterDoesNotFatalOnTypedValue(): void
@@ -450,11 +478,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new DateFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, new \DateTime('2024-01-15'), '2024-01-15');
+        $filter = new DateFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, new \DateTime('2024-01-15'), '2024-01-15');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testDateFilterReportsErrorForUnparseableInput(): void
@@ -463,11 +491,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new DateFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, null, '15/01/2024');
+        $filter = new DateFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, null, '15/01/2024');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
     }
 
     public function testIntegerFilterPassesValidValue(): void
@@ -476,11 +504,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new IntegerFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 42, '42');
+        $filter = new IntegerFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 42, '42');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testFloatFilterPassesValidValue(): void
@@ -489,11 +517,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new FloatFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 4.5, '4.5');
+        $filter = new FloatFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 4.5, '4.5');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testBooleanFilterPassesValidValue(): void
@@ -502,11 +530,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new BooleanFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, true, 'true');
+        $filter = new BooleanFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, true, 'true');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testEnumFilterPassesValidValue(): void
@@ -515,11 +543,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new EnumFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 'active', 'active');
+        $filter = new EnumFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 'active', 'active');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testEnumFilterRejectsValueOutsideAllowedSet(): void
@@ -528,11 +556,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new EnumFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 'archived', 'archived');
+        $filter = new EnumFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 'archived', 'archived');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
     }
 
     public function testBinaryFilterPassesValidValue(): void
@@ -541,11 +569,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new BinaryFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 'payload', 'payload');
+        $filter = new BinaryFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 'payload', 'payload');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testByteFilterPassesValidValue(): void
@@ -554,12 +582,12 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->init();
         $property->setIsRequired(false);
 
-        $filter = new ByteFilter($property, Operator::EQ);
+        $filter = new ByteFilter($property, OperatorEnum::Eq);
         $base64 = base64_encode('payload');
-        $filter->setCondition(Operator::EQ, $base64, $base64);
+        $filter->setCondition(OperatorEnum::Eq, $base64, $base64);
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testRawValueOnlyTriggersValidation(): void
@@ -567,15 +595,15 @@ class RequestValidationMiddlewareTest extends TestCase
         $property = new StringProperty('status', '');
         $property->setIsRequired(false);
 
-        $validator = $this->createMock(AbstractValidator::class);
+        $validator = $this->createStub(AbstractValidator::class);
         $validator->method('validate')->willReturn(new ValidatorResult(false, 'Invalid value'));
         $property->addValidator($validator);
 
-        $filter = new StringFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, null, 'something');
+        $filter = new StringFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, null, 'something');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
     }
 
     public function testEnumFilterRejectsInvalidValueViaFactoryAlone(): void
@@ -584,13 +612,12 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->setIsRequired(false);
         // no $property->init() — the filter constructor must register the validator
 
-        $filter = new EnumFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 'archived', 'archived');
+        $filter = new EnumFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 'archived', 'archived');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
-        /** @var BadValidationApivalkResponse $response */
-        $this->assertCount(1, $response->getErrors());
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertCount(1, $this->jsonOf($response)['errors']);
     }
 
     public function testIntegerFilterRejectsValueBelowMinimumViaFactoryAlone(): void
@@ -600,11 +627,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->setIsRequired(false);
         // no $property->init()
 
-        $filter = new IntegerFilter($property, Operator::GT);
-        $filter->setCondition(Operator::GT, -1, '-1');
+        $filter = new IntegerFilter($property, OperatorEnum::Gt);
+        $filter->setCondition(OperatorEnum::Gt, -1, '-1');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
     }
 
     public function testStringFilterRejectsValueExceedingMaxLengthViaFactoryAlone(): void
@@ -614,11 +641,11 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->setIsRequired(false);
         // no $property->init()
 
-        $filter = new StringFilter($property, Operator::EQ);
-        $filter->setCondition(Operator::EQ, 'toolongvalue', 'toolongvalue');
+        $filter = new StringFilter($property, OperatorEnum::Eq);
+        $filter->setCondition(OperatorEnum::Eq, 'toolongvalue', 'toolongvalue');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
     }
 
     public function testDateTimeFilterRejectsInvalidInputViaFactoryAlone(): void
@@ -627,20 +654,20 @@ class RequestValidationMiddlewareTest extends TestCase
         $property->setIsRequired(false);
         // no $property->init()
 
-        $filter = new DateTimeFilter($property, Operator::GT);
-        $filter->setCondition(Operator::GT, null, 'not-a-datetime');
+        $filter = new DateTimeFilter($property, OperatorEnum::Gt);
+        $filter->setCondition(OperatorEnum::Gt, null, 'not-a-datetime');
 
         $response = $this->runFilterMiddleware($filter);
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
     }
 
     public function testWithoutTranslatorTheMessageStaysEnglish(): void
     {
-        $response = $this->processRequiredStatusFilter(new RequestValidationMiddleware());
+        $response = $this->processMissingRequiredStatus(new RequestValidationMiddleware());
 
-        $error = $response->getErrors()[0];
-        $this->assertSame('This field is required.', $error->getMessage());
-        $this->assertSame(ValidatorResult::FIELD_IS_REQUIRED, $error->getErrorKey());
+        $error = $this->jsonOf($response)['errors'][0];
+        $this->assertSame('This field is required.', $error['message']);
+        $this->assertSame(ValidationErrorEnum::FieldIsRequired->value, $error['key']);
     }
 
     public function testTranslatorReplacesTheMessageAndKeepsKeyAndParameter(): void
@@ -651,54 +678,45 @@ class RequestValidationMiddlewareTest extends TestCase
             ->with(
                 $this->callback(
                     static fn(ValidatorResult $result): bool
-                        => $result->getErrorKey() === ValidatorResult::FIELD_IS_REQUIRED
+                        => $result->getError() === ValidationErrorEnum::FieldIsRequired
                 ),
                 $this->callback(static fn(Locale $locale): bool => $locale->getTag() === Locale::de()->getTag())
             )
             ->willReturn('Dieses Feld ist erforderlich.');
 
-        $response = $this->processRequiredStatusFilter(new RequestValidationMiddleware($translator), Locale::de());
+        $response = $this->processMissingRequiredStatus(new RequestValidationMiddleware($translator), Locale::de());
 
-        $error = $response->getErrors()[0];
-        $this->assertSame('Dieses Feld ist erforderlich.', $error->getMessage());
-        $this->assertSame(ValidatorResult::FIELD_IS_REQUIRED, $error->getErrorKey());
-        $this->assertSame('status', $error->getParameter());
+        $error = $this->jsonOf($response)['errors'][0];
+        $this->assertSame('Dieses Feld ist erforderlich.', $error['message']);
+        $this->assertSame(ValidationErrorEnum::FieldIsRequired->value, $error['key']);
+        $this->assertSame('status', $error['parameter']);
     }
 
-    private function processRequiredStatusFilter(
+    private function processMissingRequiredStatus(
         RequestValidationMiddleware $middleware,
         ?Locale $locale = null
-    ): BadValidationApivalkResponse {
-        $property = new StringProperty('status');
-        $property->setIsRequired(true);
+    ): ResponseInterface {
+        $documentation = new ApivalkRequestDocumentation();
+        $documentation->addBodyProperty(new StringProperty('status'));
 
-        $filterBag = new FilterBag();
-        $filterBag->set(new StringFilter($property, Operator::EQ));
-
-        $response = $middleware->process(
-            $this->createRequest(new ApivalkRequestDocumentation(), $filterBag, $locale),
-            $this->createMock(AbstractApivalkController::class),
-            fn($req) => $this->createMock(AbstractApivalkResponse::class)
+        $response = $this->runMiddleware(
+            $middleware,
+            $this->createRequest($documentation, null, $locale),
+            $this->createStub(Route::class)
         );
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
 
         return $response;
     }
 
-    private function runFilterMiddleware(FilterInterface $filter): AbstractApivalkResponse
+    private function runFilterMiddleware(FilterInterface $filter): ResponseInterface
     {
         $filterBag = new FilterBag();
         $filterBag->set($filter);
 
         $request = $this->createRequest(new ApivalkRequestDocumentation(), $filterBag);
 
-        $next = (fn($req) => $this->createMock(AbstractApivalkResponse::class));
-
-        return (new RequestValidationMiddleware())->process(
-            $request,
-            $this->createMock(AbstractApivalkController::class),
-            $next
-        );
+        return $this->runMiddleware(new RequestValidationMiddleware(), $request, $this->createStub(Route::class));
     }
 
     private function createRequest(
@@ -711,13 +729,11 @@ class RequestValidationMiddlewareTest extends TestCase
         return new class($doc, $fb, $locale ?? Locale::en()) implements ApivalkRequestInterface {
             private static $d;
             private static $fb;
-            private Locale $locale;
 
-            public function __construct($d, $fb, Locale $locale)
+            public function __construct($d, $fb, private readonly Locale $locale)
             {
                 self::$d = $d;
                 self::$fb = $fb;
-                $this->locale = $locale;
             }
 
             public static function getDocumentation(): ApivalkRequestDocumentation
@@ -725,7 +741,7 @@ class RequestValidationMiddlewareTest extends TestCase
                 return self::$d;
             }
 
-            public function populate(Route $route, ApivalkRequestDocumentation $documentation): void
+            public function populate(Route $route, ApivalkRequestDocumentation $documentation, ServerRequestInterface $serverRequest): void
             {
             }
 
@@ -734,14 +750,9 @@ class RequestValidationMiddlewareTest extends TestCase
                 return self::$d;
             }
 
-            public function getMethod(): MethodInterface
+            public function getMethod(): HttpMethodEnum
             {
-                return new class implements MethodInterface {
-                    public function getMethod(): string
-                    {
-                        return 'GET';
-                    }
-                };
+                return HttpMethodEnum::Get;
             }
 
             public function header(): ParameterBag
@@ -769,7 +780,7 @@ class RequestValidationMiddlewareTest extends TestCase
                 return new FileBag();
             }
 
-            public function getAuthIdentity(): AbstractAuthIdentity
+            public function getAuthIdentity(): GuestAuthIdentity
             {
                 return new GuestAuthIdentity([]);
             }
@@ -781,6 +792,28 @@ class RequestValidationMiddlewareTest extends TestCase
             public function getIp(): string
             {
                 return '127.0.0.1';
+            }
+
+            public function getServerRequest(): ServerRequestInterface
+            {
+                throw new \LogicException('not used by this test');
+            }
+
+            public function setServerRequest(ServerRequestInterface $serverRequest): void
+            {
+            }
+
+            public function getApivalkTraceId(): string
+            {
+                return 'test-trace-id';
+            }
+
+            public function setApivalkTraceId(string $apivalkTraceId): void
+            {
+            }
+
+            public function setIp(?string $ip): void
+            {
             }
 
             public function getRateLimitResult(): ?RateLimitResult
@@ -811,9 +844,9 @@ class RequestValidationMiddlewareTest extends TestCase
                 return self::$fb;
             }
 
-            public function paginator()
+            public function paginator(): Pagination
             {
-                return new Pagination('page');
+                return Pagination::page();
             }
         };
     }

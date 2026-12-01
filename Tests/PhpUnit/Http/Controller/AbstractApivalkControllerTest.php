@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Http\Controller;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Documentation\Response\ControllerResponseScanner;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Request\RequestClassResolver;
@@ -17,7 +17,7 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Router\Route\Route;
 use PHPUnit\Framework\TestCase;
 
-class AbstractApivalkControllerTest extends TestCase
+final class AbstractApivalkControllerTest extends TestCase
 {
     public function testControllerDeclaresItsRouteAndIsInvokable(): void
     {
@@ -82,7 +82,7 @@ class ControllerTestController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/', new GetMethod());
+        return new Route('/', HttpMethodEnum::Get);
     }
 
     public function __invoke(ControllerTestRequest $request): AbstractApivalkResponse
@@ -95,7 +95,7 @@ class WideControllerTestController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/wide', new GetMethod());
+        return new Route('/wide', HttpMethodEnum::Get);
     }
 
     public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse

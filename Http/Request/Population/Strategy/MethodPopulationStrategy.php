@@ -9,6 +9,7 @@ use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 
 class MethodPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $request->setMethod($context->getRoute()->getMethod());

@@ -9,7 +9,7 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\Pagination\PaginationResponseInterface;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 
-class AbstractApivalkResponseTest extends TestCase
+final class AbstractApivalkResponseTest extends TestCase
 {
     public function testGettersAndSetters(): void
     {
@@ -24,7 +24,7 @@ class AbstractApivalkResponseTest extends TestCase
         $this->assertEquals(['X-Test' => 'Value'], $response->getHeaders());
 
         $this->assertFalse($response->hasPagination());
-        $pagination = $this->createMock(PaginationResponseInterface::class);
+        $pagination = $this->createStub(PaginationResponseInterface::class);
         $response->setPaginationResponse($pagination);
         $this->assertTrue($response->hasPagination());
         $this->assertSame($pagination, $response->getPaginationResponse());

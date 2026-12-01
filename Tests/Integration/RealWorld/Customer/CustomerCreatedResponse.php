@@ -4,19 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Integration\RealWorld\Customer;
 
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 
 class CustomerCreatedResponse extends AbstractApivalkResponse
 {
-    /** @var array<string, mixed> */
-    private array $customer;
-
     /** @param array<string, mixed> $customer */
-    public function __construct(array $customer)
+    public function __construct(private readonly array $customer)
     {
-        $this->customer = $customer;
     }
 
     public static function getDocumentation(): ApivalkResponseDocumentation
@@ -24,10 +21,10 @@ class CustomerCreatedResponse extends AbstractApivalkResponse
         $doc = new ApivalkResponseDocumentation();
         $doc->setDescription('Create customer response');
         $doc->addProperty(
-            new SimpleArrayProperty('roles', 'Role names assigned to the customer', SimpleArrayProperty::TYPE_STRING)
+            new SimpleArrayProperty('roles', 'Role names assigned to the customer', SimpleArrayItemTypeEnum::String)
         );
         $doc->addProperty(
-            new SimpleArrayProperty('permission_ids', 'Granted permission IDs', SimpleArrayProperty::TYPE_INT)
+            new SimpleArrayProperty('permission_ids', 'Granted permission IDs', SimpleArrayItemTypeEnum::Int)
         );
         return $doc;
     }

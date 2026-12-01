@@ -7,26 +7,18 @@ namespace apivalk\apivalk\Tests\PHPUnit\Http\i18n;
 use apivalk\apivalk\Http\i18n\Locale;
 use apivalk\apivalk\Http\i18n\LocaleResolver;
 use apivalk\apivalk\Http\i18n\LocalizationConfiguration;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class LocaleResolverTest extends TestCase
+final class LocaleResolverTest extends TestCase
 {
-    protected function tearDown(): void
-    {
-        unset($_SERVER['HTTP_ACCEPT_LANGUAGE']);
-
-        parent::tearDown();
-    }
-
-    /**
-     * @dataProvider dataProviderResolve
-     */
+    #[DataProvider('dataProviderResolve')]
     public function testResolve(?string $acceptLanguageHeader, string $expectedTag): void
     {
+        $serverRequest = new ServerRequest('GET', '/');
         if ($acceptLanguageHeader !== null) {
-            $_SERVER['HTTP_ACCEPT_LANGUAGE'] = $acceptLanguageHeader;
-        } else {
-            unset($_SERVER['HTTP_ACCEPT_LANGUAGE']);
+            $serverRequest = $serverRequest->withHeader('Accept-Language', $acceptLanguageHeader);
         }
 
         $configuration = new LocalizationConfiguration(Locale::en());
@@ -34,27 +26,27 @@ class LocaleResolverTest extends TestCase
         $configuration->addSupportedLocale(Locale::deAt());
         $configuration->addSupportedLocale(Locale::en());
 
-        $locale = LocaleResolver::resolve($configuration);
+        $locale = LocaleResolver::resolve($configuration, $serverRequest);
 
-        self::assertInstanceOf(Locale::class, $locale);
-        self::assertSame($expectedTag, $locale->getTag());
+        $this->assertInstanceOf(Locale::class, $locale);
+        $this->assertSame($expectedTag, $locale->getTag());
     }
 
     /**
-     * @return array<string, array{0: ?string, 1: string}>
+     * @return \Iterator<string, array{string|null, string}>
      */
-    public static function dataProviderResolve(): array
+    public static function dataProviderResolve(): \Iterator
     {
-        return [
-            'missing header returns default locale' => [null, 'en'],
-            'empty header returns default locale' => ['', 'en'],
-            'exact locale match' => ['de-AT,de;q=0.9,en;q=0.8', 'de-AT'],
-            'lowercase locale match' => ['de-at,de;q=0.9,en;q=0.8', 'de-AT'],
-            'underscore locale match' => ['de_AT,de;q=0.9,en;q=0.8', 'de-AT'],
-            'language fallback match' => ['de-DE,de;q=0.9,en;q=0.8', 'de'],
-            'default locale fallback' => ['fr-FR,fr;q=0.9,en;q=0.8', 'en'],
-            'higher quality wins' => ['en;q=0.8,de;q=0.9', 'de'],
-            'same quality keeps order' => ['en,de', 'en'],
-        ];
+        yield 'missing header returns default locale' => [null, 'en'];
+        yield 'empty header returns default locale' => ['', 'en'];
+        yield 'exact locale match' => ['de-AT,de;q=0.9,en;q=0.8', 'de-AT'];
+        yield 'lowercase locale match' => ['de-at,de;q=0.9,en;q=0.8', 'de-AT'];
+        yield 'underscore locale match' => ['de_AT,de;q=0.9,en;q=0.8', 'de-AT'];
+        yield 'language fallback match' => ['de-DE,de;q=0.9,en;q=0.8', 'de'];
+        yield 'default locale fallback' => ['fr-FR,fr;q=0.9,en;q=0.8', 'en'];
+        yield 'higher quality wins' => ['en;q=0.8,de;q=0.9', 'de'];
+        yield 'same quality keeps order' => ['en,de', 'en'];
+        // without the q=0 rule de would win, it is the only supported tag in the header
+        yield 'q=0 means not acceptable' => ['de;q=0,fr', 'en'];
     }
 }

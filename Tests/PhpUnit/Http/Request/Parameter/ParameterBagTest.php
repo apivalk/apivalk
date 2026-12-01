@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class ParameterBagTest extends TestCase
+final class ParameterBagTest extends TestCase
 {
     public function testBag(): void
     {
@@ -24,7 +24,7 @@ class ParameterBagTest extends TestCase
         $this->assertCount(1, $bag);
 
         foreach ($bag as $name => $p) {
-            $this->assertEquals('test', $name);
+            $this->assertSame('test', $name);
             $this->assertSame($param, $p);
         }
     }

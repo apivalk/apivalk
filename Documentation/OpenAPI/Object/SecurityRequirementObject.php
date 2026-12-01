@@ -13,18 +13,14 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class SecurityRequirementObject implements ObjectInterface
 {
-    private ?string $securitySchemeName;
-    /** @var string[] */
-    private array $scopes;
-
     /**
      * @param string|null $securitySchemeName Null means "no security required" (OpenAPI {})
      * @param string[]    $scopes
      */
-    public function __construct(?string $securitySchemeName = null, array $scopes = [])
-    {
-        $this->securitySchemeName = $securitySchemeName;
-        $this->scopes = $scopes;
+    public function __construct(
+        private readonly ?string $securitySchemeName = null,
+        private readonly array $scopes = []
+    ) {
     }
 
     public function getSecuritySchemeName(): ?string
@@ -43,9 +39,10 @@ class SecurityRequirementObject implements ObjectInterface
         return $this->scopes;
     }
 
+    #[\Override]
     public function toArray(): array
     {
-        if ($this->isPublicEndpoint()) {
+        if ($this->securitySchemeName === null) {
             return [];
         }
 

@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\LicenseObject;
 
-class LicenseObjectTest extends TestCase
+final class LicenseObjectTest extends TestCase
 {
     public function testToArray(): void
     {
@@ -20,8 +20,8 @@ class LicenseObjectTest extends TestCase
         ];
 
         $this->assertEquals($expected, $license->toArray());
-        $this->assertEquals('MIT', $license->getName());
-        $this->assertEquals('MIT', $license->getIdentifier());
-        $this->assertEquals('https://opensource.org/licenses/MIT', $license->getUrl());
+        $this->assertSame('MIT', $license->getName());
+        $this->assertSame('MIT', $license->getIdentifier());
+        $this->assertSame('https://opensource.org/licenses/MIT', $license->getUrl());
     }
 }

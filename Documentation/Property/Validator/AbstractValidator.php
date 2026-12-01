@@ -9,18 +9,11 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 abstract class AbstractValidator
 {
-    private AbstractProperty $property;
-
-    /**
-     * @param Parameter $parameter
-     *
-     * @return ValidatorResult
-     */
+    #[\NoDiscard]
     abstract public function validate(Parameter $parameter): ValidatorResult;
 
-    public function __construct(AbstractProperty $property)
+    public function __construct(private readonly AbstractProperty $property)
     {
-        $this->property = $property;
     }
 
     public function getProperty(): AbstractProperty

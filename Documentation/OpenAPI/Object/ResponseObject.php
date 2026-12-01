@@ -13,22 +13,14 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class ResponseObject implements ObjectInterface
 {
-    private ?string $description;
-    /** @var array<string, HeaderObject> */
-    private array $headers;
-    private ?MediaTypeObject $content;
-    private int $statusCode;
-
     public function __construct(
-        int $statusCode,
-        ?MediaTypeObject $content = null,
-        ?string $description = null,
-        array $headers = []
-    ) {
-        $this->statusCode = $statusCode;
-        $this->description = $description;
-        $this->headers = $headers;
-        $this->content = $content;
+        private readonly int $statusCode,
+        private readonly ?MediaTypeObject $content = null,
+        private readonly ?string $description = null,
+        /** @var array<string, HeaderObject> */
+        private readonly array $headers = []
+    )
+    {
     }
 
     public function getStatusCode(): int
@@ -41,6 +33,7 @@ class ResponseObject implements ObjectInterface
         return $this->description;
     }
 
+    /** @return array<string, HeaderObject> */
     public function getHeaders(): array
     {
         return $this->headers;
@@ -51,14 +44,16 @@ class ResponseObject implements ObjectInterface
         return $this->content;
     }
 
+    #[\Override]
+    /** @return array<int, array<string, mixed>> the response keyed by its status code */
     public function toArray(): array
     {
-        $headers = array_map(static fn($headerObject) => $headerObject->toArray(), $this->headers);
+        $headers = array_map(static fn(HeaderObject $headerObject): array => $headerObject->toArray(), $this->headers);
 
         $body = array_filter(
             [
                 'headers' => $headers,
-                'content' => $this->content !== null ? array_filter($this->content->toArray()) : null,
+                'content' => $this->content instanceof MediaTypeObject ? array_filter($this->content->toArray()) : null,
             ]
         );
 

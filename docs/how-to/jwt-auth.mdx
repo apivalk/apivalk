@@ -19,14 +19,19 @@ $authenticator = new JwtAuthenticator(
     'https://your-tenant.auth0.com/.well-known/jwks.json', // JWKS URL
     $cache,                                                 // ?CacheInterface — fetched JWKS get cached 1h
     'https://your-tenant.auth0.com/',                       // expected `iss`
-    'https://api.example.com'                               // expected `aud`
+    'https://api.example.com',                              // expected `aud`
+    $logger                                                 // ?LoggerInterface, logs JWKS load failures, optional
 );
 
 $configuration->getMiddlewareStack()->add(new AuthenticationMiddleware($authenticator));
 $configuration->getMiddlewareStack()->add(new SecurityMiddleware($configuration->getSecuritySchemes()));
 ```
 
-The cache is optional but strongly recommended in production — without it every request re-downloads the JWKS. Any `CacheInterface` works; `FilesystemCache` is shipped.
+The cache is optional but strongly recommended in production. Under FPM every request is a new process, so without a cache every request downloads the JWKS again. Any `CacheInterface` works; `FilesystemCache` is shipped.
+
+The key set is also kept in memory for as long as the cache entry lives (one hour), so a long-running worker does not even read the cache on every request. When a token arrives with a `kid` the key set does not contain, which is what happens right after your provider rotates its keys, the authenticator downloads the JWKS once more before rejecting the token. That refetch only happens when the key set is older than a minute, so tokens with made-up key ids cannot turn every request into a download. With a cache the age is read from the cache entry, so the limit holds across FPM processes too.
+
+The optional fifth argument is a PSR-3 logger. A JWKS that cannot be downloaded or parsed is logged at `warning` level, since every bearer request fails until it is back. An invalid, expired or foreign token is an expected outcome and is not logged.
 
 A configured `iss` or `aud` is mandatory: a token that omits the claim is rejected just like one that carries the wrong value. Pass an empty string to skip either check. Per RFC 7519 the `aud` claim is either a single string or a list of strings, and the token passes as soon as one entry equals the configured audience.
 
@@ -119,15 +124,19 @@ public function __invoke(ApivalkRequestInterface $request): AbstractApivalkRespo
 ## Troubleshooting
 
 - **Always guest, even with a valid token.** Confirm the token carries `iss` and `aud`, that `iss` **exactly** matches what you passed into the constructor (trailing slash matters) and that `aud` contains the configured audience. Confirm the JWKS URL is reachable from your PHP container — `JwtAuthenticator::httpGet()` times out after 5 seconds.
-- **"Invalid JWKS response".** Your provider returned HTML or an error. Open the URL in a browser; the response must be `{"keys": [...]}`.
-- **Cache poisoning suspicions.** JWKS is cached for 3600 seconds per URL. Delete the cached entry (key pattern: `jwks_<md5(url)>`) or clear the `FilesystemCache` directory and retry.
-- **Signature failures after key rotation.** `JwtAuthenticator` caches keys for an hour; worst case you wait that hour. To force a refresh on demand, clear the same cache entry.
+- **"Invalid JWKS response".** Your provider returned HTML or an error. Open the URL in a browser; the response must be `{"keys": [...]}`. Pass a logger to `JwtAuthenticator` to see this and other JWKS failures as warnings.
+- **Cache poisoning suspicions.** JWKS is cached for 3600 seconds per URL, in the cache and in the worker's memory. Delete the cached entry (key pattern: `jwks_<md5(url)>`) or clear the `FilesystemCache` directory and retry. Long-running workers also keep the set in memory until it expires, so restart them too.
+- **Signature failures after key rotation.** A token with an unknown `kid` already triggers a refetch once the key set is older than a minute. Only when the provider reuses a `kid` or the token carries none do you wait up to the hour the keys are cached. To force a refresh on demand, clear the same cache entry (and restart workers).
 
 ## Multiple providers
 
 Run multiple JWKS-backed providers by composing them behind your own authenticator:
 
 ```php
+use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
+use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
+use apivalk\apivalk\Security\Authenticator\JwtAuthenticator;
+
 final class ChainedJwtAuthenticator implements AuthenticatorInterface
 {
     /** @var JwtAuthenticator[] */

@@ -13,22 +13,14 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class OAuthFlowObject implements ObjectInterface
 {
-    private string $authorizationUrl;
-    private string $tokenUrl;
-    private ?string $refreshUrl;
-    /** @var array<string, string> */
-    private array $scopes;
-
     public function __construct(
-        string $authorizationUrl,
-        string $tokenUrl,
-        ?string $refreshUrl = null,
-        array $scopes = []
-    ) {
-        $this->authorizationUrl = $authorizationUrl;
-        $this->tokenUrl = $tokenUrl;
-        $this->refreshUrl = $refreshUrl;
-        $this->scopes = $scopes;
+        private readonly string $authorizationUrl,
+        private readonly string $tokenUrl,
+        private readonly ?string $refreshUrl = null,
+        /** @var array<string, string> */
+        private readonly array $scopes = []
+    )
+    {
     }
 
     public function getAuthorizationUrl(): string
@@ -46,11 +38,13 @@ class OAuthFlowObject implements ObjectInterface
         return $this->refreshUrl;
     }
 
+    /** @return array<string, string> */
     public function getScopes(): array
     {
         return $this->scopes;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $result = [

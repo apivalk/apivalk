@@ -10,11 +10,11 @@ use apivalk\apivalk\Http\Response\Resource\ResourceListResponse;
 use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\AnimalResource;
 use PHPUnit\Framework\TestCase;
 
-class ResourceListResponseTest extends TestCase
+final class ResourceListResponseTest extends TestCase
 {
     public function testStatusCodeIs200(): void
     {
-        self::assertSame(200, ResourceListResponse::getStatusCode());
+        $this->assertSame(200, ResourceListResponse::getStatusCode());
     }
 
     public function testToArrayContainsDataKey(): void
@@ -27,13 +27,13 @@ class ResourceListResponseTest extends TestCase
         $response = new ResourceListResponse([$resource], $pagination);
 
         $array = $response->toArray();
-        self::assertArrayHasKey('data', $array);
-        self::assertIsArray($array['data']);
-        self::assertCount(1, $array['data']);
+        $this->assertArrayHasKey('data', $array);
+        $this->assertIsArray($array['data']);
+        $this->assertCount(1, $array['data']);
     }
 
     public function testGetDocumentationReturnsEmptyDocumentation(): void
     {
-        self::assertInstanceOf(ApivalkResponseDocumentation::class, ResourceListResponse::getDocumentation());
+        $this->assertInstanceOf(ApivalkResponseDocumentation::class, ResourceListResponse::getDocumentation());
     }
 }

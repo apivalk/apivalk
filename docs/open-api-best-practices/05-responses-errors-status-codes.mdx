@@ -36,7 +36,7 @@ description: Standard response envelopes, error objects, validation errors, and 
 }
 ```
 
-> The pre-built [resource responses](/resources/responses) (`ResourceListResponse`, `ResourceViewResponse`, ...) emit exactly this shape — the `data` envelope and pagination wrapper come from the framework, not your controller code.
+> The pre-built [resource responses](/resources/responses) (`ResourceListResponse`, `ResourceViewResponse`, ...) emit this shape without the `message` key. The `data` envelope and the `pagination` object come from the framework, not your controller code. Pagination values that are `null` are left out rather than sent as `null`.
 
 Empty response must be an empty array:
 
@@ -67,6 +67,8 @@ Rules:
 
 - error.key is mandatory and machine-readable
 - error.message is human-readable and should be localized
+
+Apivalk's own error responses (`UnauthorizedApivalkResponse`, `NotFoundApivalkResponse`, `TooManyRequestsApivalkResponse`, ...) send `error` as a plain string, for example `{"error": "Too many requests"}`, not this object. Its 422 response follows the validation format below.
 
 ### Base deleted response (204)
 

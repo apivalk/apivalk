@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Controller\Resource;
 
-use apivalk\apivalk\Http\Method\GetMethod;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Request\Resource\ResourceRequest;
 use apivalk\apivalk\Http\Response\BadRequestApivalkResponse;
 use apivalk\apivalk\Http\Response\ForbiddenApivalkResponse;
@@ -18,6 +18,7 @@ use apivalk\apivalk\Router\Route\Route;
  */
 abstract class AbstractListResourceController extends AbstractResourceController
 {
+    #[\Override]
     public static function getRoute(): Route
     {
         $resource = static::getEmptyResource();
@@ -29,7 +30,7 @@ abstract class AbstractListResourceController extends AbstractResourceController
 
         static::assertRouteMethod(
             $route,
-            [GetMethod::class],
+            [HttpMethodEnum::Get],
             'List resource controllers document filters, sortings and pagination as query parameters.'
         );
 

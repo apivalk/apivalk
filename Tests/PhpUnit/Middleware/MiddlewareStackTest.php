@@ -4,127 +4,82 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Middleware;
 
-use apivalk\apivalk\Http\i18n\Locale;
-use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Middleware\MiddlewareStack;
-use apivalk\apivalk\Middleware\MiddlewareInterface;
-use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
-use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Router\RateLimit\RateLimitResult;
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
-class MiddlewareStackTest extends TestCase
+final class MiddlewareStackTest extends TestCase
 {
-    public function testHandleWithNoMiddlewares(): void
+    public function testAnEmptyStackGoesStraightToTheFinalHandler(): void
     {
-        $stack = new MiddlewareStack();
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $response = $this->createMock(AbstractApivalkResponse::class);
+        $response = new MiddlewareStack()->handle(new ServerRequest('GET', '/'), $this->finalHandler(new Response(200)));
 
-        $controller = $this->getMockBuilder(AbstractApivalkController::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['__invoke'])
-            ->getMockForAbstractClass();
-        $controller->expects($this->once())
-            ->method('__invoke')
-            ->with($request)
-            ->willReturn($response);
-
-        $request->expects($this->once())
-            ->method('getRateLimitResult')
-            ->willReturn(null);
-
-        $request->method('getLocale')->willReturn(new Locale('en'));
-
-        $response->expects($this->once())
-            ->method('addHeaders')
-            ->with(['Content-Language' => 'en']);
-
-        $result = $stack->handle($request, $controller);
-
-        $this->assertSame($response, $result);
+        $this->assertSame(200, $response->getStatusCode());
     }
 
-    public function testHandleWithMiddlewares(): void
+    public function testMiddlewareRunsInTheOrderItWasAdded(): void
     {
         $stack = new MiddlewareStack();
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $response = $this->createMock(AbstractApivalkResponse::class);
-        $controller = $this->getMockBuilder(AbstractApivalkController::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['__invoke'])
-            ->getMockForAbstractClass();
+        $stack->add($this->tagging('first'));
+        $stack->add($this->tagging('second'));
 
-        $executionOrder = [];
+        $response = $stack->handle(new ServerRequest('GET', '/'), $this->finalHandler(new Response(200)));
 
-        $middleware1 = $this->createMock(MiddlewareInterface::class);
-        $middleware1->expects($this->once())
-            ->method('process')
-            ->willReturnCallback(function ($req, $ctrl, $next) use (&$executionOrder) {
-                $executionOrder[] = 'middleware1_before';
-                $res = $next($req);
-                $executionOrder[] = 'middleware1_after';
-                return $res;
-            });
-
-        $middleware2 = $this->createMock(MiddlewareInterface::class);
-        $middleware2->expects($this->once())
-            ->method('process')
-            ->willReturnCallback(function ($req, $ctrl, $next) use (&$executionOrder) {
-                $executionOrder[] = 'middleware2_before';
-                $res = $next($req);
-                $executionOrder[] = 'middleware2_after';
-                return $res;
-            });
-
-        $stack->add($middleware1);
-        $stack->add($middleware2);
-
-        $controller->expects($this->once())
-            ->method('__invoke')
-            ->willReturnCallback(function ($req) use (&$executionOrder, $response) {
-                $executionOrder[] = 'controller';
-                return $response;
-            });
-
-        $request->method('getRateLimitResult')->willReturn(null);
-        $request->method('getLocale')->willReturn(new Locale('en'));
-
-        $result = $stack->handle($request, $controller);
-
-        $this->assertSame($response, $result);
-        $this->assertEquals([
-                                'middleware1_before',
-                                'middleware2_before',
-                                'controller',
-                                'middleware2_after',
-                                'middleware1_after'
-                            ], $executionOrder);
+        // The first middleware sees the request first and the response last.
+        $this->assertSame(['second', 'first'], $response->getHeader('X-Tag'));
+        $this->assertSame(['first', 'second'], explode(',', $response->getHeaderLine('X-Seen-By')));
     }
 
-    public function testHandleAddsRateLimitHeaders(): void
+    public function testAMiddlewareCanAnswerWithoutCallingTheRest(): void
     {
         $stack = new MiddlewareStack();
-        $request = $this->createMock(ApivalkRequestInterface::class);
-        $response = $this->createMock(AbstractApivalkResponse::class);
-        $controller = $this->getMockBuilder(AbstractApivalkController::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['__invoke'])
-            ->getMockForAbstractClass();
+        $stack->add(new class implements MiddlewareInterface {
+            public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+            {
+                return new Response(401);
+            }
+        });
+        $stack->add($this->tagging('never'));
 
-        $rateLimitResult = new RateLimitResult('test', 100, 50, 60, 123456789);
+        $finalHandler = $this->createMock(RequestHandlerInterface::class);
+        $finalHandler->expects($this->never())->method('handle');
 
-        $request->method('getLocale')->willReturn(new Locale('en'));
-        $request->method('getRateLimitResult')->willReturn($rateLimitResult);
-        $controller->method('__invoke')->willReturn($response);
+        $this->assertSame(401, $stack->handle(new ServerRequest('GET', '/'), $finalHandler)->getStatusCode());
+    }
 
-        $response->expects($this->exactly(2))
-            ->method('addHeaders')
-            ->withConsecutive(
-                [$rateLimitResult->toHeaderArray()],
-                [['Content-Language' => 'en']]
-            );
+    private function tagging(string $tag): MiddlewareInterface
+    {
+        return new readonly class($tag) implements MiddlewareInterface {
+            public function __construct(private string $tag)
+            {
+            }
 
-        $stack->handle($request, $controller);
+            public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+            {
+                $seenBy = $request->getAttribute('seen-by', []);
+
+                return $handler->handle($request->withAttribute('seen-by', [...$seenBy, $this->tag]))
+                    ->withAddedHeader('X-Tag', $this->tag);
+            }
+        };
+    }
+
+    private function finalHandler(ResponseInterface $response): RequestHandlerInterface
+    {
+        return new readonly class($response) implements RequestHandlerInterface {
+            public function __construct(private ResponseInterface $response)
+            {
+            }
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return $this->response->withHeader('X-Seen-By', implode(',', $request->getAttribute('seen-by', [])));
+            }
+        };
     }
 }

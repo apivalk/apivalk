@@ -13,15 +13,11 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class ContactObject implements ObjectInterface
 {
-    private string $name;
-    private string $url;
-    private string $email;
-
-    public function __construct(string $name, string $url, string $email)
-    {
-        $this->name = $name;
-        $this->url = $url;
-        $this->email = $email;
+    public function __construct(
+        private readonly string $name,
+        private readonly string $url,
+        private readonly string $email
+    ) {
     }
 
     public function getName(): string
@@ -39,6 +35,7 @@ class ContactObject implements ObjectInterface
         return $this->email;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

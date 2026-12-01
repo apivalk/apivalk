@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\Property\Validator;
 
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
 use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
@@ -20,6 +21,8 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
  */
 class SimpleArrayValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getRawValue();
@@ -29,7 +32,7 @@ class SimpleArrayValidator extends AbstractValidator
         }
 
         if (!\is_array($value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_AN_ARRAY);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAnArray);
         }
 
         /** @var SimpleArrayProperty $property */
@@ -46,34 +49,18 @@ class SimpleArrayValidator extends AbstractValidator
         return new ValidatorResult(true);
     }
 
-    /**
-     * @param mixed $item
-     */
-    private function validateItem($item, string $itemType): ValidatorResult
+    private function validateItem(mixed $item, SimpleArrayItemTypeEnum $itemType): ValidatorResult
     {
-        switch ($itemType) {
-            case SimpleArrayProperty::TYPE_INT:
-            case SimpleArrayProperty::TYPE_NUMBER:
-                if (!is_numeric($item)) {
-                    return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_NUMERIC);
-                }
-
-                return new ValidatorResult(true);
-
-            case SimpleArrayProperty::TYPE_BOOL:
-                if (!\in_array($item, [0, 1, 'true', 'false', true, false], true)) {
-                    return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_BOOLEAN);
-                }
-
-                return new ValidatorResult(true);
-
-            case SimpleArrayProperty::TYPE_STRING:
-            default:
-                if (!\is_string($item)) {
-                    return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_A_STRING);
-                }
-
-                return new ValidatorResult(true);
-        }
+        return match ($itemType) {
+            SimpleArrayItemTypeEnum::Int, SimpleArrayItemTypeEnum::Number => is_numeric($item)
+                ? new ValidatorResult(true)
+                : new ValidatorResult(false, ValidationErrorEnum::ValueIsNotNumeric),
+            SimpleArrayItemTypeEnum::Bool => \in_array($item, [0, 1, 'true', 'false', true, false], true)
+                ? new ValidatorResult(true)
+                : new ValidatorResult(false, ValidationErrorEnum::ValueIsNotBoolean),
+            SimpleArrayItemTypeEnum::String => \is_string($item)
+                ? new ValidatorResult(true)
+                : new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAString),
+        };
     }
 }

@@ -6,32 +6,18 @@ namespace apivalk\apivalk\Documentation\DocBlock;
 
 class DocBlockRequest
 {
-    private DocBlockShape $bodyShape;
-    private DocBlockShape $pathShape;
-    private DocBlockShape $queryShape;
-    private DocBlockShape $sortingShape;
-    private DocBlockShape $filteringShape;
-    private ?string $paginatorClass;
-    private ?DocBlockShape $fileShape;
     /** @var DocBlockShape[] */
     private array $filterFieldShapes = [];
 
     public function __construct(
-        DocBlockShape $bodyShape,
-        DocBlockShape $pathShape,
-        DocBlockShape $queryShape,
-        DocBlockShape $sortingShape,
-        DocBlockShape $filteringShape,
-        ?string $paginatorClass,
-        ?DocBlockShape $fileShape = null
+        private readonly DocBlockShape $bodyShape,
+        private readonly DocBlockShape $pathShape,
+        private readonly DocBlockShape $queryShape,
+        private readonly DocBlockShape $sortingShape,
+        private readonly DocBlockShape $filteringShape,
+        private readonly ?string $paginatorClass,
+        private readonly ?DocBlockShape $fileShape = null
     ) {
-        $this->bodyShape = $bodyShape;
-        $this->pathShape = $pathShape;
-        $this->queryShape = $queryShape;
-        $this->sortingShape = $sortingShape;
-        $this->filteringShape = $filteringShape;
-        $this->paginatorClass = $paginatorClass;
-        $this->fileShape = $fileShape;
     }
 
     /**
@@ -91,7 +77,8 @@ class DocBlockRequest
         ];
 
         if ($this->hasFileShape()) {
-            $lines[] = ' * @method \\apivalk\\apivalk\\Http\\Request\\File\\FileBag|\\' . $shapeNamespace . '\\' . $this->fileShape->getClassName() . ' file()';
+            $lines[] = ' * @method \\apivalk\\apivalk\\Http\\Request\\File\\FileBag|\\' . $shapeNamespace . '\\'
+                . $this->fileShape->getClassName() . ' file()';
         }
 
         if ($this->paginatorClass !== null) {
@@ -106,6 +93,7 @@ class DocBlockRequest
         return \sprintf('%s\\Shape', $requestNamespace);
     }
 
+    /** @return array<string, string> shape kind or class name => file path */
     public function getShapeFilenames(string $requestFolder): array
     {
         $filenames = [
@@ -129,8 +117,9 @@ class DocBlockRequest
         return $filenames;
     }
 
+    /** @phpstan-assert-if-true DocBlockShape $this->fileShape */
     public function hasFileShape(): bool
     {
-        return $this->fileShape !== null && $this->fileShape->hasProperties();
+        return $this->fileShape instanceof DocBlockShape && $this->fileShape->hasProperties();
     }
 }

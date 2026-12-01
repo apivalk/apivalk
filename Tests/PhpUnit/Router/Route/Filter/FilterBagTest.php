@@ -7,16 +7,16 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Route\Filter;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
 use apivalk\apivalk\Router\Route\Filter\FilterBag;
 
-class FilterBagTest extends TestCase
+final class FilterBagTest extends TestCase
 {
     public function testSetAndGet(): void
     {
         $bag = new FilterBag();
-        $filter = new StringFilter(new StringProperty('status'), Operator::EQ);
+        $filter = new StringFilter(new StringProperty('status'), OperatorEnum::Eq);
 
         $bag->set($filter);
 
@@ -28,8 +28,8 @@ class FilterBagTest extends TestCase
     public function testIteration(): void
     {
         $bag = new FilterBag();
-        $bag->set(new StringFilter(new StringProperty('status'), Operator::EQ));
-        $bag->set(new StringFilter(new StringProperty('type'), Operator::IN));
+        $bag->set(new StringFilter(new StringProperty('status'), OperatorEnum::Eq));
+        $bag->set(new StringFilter(new StringProperty('type'), OperatorEnum::In));
 
         $this->assertCount(2, $bag);
 

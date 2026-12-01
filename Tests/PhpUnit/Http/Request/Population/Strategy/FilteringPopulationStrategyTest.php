@@ -20,17 +20,23 @@ use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\FilterBag;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Route;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class FilteringPopulationStrategyTest extends TestCase
+final class FilteringPopulationStrategyTest extends TestCase
 {
-    protected function tearDown(): void
+    /** @var array<string, mixed> */
+    private array $query = [];
+
+    /** @var array<string, string> */
+    private array $serverParams = [];
+
+    private function serverRequest(): ServerRequest
     {
-        $_GET = [];
-        parent::tearDown();
+        return new ServerRequest('GET', '/', [], null, '1.1', $this->serverParams)->withQueryParams($this->query);
     }
 
     /**
@@ -42,9 +48,9 @@ class FilteringPopulationStrategyTest extends TestCase
         $route->filtering($filters);
 
         $request = $this->makeRequest();
-        (new FilteringPopulationStrategy())->populate(
+        new FilteringPopulationStrategy()->populate(
             $request,
-            new RequestPopulationContext($route, new ApivalkRequestDocumentation())
+            new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest())
         );
 
         return $request->filtering();
@@ -56,186 +62,186 @@ class FilteringPopulationStrategyTest extends TestCase
      */
     public function testFlatListResolvesToTheDefaultInOperator(): void
     {
-        $_GET['status'] = ['draft', 'active'];
+        $this->query['status'] = ['draft', 'active'];
 
         $filters = $this->populate([
-            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), Operator::IN),
+            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), OperatorEnum::In),
         ]);
 
-        self::assertSame(['draft', 'active'], $filters->get('status')->in);
-        self::assertSame([], $filters->getViolations());
+        $this->assertSame(['draft', 'active'], $filters->get('status')->in);
+        $this->assertSame([], $filters->getViolations());
     }
 
     public function testFlatListIsStillAViolationWhenTheDefaultOperatorIsNotIn(): void
     {
-        $_GET['status'] = ['draft', 'active'];
+        $this->query['status'] = ['draft', 'active'];
 
         $filters = $this->populate([
-            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), Operator::EQ, Operator::IN),
+            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), OperatorEnum::Eq, OperatorEnum::In),
         ]);
 
-        self::assertSame([], $filters->get('status')->conditions());
-        self::assertCount(2, $filters->getViolations());
+        $this->assertSame([], $filters->get('status')->conditions());
+        $this->assertCount(2, $filters->getViolations());
     }
 
     public function testOperatorMapIsStillReadAsAnOperatorMap(): void
     {
-        $_GET['status'] = ['in' => 'draft,active'];
+        $this->query['status'] = ['in' => 'draft,active'];
 
         $filters = $this->populate([
-            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), Operator::IN),
+            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), OperatorEnum::In),
         ]);
 
-        self::assertSame(['draft', 'active'], $filters->get('status')->in);
-        self::assertSame([], $filters->getViolations());
+        $this->assertSame(['draft', 'active'], $filters->get('status')->in);
+        $this->assertSame([], $filters->getViolations());
     }
 
     public function testBooleanFilterReadsTheWireValueRatherThanCastingEveryStringToTrue(): void
     {
-        $_GET['is_primary'] = 'false';
+        $this->query['is_primary'] = 'false';
 
         $filters = $this->populate([
-            new BooleanFilter(new BooleanProperty('is_primary', 'Is primary', false), Operator::EQ),
+            new BooleanFilter(new BooleanProperty('is_primary', 'Is primary', false), OperatorEnum::Eq),
         ]);
 
-        self::assertFalse($filters->get('is_primary')->equal);
+        $this->assertFalse($filters->get('is_primary')->equal);
     }
 
     public function testBooleanFilterNullsAValueThatIsNotABoolean(): void
     {
-        $_GET['is_primary'] = 'schwurbel';
+        $this->query['is_primary'] = 'schwurbel';
 
         $filters = $this->populate([
-            new BooleanFilter(new BooleanProperty('is_primary', 'Is primary', false), Operator::EQ),
+            new BooleanFilter(new BooleanProperty('is_primary', 'Is primary', false), OperatorEnum::Eq),
         ]);
 
         // The validation middleware turns the null into a 422, a `true` would have passed.
-        self::assertNull($filters->get('is_primary')->equal);
+        $this->assertNull($filters->get('is_primary')->equal);
     }
 
     public function testDeclaredFilterWithoutInputIsPresentButEmpty(): void
     {
-        $filters = $this->populate([new StringFilter(new StringProperty('status'), Operator::EQ)]);
+        $filters = $this->populate([new StringFilter(new StringProperty('status'), OperatorEnum::Eq)]);
 
-        self::assertTrue($filters->has('status'));
-        self::assertSame([], $filters->get('status')->conditions());
-        self::assertFalse($filters->get('status')->has(Operator::EQ));
+        $this->assertTrue($filters->has('status'));
+        $this->assertSame([], $filters->get('status')->conditions());
+        $this->assertFalse($filters->get('status')->has(OperatorEnum::Eq));
     }
 
     public function testFlatNotationUsesTheFirstDeclaredOperator(): void
     {
-        $_GET['status'] = 'active';
+        $this->query['status'] = 'active';
 
         $filters = $this->populate([
-            new StringFilter(new StringProperty('status'), Operator::EQ, Operator::LIKE),
+            new StringFilter(new StringProperty('status'), OperatorEnum::Eq, OperatorEnum::Like),
         ]);
 
-        self::assertTrue($filters->get('status')->has(Operator::EQ));
-        self::assertSame('active', $filters->status->equal);
-        self::assertSame('active', $filters->get('status')->raw(Operator::EQ));
-        self::assertFalse($filters->get('status')->has(Operator::LIKE));
+        $this->assertTrue($filters->get('status')->has(OperatorEnum::Eq));
+        $this->assertSame('active', $filters->status->equal);
+        $this->assertSame('active', $filters->get('status')->raw(OperatorEnum::Eq));
+        $this->assertFalse($filters->get('status')->has(OperatorEnum::Like));
     }
 
     public function testBracketNotationCarriesSeveralOperatorsOnOneField(): void
     {
-        $_GET['weight'] = ['gte' => '5', 'lte' => '20'];
+        $this->query['weight'] = ['gte' => '5', 'lte' => '20'];
 
         $filters = $this->populate([
-            new IntegerFilter(new IntegerProperty('weight'), Operator::GTE, Operator::LTE),
+            new IntegerFilter(new IntegerProperty('weight'), OperatorEnum::Gte, OperatorEnum::Lte),
         ]);
 
-        self::assertSame(5, $filters->weight->greaterThanOrEqual);
-        self::assertSame(20, $filters->weight->lessThanOrEqual);
-        self::assertSame('5', $filters->get('weight')->raw(Operator::GTE));
+        $this->assertSame(5, $filters->weight->greaterThanOrEqual);
+        $this->assertSame(20, $filters->weight->lessThanOrEqual);
+        $this->assertSame('5', $filters->get('weight')->raw(OperatorEnum::Gte));
     }
 
     public function testValuesAreCastToThePropertyType(): void
     {
-        $_GET['born'] = ['gt' => '2020-01-15'];
+        $this->query['born'] = ['gt' => '2020-01-15'];
 
-        $filters = $this->populate([new DateFilter(new DateProperty('born'), Operator::GT)]);
+        $filters = $this->populate([new DateFilter(new DateProperty('born'), OperatorEnum::Gt)]);
 
-        self::assertInstanceOf(\DateTime::class, $filters->born->greaterThan);
+        $this->assertInstanceOf(\DateTimeImmutable::class, $filters->born->greaterThan);
     }
 
     public function testInIsSplitOnCommasAndCastPerItem(): void
     {
-        $_GET['weight'] = ['in' => '5, 20,7'];
+        $this->query['weight'] = ['in' => '5, 20,7'];
 
-        $filters = $this->populate([new IntegerFilter(new IntegerProperty('weight'), Operator::IN)]);
+        $filters = $this->populate([new IntegerFilter(new IntegerProperty('weight'), OperatorEnum::In)]);
 
-        self::assertSame([5, 20, 7], $filters->weight->in);
+        $this->assertSame([5, 20, 7], $filters->weight->in);
     }
 
     public function testNullOperatorTakesABoolean(): void
     {
-        $_GET['status'] = ['null' => 'true'];
+        $this->query['status'] = ['null' => 'true'];
 
-        $filters = $this->populate([new StringFilter(new StringProperty('status'), Operator::NULL)]);
+        $filters = $this->populate([new StringFilter(new StringProperty('status'), OperatorEnum::Null)]);
 
-        self::assertTrue($filters->status->isNull);
+        $this->assertTrue($filters->status->isNull);
     }
 
     public function testAnOperatorTheFieldDoesNotAllowBecomesAViolation(): void
     {
-        $_GET['status'] = ['like' => 'act'];
+        $this->query['status'] = ['like' => 'act'];
 
-        $filters = $this->populate([new StringFilter(new StringProperty('status'), Operator::EQ)]);
+        $filters = $this->populate([new StringFilter(new StringProperty('status'), OperatorEnum::Eq)]);
 
-        self::assertSame([['field' => 'status', 'operator' => 'like']], $filters->getViolations());
-        self::assertSame([], $filters->get('status')->conditions());
+        $this->assertSame([['field' => 'status', 'operator' => 'like']], $filters->getViolations());
+        $this->assertSame([], $filters->get('status')->conditions());
     }
 
     public function testAnUnknownOperatorBecomesAViolation(): void
     {
-        $_GET['status'] = ['0' => 'active'];
+        $this->query['status'] = ['0' => 'active'];
 
-        $filters = $this->populate([new StringFilter(new StringProperty('status'), Operator::EQ)]);
+        $filters = $this->populate([new StringFilter(new StringProperty('status'), OperatorEnum::Eq)]);
 
-        self::assertSame([['field' => 'status', 'operator' => '0']], $filters->getViolations());
+        $this->assertSame([['field' => 'status', 'operator' => '0']], $filters->getViolations());
     }
 
     public function testANonScalarOperatorValueBecomesAViolation(): void
     {
-        $_GET['status'] = ['eq' => ['active', 'draft']];
+        $this->query['status'] = ['eq' => ['active', 'draft']];
 
-        $filters = $this->populate([new StringFilter(new StringProperty('status'), Operator::EQ)]);
+        $filters = $this->populate([new StringFilter(new StringProperty('status'), OperatorEnum::Eq)]);
 
-        self::assertSame([['field' => 'status', 'operator' => 'eq']], $filters->getViolations());
+        $this->assertSame([['field' => 'status', 'operator' => 'eq']], $filters->getViolations());
     }
 
     public function testTheLegacyFilterWrapperNoLongerResolves(): void
     {
-        $_GET['filter'] = ['status' => 'active'];
+        $this->query['filter'] = ['status' => 'active'];
 
-        $filters = $this->populate([new StringFilter(new StringProperty('status'), Operator::EQ)]);
+        $filters = $this->populate([new StringFilter(new StringProperty('status'), OperatorEnum::Eq)]);
 
-        self::assertSame([], $filters->get('status')->conditions());
-        self::assertSame([], $filters->getViolations());
+        $this->assertSame([], $filters->get('status')->conditions());
+        $this->assertSame([], $filters->getViolations());
     }
 
     public function testPopulationDoesNotMutateTheRouteFilter(): void
     {
-        $_GET['status'] = 'active';
+        $this->query['status'] = 'active';
 
-        $declared = new StringFilter(new StringProperty('status'), Operator::EQ);
+        $declared = new StringFilter(new StringProperty('status'), OperatorEnum::Eq);
         $route = Route::get('/api/v1/animals');
         $route->filtering([$declared]);
 
         $request = $this->makeRequest();
-        (new FilteringPopulationStrategy())->populate(
+        new FilteringPopulationStrategy()->populate(
             $request,
-            new RequestPopulationContext($route, new ApivalkRequestDocumentation())
+            new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest())
         );
 
-        self::assertSame('active', $request->filtering()->status->equal);
-        self::assertSame([], $declared->conditions());
+        $this->assertSame('active', $request->filtering()->status->equal);
+        $this->assertSame([], $declared->conditions());
     }
 
     private function makeRequest(): AbstractApivalkRequest
     {
         return new class() extends AbstractApivalkRequest {
-            private ParameterBag $queryBag;
+            private readonly ParameterBag $queryBag;
             private FilterBag $filterBag;
 
             public function __construct()

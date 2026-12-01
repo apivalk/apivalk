@@ -6,27 +6,21 @@ namespace apivalk\apivalk\Cache;
 
 class CacheItem
 {
-    private ?int $ttl;
-    private string $key;
-    /** @var mixed */
-    private $value;
-    private \DateTime $createdAt;
+    private readonly \DateTimeImmutable $createdAt;
 
     /**
-     * @param mixed          $value
-     * @param \DateTime|null $createdAt if you set createdAt, it will be used instead of the current time. Make sure it uses UTC as timezone
+     * @param \DateTimeInterface|null $createdAt if you set createdAt, it will be used instead of the current time.
+     *                                          Make sure it uses UTC as timezone
      */
-    public function __construct(string $key, $value, ?int $ttl = null, ?\DateTime $createdAt = null)
-    {
-        $this->key = $key;
-        $this->ttl = $ttl;
-        $this->value = $value;
-
-        if ($createdAt !== null) {
-            $this->createdAt = $createdAt;
-        } else {
-            $this->createdAt = new \DateTime('now', new \DateTimeZone('UTC'));
-        }
+    public function __construct(
+        private readonly string $key,
+        private mixed $value,
+        private readonly ?int $ttl = null,
+        ?\DateTimeInterface $createdAt = null
+    ) {
+        $this->createdAt = $createdAt instanceof \DateTimeInterface
+            ? \DateTimeImmutable::createFromInterface($createdAt)
+            : new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     }
 
     public function getKey(): string
@@ -34,18 +28,18 @@ class CacheItem
         return $this->key;
     }
 
-    public function getCreatedAt(): \DateTime
+    public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function getExpiresAt(): ?\DateTime
+    public function getExpiresAt(): ?\DateTimeImmutable
     {
         if ($this->ttl === null) {
             return null;
         }
 
-        return (clone $this->createdAt)->modify(\sprintf('+%d seconds', $this->ttl));
+        return $this->createdAt->modify(\sprintf('+%d seconds', $this->ttl));
     }
 
     public function getTtl(): ?int
@@ -83,16 +77,18 @@ class CacheItem
 
         /** @var array{key: string, ttl: int|null, value: mixed, createdAt: string} $array */
 
-        return new self(
-            $array['key'],
-            $array['value'],
-            $array['ttl'],
-            \DateTime::createFromFormat(
-                CacheInterface::CREATED_AT_FORMAT,
-                $array['createdAt'],
-                new \DateTimeZone('UTC')
-            )
+        $createdAt = \DateTimeImmutable::createFromFormat(
+            CacheInterface::CREATED_AT_FORMAT,
+            $array['createdAt'],
+            new \DateTimeZone('UTC')
         );
+
+        // Falling back to "now" would make a corrupt item look fresh on every read, so it would never expire.
+        if ($createdAt === false) {
+            return null;
+        }
+
+        return new self($array['key'], $array['value'], $array['ttl'], $createdAt);
     }
 
     public function toJson(): string
@@ -103,7 +99,8 @@ class CacheItem
                 'ttl' => $this->ttl,
                 'value' => $this->value,
                 'createdAt' => $this->createdAt->format(CacheInterface::CREATED_AT_FORMAT),
-            ]
+            ],
+            JSON_THROW_ON_ERROR
         );
     }
 }

@@ -6,35 +6,32 @@ namespace apivalk\apivalk\Router\RateLimit;
 
 class IpRateLimit implements RateLimitInterface
 {
-    private string $name;
-    private int $maxAttempts;
-    private int $windowInSeconds;
-
     public function __construct(
-        string $name,
-        int $maxAttempts,
-        int $windowInSeconds
+        private readonly string $name,
+        private readonly int $maxAttempts,
+        private readonly int $windowInSeconds
     ) {
-        $this->name = $name;
-        $this->maxAttempts = $maxAttempts;
-        $this->windowInSeconds = $windowInSeconds;
     }
 
+    #[\Override]
     public function getName(): string
     {
         return $this->name;
     }
 
+    #[\Override]
     public function getMaxAttempts(): int
     {
         return $this->maxAttempts;
     }
 
+    #[\Override]
     public function getWindowInSeconds(): int
     {
         return $this->windowInSeconds;
     }
 
+    #[\Override]
     public function getKey(RateLimitContext $rateLimitContext): string
     {
         return \sprintf('rateLimit:%s:%s', $this->name, $rateLimitContext->getIp());

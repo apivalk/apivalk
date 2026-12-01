@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 
-class TagObjectTest extends TestCase
+final class TagObjectTest extends TestCase
 {
     public function testToArray(): void
     {

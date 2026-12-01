@@ -118,11 +118,10 @@ GET /users?page_size=50&client_id=123
 
 ## How Apivalk Enforces These Standards
 
-Most of the rules on this page are enforced automatically when you use [resource controllers](/resources/index):
+Some of the rules on this page are enforced automatically when you use [resource controllers](/resources/index):
 
-- **HTTP methods per mode** — `Route::resource()` picks `POST` for create, `GET` for view/list, `PATCH` for update, `DELETE` for delete. You can't accidentally use the wrong verb for a CRUD mode.
-- **Plural URLs** — paths are derived from `$resource->getPluralName()`.
-- **Explicit path-parameter naming** — the identifier property name (e.g. `{animal_uuid}`) is used literally in the URL. There's no generic `{id}`.
+- **HTTP methods per mode** — each resource controller checks the route its `buildRoute()` returns: `POST` or `PUT` for create, `GET` for view and list, `PATCH` for update, `DELETE` for delete. A wrong verb for a CRUD mode throws when the route is built.
+- **URLs and path parameters are yours.** The URL is exactly what `buildRoute()` returns, Apivalk does not derive it from the resource. Plural nouns and explicit names like `{animal_uuid}` (declared with `Route::pathProperty()`) are up to you.
 - **snake_case fields** — property names on `AbstractProperty` instances are used verbatim as JSON keys; keep them in snake_case and the API stays consistent.
 
 UUID identifiers are still a developer choice — declare your identifier as a `StringProperty` holding a UUID rather than an `IntegerProperty`.

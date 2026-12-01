@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation;
 use apivalk\apivalk\Documentation\FileResponseDocumentation;
 use PHPUnit\Framework\TestCase;
 
-class FileResponseDocumentationTest extends TestCase
+final class FileResponseDocumentationTest extends TestCase
 {
     public function testDefaults(): void
     {

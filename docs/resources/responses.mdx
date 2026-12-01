@@ -26,7 +26,7 @@ return new ResourceUpdatedResponse($animal);
 return new ResourceDeletedResponse($animal);
 ```
 
-Internally, each calls `$animal->toArray($mode)` with the matching mode constant, so per-mode field exclusions from `$resource->excludeFromMode($mode)` are applied automatically.
+Internally, each calls `$animal->toArray($mode)` with the matching `ResourceModeEnum` case, so per-mode field exclusions from `$resource->excludeFromMode($mode)` are applied automatically.
 
 ### List
 
@@ -39,7 +39,7 @@ return new ResourceListResponse(
 );
 ```
 
-Or with offset / cursor pagination: swap in `OffsetPaginationResponse` / `CursorPaginationResponse`. The `JsonRenderer` adds the `pagination` key to the output automatically.
+Or with offset / cursor pagination: swap in `OffsetPaginationResponse` / `CursorPaginationResponse`. The `Responder` adds the `pagination` key to the output automatically. Optional values you pass as `null` (here `$totalPages`) are left out of it.
 
 Output shape:
 
@@ -62,6 +62,8 @@ Output shape:
 You do **not** call `addProperty(...)` or `setDescription(...)` on these response classes. Their `getDocumentation()` returns an empty `ApivalkResponseDocumentation` as a placeholder; the actual schema for OpenAPI is built by `ResponseDocumentationFactory::create($resource, $mode)` during spec generation, using the resource's properties and per-mode exclusions as the source of truth.
 
 This means a documentation change on the resource (adding a field, excluding one from list, etc.) updates every relevant CRUD response schema at once.
+
+The mode comes from the controller base class, not from the response class. Delete controllers are the exception: their success response keeps the class's own documentation, which is empty for `ResourceDeletedResponse`, so the spec shows no body for it even though it sends one. The [controller examples](/resources/controllers) return `DeletedApivalkResponse` (204) instead.
 
 ## Writing a Custom Response
 

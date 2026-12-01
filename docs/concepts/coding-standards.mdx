@@ -5,18 +5,20 @@ description: "Apivalk follows modern PHP standards and clean code principles to 
 
 ## Language Level
 
-* **PHP 7.4+**: We maintain compatibility with PHP 7.4 while using modern features where possible (like `declare(strict_types=1)` and return type hints).
+* **PHP 8.5+**: The code base targets PHP 8.5 and uses its features where they remove code or a class of bugs: native and union types, constructor promotion, `readonly`, backed enums for closed sets (operators, HTTP methods, resource modes), `match`, `#[\Override]` on every overriding method and `#[\NoDiscard]` on calls whose result is the point.
+* **Rector**: `rector.php` keeps the code on the PHP 8.5 and PHPUnit sets; CI runs it as a dry-run gate.
 
 ## PHP Standards Recommendations (PSR)
 
 * **PSR-1 & PSR-12**: We follow the basic and extended coding style guides.
 * **PSR-4**: Autoloading is handled via PSR-4 namespaces.
 * **PSR-11**: Container integration is based on the standard container interface.
-* **PSR-7/15 (Inspired)**: While we use custom, optimized HTTP interfaces for performance and type-safety, our design is heavily inspired by these standards.
+* **PSR-7/15/17**: `Apivalk` is a PSR-15 request handler that takes a PSR-7 request and returns a PSR-7 response, middleware are PSR-15 middleware, and responses are built through PSR-17 factories (nyholm/psr7 by default).
+* **PSR-3**: Unhandled exceptions are logged through any PSR-3 logger.
 
 ## Static Analysis
 
-* **PHPStan Level 6**: We use PHPStan for static analysis to ensure code quality and type-safety. All core code must pass level 6 analysis.
+* **PHPStan Level 8**: We use PHPStan for static analysis to ensure code quality and type-safety. All core code must pass level 8 analysis, and `#[\Override]` is enforced.
 
 ## Core Principles
 
@@ -32,7 +34,7 @@ Documentation is code. Instead of separate Swagger files or messy annotations, t
 
 ### Type Safety
 
-Even in older PHP versions, Apivalk enforces strict typing. Data is validated and cast to the correct type before it reaches your business logic.
+On top of PHP's native types, Apivalk enforces strict typing at the HTTP layer. Data is validated and cast to the correct type before it reaches your business logic.
 
 ### Immutability
 

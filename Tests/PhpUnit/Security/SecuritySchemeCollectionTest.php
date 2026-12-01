@@ -11,7 +11,7 @@ use apivalk\apivalk\Security\RouteAuthorization;
 use apivalk\apivalk\Security\SecuritySchemeCollection;
 use PHPUnit\Framework\TestCase;
 
-class SecuritySchemeCollectionTest extends TestCase
+final class SecuritySchemeCollectionTest extends TestCase
 {
     public function testAddAndGet(): void
     {
@@ -31,7 +31,7 @@ class SecuritySchemeCollectionTest extends TestCase
         $collection->add(SecuritySchemeObject::http('bearer', 'bearer'));
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('"bearer" is already registered');
+        $this->expectExceptionMessageIsOrContains('"bearer" is already registered');
 
         $collection->add(SecuritySchemeObject::apiKey('bearer', 'header'));
     }
@@ -42,7 +42,7 @@ class SecuritySchemeCollectionTest extends TestCase
         $collection->add(SecuritySchemeObject::http('bearer', 'bearer'));
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Unknown security scheme "apiKey"');
+        $this->expectExceptionMessageIsOrContains('Unknown security scheme "apiKey"');
 
         $collection->get('apiKey');
     }
@@ -82,7 +82,7 @@ class SecuritySchemeCollectionTest extends TestCase
         ]);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Route "/v1/api/customers" requires the security scheme "oauth2"');
+        $this->expectExceptionMessageIsOrContains('Route "/v1/api/customers" requires the security scheme "oauth2"');
 
         $collection->assertRoutesResolvable($router);
     }
@@ -95,7 +95,7 @@ class SecuritySchemeCollectionTest extends TestCase
             $entries[] = ['route' => $route, 'controllerClass' => 'StubController'];
         }
 
-        $router = $this->createMock(AbstractRouter::class);
+        $router = $this->createStub(AbstractRouter::class);
         $router->method('getRoutes')->willReturn($entries);
 
         return $router;
@@ -103,7 +103,7 @@ class SecuritySchemeCollectionTest extends TestCase
 
     private function mockRoute(string $url, ?RouteAuthorization $routeAuthorization): Route
     {
-        $route = $this->createMock(Route::class);
+        $route = $this->createStub(Route::class);
         $route->method('getUrl')->willReturn($url);
         $route->method('getRouteAuthorization')->willReturn($routeAuthorization);
 

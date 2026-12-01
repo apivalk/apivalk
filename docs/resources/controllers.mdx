@@ -10,7 +10,7 @@ description: "Five abstract controllers — Create, View, Update, Delete, List �
 | `AbstractCreateResourceController` | `POST` or `PUT` | `ResourceCreatedResponse` (201) |
 | `AbstractViewResourceController` | `GET` | `ResourceViewResponse` (200) |
 | `AbstractUpdateResourceController` | `PATCH` | `ResourceUpdatedResponse` (200) |
-| `AbstractDeleteResourceController` | `DELETE` | `DeletedApivalkResponse` (200) |
+| `AbstractDeleteResourceController` | `DELETE` | `DeletedApivalkResponse` (204) |
 | `AbstractListResourceController` | `GET` | `ResourceListResponse` (200) |
 
 All five are generic over the resource type: `@template TResource of AbstractResource`. Declare the concrete type via the `@extends` annotation so static analysis and IDE autocompletion work.
@@ -46,7 +46,7 @@ All five resource controllers use `buildRoute()` — never implement `getRoute()
 | Create / View / Update / Delete | `->tags()` from the resource |
 | **List** | `->tags()`, `->filtering()`, `->sorting()` from the resource |
 
-You only declare the URL, path parameters, authorization, pagination, and rate limit in `buildRoute()`.
+You only declare the URL, path parameters, authorization, pagination, and rate limit in `buildRoute()`. Tags (and on List, filters and sortings) you set there yourself are overwritten by the resource's.
 
 ## Examples
 
@@ -349,11 +349,11 @@ Path parameters stay required in both cases — `pathProperty()` always enforces
 
 ### Building a PUT endpoint
 
-There is no dedicated PUT resource controller, because full replace and upsert are per-API decisions rather than framework defaults. Build one on `AbstractCreateResourceController`: it resolves to `MODE_CREATE`, which leaves the resource's required properties required — exactly the full-replace semantics PUT needs, and its method guard accepts `PUT` for that reason.
+There is no dedicated PUT resource controller, because full replace and upsert are per-API decisions rather than framework defaults. Build one on `AbstractCreateResourceController`: it resolves to `ResourceModeEnum::Create`, which leaves the resource's required properties required — exactly the full-replace semantics PUT needs, and its method guard accepts `PUT` for that reason.
 
 Two things need handling that Create does not do for you:
 
-1. **Exclude the identifier from the body.** The identifier arrives in the path, so `excludeFromMode()` must drop it for `MODE_CREATE` — otherwise it is documented as required in *both* the body and the path, and clients have to send it twice.
+1. **Exclude the identifier from the body.** The identifier arrives in the path, so `excludeFromMode()` must drop it for `ResourceModeEnum::Create` — otherwise it is documented as required in *both* the body and the path, and clients have to send it twice.
 2. **Copy path parameters onto the resource yourself.** `AbstractCreateResourceController::getResource()` deliberately ignores path parameters (on a plain create the identifier does not exist yet). `AbstractUpdateResourceController` does copy them; Create does not.
 
 ```php
@@ -405,9 +405,9 @@ Both outcomes are documented because both are returned: the scan of `__invoke()`
 And in the resource:
 
 ```php
-public function excludeFromMode(string $mode): array
+public function excludeFromMode(ResourceModeEnum $mode): array
 {
-    if ($mode === self::MODE_CREATE) {
+    if ($mode === ResourceModeEnum::Create) {
         return ['animal_uuid', 'created_at', 'updated_at'];
     }
 
@@ -481,7 +481,7 @@ It does not provide a request or response class. `ResourceRequest` is the reques
 
 ## IDE Autocomplete via the DocBlock Generator
 
-After running the docblock generator, a typed request class is generated for each controller that has path parameters, sorting, filtering, or pagination (e.g. `AnimalViewRequest`, `AnimalUpdateRequest`, `AnimalListRequest`). To get full IDE autocomplete in `__invoke`, add a `@param` annotation with the generated class:
+After running the docblock generator, every resource controller has a typed request class in a `Request/` folder next to it (e.g. `AnimalViewRequest`, `AnimalUpdateRequest`, `AnimalListRequest`), in the controller's namespace plus `\Request`. To get full IDE autocomplete in `__invoke`, import it and add a `@param` annotation with the generated class:
 
 ```php
 /**

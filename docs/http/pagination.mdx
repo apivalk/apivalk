@@ -26,19 +26,19 @@ public static function getRoute(): Route
 - `Pagination::offset()`: Offset-based pagination (uses `offset` and `limit`).
 - `Pagination::cursor()`: Cursor-based pagination (uses `cursor` and `limit`).
 
+`setMaxLimit()` defaults to `100`. Without a `limit` parameter the paginator uses `50`, or the max limit if that is lower. `RequestValidationMiddleware` answers `422` for a `limit` outside `1` to the max limit, a `page` below `1` or a negative `offset`. Without it, these values are clamped into range. `page` defaults to `1` and `offset` to `0`, and a missing or empty `cursor` is `null`.
+
 ---
 
 ## Usage in Controller
 
-When a route has pagination enabled, the `AbstractApivalkRequest` automatically creates the appropriate paginator object. You can access it via the `paginator()` method.
+When a route has pagination enabled, the `AbstractApivalkRequest` automatically creates the appropriate paginator object (`PagePaginator`, `OffsetPaginator` or `CursorPaginator`). You can access it via the `paginator()` method, which returns `null` on routes without pagination.
 
 ### 1. Fetching Data
 
-Use the `PaginatorFactory` to resolve the paginator from the request and apply it to your repository or data source.
+Read the paginator from the request and apply it to your repository or data source.
 
 ```php
-use apivalk\apivalk\Http\Request\Pagination\PaginatorFactory;
-
 public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
 {
     // The paginator is automatically resolved based on the Route configuration
@@ -83,7 +83,7 @@ return $response;
 
 ## JSON Output Example
 
-When a response has a pagination object attached, the `JsonRenderer` automatically includes a `pagination` key in the response body. The structure depends on the pagination type used.
+When a response has a pagination object attached, the `Responder` automatically includes a `pagination` key in the response body. The structure depends on the pagination type used. Optional values passed as `null` (`total_pages`, `total`, `current_cursor`, `next_cursor`) are left out.
 
 ### Page Pagination
 

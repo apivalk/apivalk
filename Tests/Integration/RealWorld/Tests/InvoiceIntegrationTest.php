@@ -7,16 +7,16 @@ namespace Tests\Integration\RealWorld\Tests;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 
-class InvoiceIntegrationTest extends TestCase
+final class InvoiceIntegrationTest extends TestCase
 {
     use RequestTrait;
 
-    private const CONTRACT_UUID       = '550e8400-e29b-41d4-a716-446655440000';
-    private const VALID_INVOICE_UUID  = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
-    private const NOT_FOUND_UUID      = '00000000-0000-4000-8000-000000000001';
-    private const INVALID_UUID        = 'not-a-uuid';
+    private const string CONTRACT_UUID       = '550e8400-e29b-41d4-a716-446655440000';
+    private const string VALID_INVOICE_UUID  = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+    private const string NOT_FOUND_UUID      = '00000000-0000-4000-8000-000000000001';
+    private const string INVALID_UUID        = 'not-a-uuid';
 
-    private const VALID_INVOICE_BODY = [
+    private const array VALID_INVOICE_BODY = [
         'amount'   => 500.00,
         'tax_rate' => 19.0,
         'status'   => 'draft',
@@ -260,7 +260,7 @@ class InvoiceIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('POST', $this->listUrl(), [], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayHasKey('errors', $data);
         $this->assertNotEmpty($data['errors']);
     }
@@ -271,7 +271,7 @@ class InvoiceIntegrationTest extends TestCase
         $body = array_merge(self::VALID_INVOICE_BODY, ['amount' => 100.0, 'tax_rate' => 19.0]);
         $response = $this->makeRequest('POST', $this->listUrl(), [], $body, 'admin-token');
         $this->assertSame(201, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayNotHasKey('total_amount', $data['data']);
     }
 
@@ -329,7 +329,7 @@ class InvoiceIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', $this->itemUrl(self::CONTRACT_UUID, self::VALID_INVOICE_UUID), [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayHasKey('data', $data);
         $this->assertArrayHasKey('invoice_uuid', $data['data']);
         $this->assertArrayHasKey('amount', $data['data']);

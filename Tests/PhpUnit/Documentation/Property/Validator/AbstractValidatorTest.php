@@ -9,11 +9,11 @@ use apivalk\apivalk\Documentation\Property\Validator\AbstractValidator;
 use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 
-class AbstractValidatorTest extends TestCase
+final class AbstractValidatorTest extends TestCase
 {
-    public function testAbstractValidator()
+    public function testAbstractValidator(): void
     {
-        $property = $this->createMock(AbstractProperty::class);
+        $property = $this->createStub(AbstractProperty::class);
         $validator = new class($property) extends AbstractValidator {
             public function validate($value): ValidatorResult
             {

@@ -31,7 +31,10 @@ Apivalk provides a production-ready `JwtAuthenticator` that uses the `firebase/p
 - **JWKS Support**: Automatically fetches and parses public keys from a remote URL.
 - **Claim Validation**: Validates the `iss` (issuer), `aud` (audience), and `exp` (expiration) claims. A configured issuer or audience has to be present in the token and match; an empty string disables that check. The `aud` claim may be a single string or a list of strings, and matches when the configured audience is among them.
 - **Scope Extraction**: Automatically parses scopes from the `scope` or `scp` claims.
+- **Permission Extraction**: Merges the `permissions`, `permission`, `roles` and `role` claims (string or array).
 - **Identity Creation**: Returns a `JwtAuthIdentity` populated with the `sub`, `email`, `username`, `scopes`, `permissions`, and audiences.
+
+`authenticate()` never throws: an invalid or expired token, a failed claim check and an unreachable JWKS endpoint all return `null`, so the request stays a guest. Pass a PSR-3 logger as the optional fifth constructor argument to get JWKS download and parse failures logged at `warning` level; invalid tokens are not logged.
 
 ### Usage
 
@@ -55,7 +58,9 @@ $identity = $authenticator->authenticate($jwtToken);
 You can easily implement your own authenticator by implementing the interface. This is useful for API keys or custom database-backed authentication.
 
 ```php
-use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;use apivalk\apivalk\Security\AuthIdentity\JwtAuthIdentity;
+use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
+use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
+use apivalk\apivalk\Security\AuthIdentity\JwtAuthIdentity;
 
 class ApiKeyAuthenticator implements AuthenticatorInterface
 {

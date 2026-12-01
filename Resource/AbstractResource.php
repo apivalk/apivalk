@@ -13,19 +13,8 @@ use apivalk\apivalk\Router\Route\Sort\Sort;
 
 abstract class AbstractResource
 {
-    /** @var string */
-    public const MODE_LIST = 'list';
-    /** @var string */
-    public const MODE_UPDATE = 'update';
-    /** @var string */
-    public const MODE_VIEW = 'view';
-    /** @var string */
-    public const MODE_CREATE = 'create';
-    /** @var string */
-    public const MODE_DELETE = 'delete';
-
     /** @var array<string, mixed> */
-    private $data = [];
+    private array $data = [];
     /** @var AbstractProperty[] */
     private array $properties = [];
 
@@ -84,7 +73,7 @@ abstract class AbstractResource
      *
      * Example:
      *
-     * if ($mode === self::MODE_LIST) {
+     * if ($mode === ResourceModeEnum::List) {
      *   return ['password'];
      * }
      *
@@ -92,7 +81,7 @@ abstract class AbstractResource
      *
      * @return string[]
      */
-    abstract public function excludeFromMode(string $mode): array;
+    abstract public function excludeFromMode(ResourceModeEnum $mode): array;
 
     protected function addProperty(AbstractProperty $property): void
     {
@@ -133,6 +122,7 @@ abstract class AbstractResource
         return $resource;
     }
 
+    /** @return static */
     public static function byRequest(ApivalkRequestInterface $apivalkRequest): self
     {
         $resource = new static();
@@ -148,10 +138,7 @@ abstract class AbstractResource
         return $resource;
     }
 
-    /**
-     * @param mixed $value
-     */
-    public function __set(string $propertyName, $value): void
+    public function __set(string $propertyName, mixed $value): void
     {
         $this->data[$propertyName] = $value;
     }
@@ -161,16 +148,13 @@ abstract class AbstractResource
         return isset($this->data[$propertyName]);
     }
 
-    /**
-     * @return mixed
-     */
-    public function __get(string $propertyName)
+    public function __get(string $propertyName): mixed
     {
         return $this->data[$propertyName] ?? null;
     }
 
     /** @return array<string, mixed> */
-    public function toArray(string $mode): array
+    public function toArray(ResourceModeEnum $mode): array
     {
         $excluded = $this->excludeFromMode($mode);
         $data = [];

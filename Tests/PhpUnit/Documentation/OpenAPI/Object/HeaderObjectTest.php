@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\HeaderObject;
 
-class HeaderObjectTest extends TestCase
+final class HeaderObjectTest extends TestCase
 {
     public function testHeaderObjectToArray(): void
     {
@@ -19,7 +19,7 @@ class HeaderObjectTest extends TestCase
         ];
 
         $this->assertEquals($expected, $header->toArray());
-        $this->assertEquals('Header description', $header->getDescription());
+        $this->assertSame('Header description', $header->getDescription());
         $this->assertTrue($header->isRequired());
         $this->assertNull($header->getSchema());
     }

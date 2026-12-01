@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\DocBlock\DocBlockRequest;
 use apivalk\apivalk\Documentation\DocBlock\DocBlockShape;
 
-class DocBlockRequestTest extends TestCase
+final class DocBlockRequestTest extends TestCase
 {
     public function testGetters(): void
     {
@@ -91,7 +91,7 @@ class DocBlockRequestTest extends TestCase
 
         $request = new DocBlockRequest($bodyShape, $pathShape, $queryShape, $sortingShape, $filteringShape, null);
 
-        $this->assertEquals('App\\Api\\Shape', $request->getShapeNamespace('App\\Api'));
+        $this->assertSame('App\\Api\\Shape', $request->getShapeNamespace('App\\Api'));
     }
 
     public function testGetShapeFilenames(): void

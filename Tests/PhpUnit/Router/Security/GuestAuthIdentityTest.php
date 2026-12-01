@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Security;
 use apivalk\apivalk\Security\AuthIdentity\GuestAuthIdentity;
 use PHPUnit\Framework\TestCase;
 
-class GuestAuthIdentityTest extends TestCase
+final class GuestAuthIdentityTest extends TestCase
 {
     public function testGuestAuthIdentity(): void
     {

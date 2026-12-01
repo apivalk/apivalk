@@ -7,13 +7,13 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\BooleanProperty;
 
-class BooleanPropertyTest extends TestCase
+final class BooleanPropertyTest extends TestCase
 {
-    public function testBooleanProperty()
+    public function testBooleanProperty(): void
     {
         $property = new BooleanProperty('active', 'Is Active', true);
-        $this->assertEquals('boolean', $property->getType());
-        $this->assertEquals('bool', $property->getPhpType());
+        $this->assertSame('boolean', $property->getType());
+        $this->assertSame('bool', $property->getPhpType());
         $this->assertTrue($property->getDefault());
 
         $doc = $property->getDocumentationArray();

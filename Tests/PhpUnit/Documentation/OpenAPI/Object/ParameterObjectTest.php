@@ -8,7 +8,7 @@ use apivalk\apivalk\Documentation\Property\EnumProperty;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Documentation\OpenAPI\Object\ParameterObject;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
@@ -17,9 +17,6 @@ use PHPUnit\Framework\TestCase;
 
 class TestProperty extends AbstractProperty
 {
-    /** @var array<string, mixed> */
-    private array $documentationArray;
-
     /**
      * @param array<string, mixed> $documentationArray
      */
@@ -27,11 +24,10 @@ class TestProperty extends AbstractProperty
         string $propertyName,
         ?string $propertyDescription,
         bool $required,
-        array $documentationArray
+        private readonly array $documentationArray
     ) {
         parent::__construct($propertyName, $propertyDescription);
-        $this->isRequired = $required;
-        $this->documentationArray = $documentationArray;
+        $this->setIsRequired($required);
     }
 
     public function getDocumentationArray(): array
@@ -50,7 +46,7 @@ class TestProperty extends AbstractProperty
     }
 }
 
-class ParameterObjectTest extends TestCase
+final class ParameterObjectTest extends TestCase
 {
     public function testToArray(): void
     {
@@ -107,14 +103,14 @@ class ParameterObjectTest extends TestCase
     }
     public function testForFilterProducesADeepObjectPerField(): void
     {
-        $filter = new IntegerFilter(new IntegerProperty('price', 'Filter by price'), Operator::GT, Operator::LTE);
+        $filter = new IntegerFilter(new IntegerProperty('price', 'Filter by price'), OperatorEnum::Gt, OperatorEnum::Lte);
 
         $parameter = ParameterObject::forFilter($filter);
 
-        $this->assertEquals('price', $parameter->getName());
-        $this->assertEquals('query', $parameter->getIn());
+        $this->assertSame('price', $parameter->getName());
+        $this->assertSame('query', $parameter->getIn());
         $this->assertFalse($parameter->isRequired());
-        $this->assertEquals('deepObject', $parameter->getStyle());
+        $this->assertSame('deepObject', $parameter->getStyle());
 
         $array = $parameter->toArray();
         $this->assertEquals('deepObject', $array['style']);
@@ -127,15 +123,15 @@ class ParameterObjectTest extends TestCase
 
     public function testForFilterDocumentsASingleOperatorFieldFlat(): void
     {
-        $filter = new IntegerFilter(new IntegerProperty('price', 'Filter by price'), Operator::GT);
+        $filter = new IntegerFilter(new IntegerProperty('price', 'Filter by price'), OperatorEnum::Gt);
 
         $parameter = ParameterObject::forFilter($filter);
 
-        $this->assertEquals('price', $parameter->getName());
-        $this->assertEquals('query', $parameter->getIn());
+        $this->assertSame('price', $parameter->getName());
+        $this->assertSame('query', $parameter->getIn());
         $this->assertFalse($parameter->isRequired());
         $this->assertNull($parameter->getStyle());
-        $this->assertEquals('Greater-than filtering on `price`. Filter by price', $parameter->getDescription());
+        $this->assertSame('Greater-than filtering on `price`. Filter by price', $parameter->getDescription());
 
         $array = $parameter->toArray();
         $this->assertArrayNotHasKey('style', $array);
@@ -146,9 +142,9 @@ class ParameterObjectTest extends TestCase
 
     public function testForFilterStatesTheOperatorWithoutAPropertyDescription(): void
     {
-        $filter = new StringFilter(new StringProperty('status'), Operator::EQ);
+        $filter = new StringFilter(new StringProperty('status'), OperatorEnum::Eq);
 
-        $this->assertEquals(
+        $this->assertSame(
             'Equals filtering on `status`.',
             ParameterObject::forFilter($filter)->getDescription()
         );
@@ -161,7 +157,7 @@ class ParameterObjectTest extends TestCase
     public function testForFilterDocumentsASingleInOperatorAsAnArray(): void
     {
         $parameter = ParameterObject::forFilter(
-            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), Operator::IN)
+            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), OperatorEnum::In)
         );
 
         $array = $parameter->toArray();
@@ -171,17 +167,17 @@ class ParameterObjectTest extends TestCase
         $this->assertEquals('array', $array['schema']['type']);
         $this->assertEquals('string', $array['schema']['items']['type']);
         $this->assertSame(['draft', 'active'], $array['schema']['items']['enum']);
-        $this->assertStringContainsString('List filtering on `status`.', $parameter->getDescription());
+        $this->assertStringContainsString('List filtering on `status`.', (string) $parameter->getDescription());
     }
 
     public function testForFilterKeepsTheOperatorSchemaForASingleNullOperator(): void
     {
         $null = ParameterObject::forFilter(
-            new IntegerFilter(new IntegerProperty('price', 'Filter by price'), Operator::NULL)
+            new IntegerFilter(new IntegerProperty('price', 'Filter by price'), OperatorEnum::Null)
         );
 
         $this->assertEquals('boolean', $null->toArray()['schema']['type']);
-        $this->assertStringContainsString('true matches null values', $null->getDescription());
+        $this->assertStringContainsString('true matches null values', (string) $null->getDescription());
     }
 
     /**
@@ -191,7 +187,7 @@ class ParameterObjectTest extends TestCase
     public function testForFilterKeepsANestedInOperatorAString(): void
     {
         $properties = ParameterObject::forFilter(
-            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), Operator::IN, Operator::EQ)
+            new EnumFilter(new EnumProperty('status', 'Status', ['draft', 'active']), OperatorEnum::In, OperatorEnum::Eq)
         )->toArray()['schema']['properties'];
 
         $this->assertEquals('string', $properties['in']['type']);
@@ -200,12 +196,12 @@ class ParameterObjectTest extends TestCase
 
     public function testForFilterDocumentsInAsACommaSeparatedStringAndNullAsBoolean(): void
     {
-        $filter = new IntegerFilter(new IntegerProperty('price', 'Filter by price'), Operator::IN, Operator::NULL);
+        $filter = new IntegerFilter(new IntegerProperty('price', 'Filter by price'), OperatorEnum::In, OperatorEnum::Null);
 
         $properties = ParameterObject::forFilter($filter)->toArray()['schema']['properties'];
 
         $this->assertEquals('string', $properties['in']['type']);
-        $this->assertStringContainsString('Comma-separated', $properties['in']['description']);
+        $this->assertStringContainsString('Comma-separated', (string) $properties['in']['description']);
         $this->assertEquals('boolean', $properties['null']['type']);
     }
 

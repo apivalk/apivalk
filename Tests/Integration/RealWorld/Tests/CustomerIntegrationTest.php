@@ -11,54 +11,15 @@ use Tests\Integration\RealWorld\Bootstrap\InMemoryCache;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 use Tests\Integration\RealWorld\Customer\CustomerCreatedResponse;
 
-class CustomerIntegrationTest extends TestCase
+final class CustomerIntegrationTest extends TestCase
 {
     use RequestTrait;
 
-    private const VALID_CUSTOMER_BODY = [
+    private const array VALID_CUSTOMER_BODY = [
         'first_name' => 'John',
         'last_name' => 'Doe',
         'email' => 'john@example.com',
         'status' => 'active',
-    ];
-
-    // Fixture data returned by ListCustomersController (5 customers)
-    private const FIXTURES = [
-        [
-            'customer_id' => 1,
-            'first_name' => 'Alice',
-            'last_name' => 'Anderson',
-            'email' => 'alice@example.com',
-            'status' => 'active'
-        ],
-        [
-            'customer_id' => 2,
-            'first_name' => 'Bob',
-            'last_name' => 'Brown',
-            'email' => 'bob@example.com',
-            'status' => 'inactive'
-        ],
-        [
-            'customer_id' => 3,
-            'first_name' => 'Carol',
-            'last_name' => 'Clark',
-            'email' => 'carol@example.com',
-            'status' => 'active'
-        ],
-        [
-            'customer_id' => 4,
-            'first_name' => 'Dave',
-            'last_name' => 'Davis',
-            'email' => 'dave@example.com',
-            'status' => 'pending'
-        ],
-        [
-            'customer_id' => 5,
-            'first_name' => 'Eve',
-            'last_name' => 'Evans',
-            'email' => 'eve@example.com',
-            'status' => 'active'
-        ],
     ];
 
     // --- List ---
@@ -188,13 +149,13 @@ class CustomerIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertCount(5, $response->toArray()['data']);
+        $this->assertCount(5, $this->json($response)['data']);
     }
 
     public function testListCustomers_filterByStatusActive_returnsThreeItems(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['status' => 'active'], [], 'admin-token');
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(3, $items);
         foreach ($items as $item) {
             $this->assertSame('active', $item['status']);
@@ -204,7 +165,7 @@ class CustomerIntegrationTest extends TestCase
     public function testListCustomers_filterByStatusInactive_returnsOneItem(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['status' => 'inactive'], [], 'admin-token');
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Bob', $items[0]['first_name']);
     }
@@ -212,7 +173,7 @@ class CustomerIntegrationTest extends TestCase
     public function testListCustomers_filterByStatusPending_returnsOneItem(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['status' => 'pending'], [], 'admin-token');
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Dave', $items[0]['first_name']);
     }
@@ -221,7 +182,7 @@ class CustomerIntegrationTest extends TestCase
     {
         // 'ali' matches 'Alice', nothing else
         $response = $this->makeRequest('GET', '/v1/api/customers', ['first_name' => 'ali'], [], 'admin-token');
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Alice', $items[0]['first_name']);
     }
@@ -230,7 +191,7 @@ class CustomerIntegrationTest extends TestCase
     {
         // 'br' matches 'Brown'
         $response = $this->makeRequest('GET', '/v1/api/customers', ['last_name' => 'br'], [], 'admin-token');
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Brown', $items[0]['last_name']);
     }
@@ -238,7 +199,7 @@ class CustomerIntegrationTest extends TestCase
     public function testListCustomers_filterByEmail_returnsExactMatch(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['email' => 'carol@example.com'], [], 'admin-token');
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Carol', $items[0]['first_name']);
     }
@@ -248,13 +209,13 @@ class CustomerIntegrationTest extends TestCase
         $response =
             $this->makeRequest('GET', '/v1/api/customers', ['email' => 'nobody@example.com'], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertCount(0, $response->toArray()['data']);
+        $this->assertCount(0, $this->json($response)['data']);
     }
 
     public function testListCustomers_filterByFirstNameLikeCaseInsensitive_returnsMatch(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['first_name' => 'EVE'], [], 'admin-token');
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Eve', $items[0]['first_name']);
     }
@@ -266,7 +227,7 @@ class CustomerIntegrationTest extends TestCase
         $response =
             $this->makeRequest('GET', '/v1/api/customers', ['status' => ['eq' => 'active']], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(3, $items);
         foreach ($items as $item) {
             $this->assertSame('active', $item['status']);
@@ -278,7 +239,7 @@ class CustomerIntegrationTest extends TestCase
         $response =
             $this->makeRequest('GET', '/v1/api/customers', ['first_name' => ['like' => 'ali']], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Alice', $items[0]['first_name']);
     }
@@ -294,7 +255,7 @@ class CustomerIntegrationTest extends TestCase
             'admin-token'
         );
         $this->assertSame(200, $response->getStatusCode());
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Alice', $items[0]['first_name']);
         $this->assertSame('active', $items[0]['status']);
@@ -334,7 +295,7 @@ class CustomerIntegrationTest extends TestCase
             'admin-token'
         );
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertCount(5, $response->toArray()['data']);
+        $this->assertCount(5, $this->json($response)['data']);
     }
 
     // --- QUERY transport (RFC 10008) ---
@@ -350,7 +311,7 @@ class CustomerIntegrationTest extends TestCase
         );
 
         $this->assertSame(200, $response->getStatusCode());
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(3, $items);
         foreach ($items as $item) {
             $this->assertSame('active', $item['status']);
@@ -368,7 +329,7 @@ class CustomerIntegrationTest extends TestCase
         );
 
         $this->assertSame(200, $response->getStatusCode());
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(1, $items);
         $this->assertSame('Alice', $items[0]['first_name']);
     }
@@ -411,14 +372,46 @@ class CustomerIntegrationTest extends TestCase
     public function testListCustomers_sortByLastNameAsc_returnsAlphabeticalOrder(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['order_by' => '+last_name'], [], 'admin-token');
-        $lastNames = array_column($response->toArray()['data'], 'last_name');
+        $lastNames = array_column($this->json($response)['data'], 'last_name');
         $this->assertSame(['Anderson', 'Brown', 'Clark', 'Davis', 'Evans'], $lastNames);
+    }
+
+    public function testListCustomers_sortByLastNameWithoutPrefix_sortsAscending(): void
+    {
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['order_by' => 'last_name'], [], 'admin-token');
+        $lastNames = array_column($this->json($response)['data'], 'last_name');
+        $this->assertSame(['Anderson', 'Brown', 'Clark', 'Davis', 'Evans'], $lastNames);
+    }
+
+    public function testListCustomers_sortWithUnencodedPlus_sortsAscending(): void
+    {
+        // An unencoded + in a query string arrives as a space: ?order_by=-created_at,+last_name
+        $response =
+            $this->makeRequest('GET', '/v1/api/customers', ['order_by' => ' last_name, -created_at'], [], 'admin-token');
+        $lastNames = array_column($this->json($response)['data'], 'last_name');
+        $this->assertSame(['Anderson', 'Brown', 'Clark', 'Davis', 'Evans'], $lastNames);
+    }
+
+    public function testListCustomers_sortFieldWithInvalidUtf8_isA422NotA500(): void
+    {
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['order_by' => "\xFF"], [], 'admin-token');
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame('sort_field_is_not_allowed', $this->json($response)['errors'][0]['key']);
+    }
+
+    public function testViewCustomer_withOrderBy_isRejectedBecauseTheRouteSortsNothing(): void
+    {
+        $response = $this->makeRequest('GET', '/v1/api/customers/1', ['order_by' => 'last_name'], [], 'admin-token');
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame('order_by[last_name]', $this->json($response)['errors'][0]['parameter']);
     }
 
     public function testListCustomers_sortByLastNameDesc_returnsReverseAlphabeticalOrder(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['order_by' => '-last_name'], [], 'admin-token');
-        $lastNames = array_column($response->toArray()['data'], 'last_name');
+        $lastNames = array_column($this->json($response)['data'], 'last_name');
         $this->assertSame(['Evans', 'Davis', 'Clark', 'Brown', 'Anderson'], $lastNames);
     }
 
@@ -426,14 +419,14 @@ class CustomerIntegrationTest extends TestCase
     {
         // Newest: Carol(2024-03), Bob(2024-02), Dave(2024-01-15), Alice(2024-01-01), Eve(2023-12)
         $response = $this->makeRequest('GET', '/v1/api/customers', ['order_by' => '-created_at'], [], 'admin-token');
-        $firstNames = array_column($response->toArray()['data'], 'first_name');
+        $firstNames = array_column($this->json($response)['data'], 'first_name');
         $this->assertSame(['Carol', 'Bob', 'Dave', 'Alice', 'Eve'], $firstNames);
     }
 
     public function testListCustomers_sortByCreatedAtAsc_returnsOldestFirst(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['order_by' => '+created_at'], [], 'admin-token');
-        $firstNames = array_column($response->toArray()['data'], 'first_name');
+        $firstNames = array_column($this->json($response)['data'], 'first_name');
         $this->assertSame(['Eve', 'Alice', 'Dave', 'Bob', 'Carol'], $firstNames);
     }
 
@@ -447,7 +440,7 @@ class CustomerIntegrationTest extends TestCase
             [],
             'admin-token'
         );
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(3, $items);
         $this->assertSame(['Anderson', 'Clark', 'Evans'], array_column($items, 'last_name'));
     }
@@ -461,7 +454,7 @@ class CustomerIntegrationTest extends TestCase
             [],
             'admin-token'
         );
-        $items = $response->toArray()['data'];
+        $items = $this->json($response)['data'];
         $this->assertCount(3, $items);
         $this->assertSame(['Evans', 'Clark', 'Anderson'], array_column($items, 'last_name'));
     }
@@ -584,7 +577,7 @@ class CustomerIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('POST', '/v1/api/customers', [], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayHasKey('errors', $data);
         $this->assertNotEmpty($data['errors']);
     }
@@ -593,7 +586,7 @@ class CustomerIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('POST', '/v1/api/customers', [], self::VALID_CUSTOMER_BODY, 'admin-token');
         $this->assertSame(201, $response->getStatusCode());
-        $data = $response->toArray()['data'];
+        $data = $this->json($response)['data'];
         $this->assertSame(['admin', 'billing'], $data['roles']);
     }
 
@@ -601,7 +594,7 @@ class CustomerIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('POST', '/v1/api/customers', [], self::VALID_CUSTOMER_BODY, 'admin-token');
         $this->assertSame(201, $response->getStatusCode());
-        $data = $response->toArray()['data'];
+        $data = $this->json($response)['data'];
         $this->assertSame([10, 20, 30], $data['permission_ids']);
     }
 
@@ -671,7 +664,7 @@ class CustomerIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', '/v1/api/customers/42', [], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertSame(42, $data['data']['customer_id']);
     }
 
@@ -721,7 +714,7 @@ class CustomerIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('PUT', '/v1/api/customers/42', [], self::VALID_CUSTOMER_BODY, 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertSame(42, $data['data']['customer_id']);
     }
 

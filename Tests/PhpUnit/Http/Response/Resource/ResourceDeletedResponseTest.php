@@ -8,11 +8,11 @@ use apivalk\apivalk\Http\Response\Resource\ResourceDeletedResponse;
 use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\AnimalResource;
 use PHPUnit\Framework\TestCase;
 
-class ResourceDeletedResponseTest extends TestCase
+final class ResourceDeletedResponseTest extends TestCase
 {
     public function testStatusCodeIs200(): void
     {
-        self::assertSame(200, ResourceDeletedResponse::getStatusCode());
+        $this->assertSame(200, ResourceDeletedResponse::getStatusCode());
     }
 
     public function testToArrayWrapsDataUnderKey(): void
@@ -22,6 +22,6 @@ class ResourceDeletedResponseTest extends TestCase
 
         $response = new ResourceDeletedResponse($resource);
 
-        self::assertArrayHasKey('data', $response->toArray());
+        $this->assertArrayHasKey('data', $response->toArray());
     }
 }

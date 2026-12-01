@@ -9,7 +9,7 @@ use apivalk\apivalk\Documentation\FileResponseDocumentation;
 
 class FileApivalkResponse extends AbstractApivalkResponse
 {
-    private const DEFAULT_MIME_TYPE = 'application/octet-stream';
+    private const string DEFAULT_MIME_TYPE = 'application/octet-stream';
 
     /** @var resource */
     private $stream;
@@ -33,11 +33,11 @@ class FileApivalkResponse extends AbstractApivalkResponse
 
         $headers = [
             'Content-Type' => $mimeType,
-            'Content-Disposition' => self::buildContentDisposition($fileName, $inline),
+            'Content-Disposition' => $this->buildContentDisposition($fileName, $inline),
             'X-Content-Type-Options' => 'nosniff',
         ];
 
-        $remainingBytes = self::remainingBytes($stream);
+        $remainingBytes = $this->remainingBytes($stream);
         if ($remainingBytes !== null) {
             $headers['Content-Length'] = $remainingBytes;
         }
@@ -59,7 +59,7 @@ class FileApivalkResponse extends AbstractApivalkResponse
             throw new \RuntimeException(\sprintf('Cannot open file "%s" for download', $filePath));
         }
 
-        $mimeType = $mimeType ?? (new \finfo(\FILEINFO_MIME_TYPE))->file($filePath);
+        $mimeType ??= new \finfo(\FILEINFO_MIME_TYPE)->file($filePath);
 
         return new static($stream, $fileName ?? basename($filePath), $mimeType ?: self::DEFAULT_MIME_TYPE, $inline);
     }
@@ -71,25 +71,32 @@ class FileApivalkResponse extends AbstractApivalkResponse
         bool $inline = false
     ): self {
         $stream = fopen('php://temp', 'r+b');
+        if ($stream === false) {
+            throw new \RuntimeException(\sprintf('Cannot open a temporary stream for download "%s"', $fileName));
+        }
+
         fwrite($stream, $content);
         rewind($stream);
 
-        $mimeType = $mimeType ?? (new \finfo(\FILEINFO_MIME_TYPE))->buffer($content);
+        $mimeType ??= new \finfo(\FILEINFO_MIME_TYPE)->buffer($content);
 
         return new static($stream, $fileName, $mimeType ?: self::DEFAULT_MIME_TYPE, $inline);
     }
 
+    #[\Override]
     public static function getStatusCode(): int
     {
         return self::HTTP_200_OK;
     }
 
+    #[\Override]
     public static function getDocumentation(): ApivalkResponseDocumentation
     {
         return new FileResponseDocumentation(self::DEFAULT_MIME_TYPE, 'File download');
     }
 
     /** @return array<string, mixed> */
+    #[\Override]
     public function toArray(): array
     {
         return [];
@@ -105,7 +112,7 @@ class FileApivalkResponse extends AbstractApivalkResponse
      * RFC 6266: a quoted ASCII fallback for old clients plus filename* for UTF-8 names.
      * Quotes and backslashes are stripped because they would end the quoted parameter early.
      */
-    private static function buildContentDisposition(string $fileName, bool $inline): string
+    private function buildContentDisposition(string $fileName, bool $inline): string
     {
         $fileName = str_replace(["\r", "\n", '"', '\\'], '', $fileName);
         $asciiFallback = preg_replace('/[^\x20-\x7E]/', '_', $fileName);
@@ -119,7 +126,7 @@ class FileApivalkResponse extends AbstractApivalkResponse
     }
 
     /** @param resource $stream */
-    private static function remainingBytes($stream): ?int
+    private function remainingBytes($stream): ?int
     {
         $stat = fstat($stream);
         $position = ftell($stream);

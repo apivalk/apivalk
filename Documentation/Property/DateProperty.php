@@ -8,6 +8,7 @@ class DateProperty extends AbstractProperty
 {
     private ?string $default = null;
 
+    #[\Override]
     public function getType(): string
     {
         return 'string';
@@ -18,9 +19,10 @@ class DateProperty extends AbstractProperty
         return 'date';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
-        return '\DateTime';
+        return '\DateTimeImmutable';
     }
 
     public function getPattern(): string
@@ -40,6 +42,7 @@ class DateProperty extends AbstractProperty
         return $this->default;
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [

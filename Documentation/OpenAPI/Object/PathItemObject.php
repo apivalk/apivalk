@@ -13,46 +13,22 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class PathItemObject implements ObjectInterface
 {
-    private ?string $summary;
-    private ?string $description;
-    private ?OperationObject $get;
-    private ?OperationObject $put;
-    private ?OperationObject $post;
-    private ?OperationObject $delete;
-    private ?OperationObject $options;
-    private ?OperationObject $head;
-    private ?OperationObject $patch;
-    private ?OperationObject $trace;
-    private ?OperationObject $query;
-    /** @var ParameterObject[] */
-    private array $parameters;
-
     public function __construct(
-        ?string $summary = null,
-        ?string $description = null,
-        ?OperationObject $get = null,
-        ?OperationObject $put = null,
-        ?OperationObject $post = null,
-        ?OperationObject $delete = null,
-        ?OperationObject $options = null,
-        ?OperationObject $head = null,
-        ?OperationObject $patch = null,
-        ?OperationObject $trace = null,
-        array $parameters = [],
-        ?OperationObject $query = null
-    ) {
-        $this->summary = $summary;
-        $this->description = $description;
-        $this->get = $get;
-        $this->put = $put;
-        $this->post = $post;
-        $this->delete = $delete;
-        $this->options = $options;
-        $this->head = $head;
-        $this->patch = $patch;
-        $this->trace = $trace;
-        $this->parameters = $parameters;
-        $this->query = $query;
+        private readonly ?string $summary = null,
+        private readonly ?string $description = null,
+        private readonly ?OperationObject $get = null,
+        private readonly ?OperationObject $put = null,
+        private readonly ?OperationObject $post = null,
+        private readonly ?OperationObject $delete = null,
+        private readonly ?OperationObject $options = null,
+        private readonly ?OperationObject $head = null,
+        private readonly ?OperationObject $patch = null,
+        private readonly ?OperationObject $trace = null,
+        /** @var ParameterObject[] */
+        private readonly array $parameters = [],
+        private readonly ?OperationObject $query = null
+    )
+    {
     }
 
     public function getSummary(): ?string
@@ -118,6 +94,7 @@ class PathItemObject implements ObjectInterface
         return $this->parameters;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $parameters = [];

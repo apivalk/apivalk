@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Documentation\DocBlock;
 
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 
 /**
  * Builds one shape per filter field. The operator accessors exist on the filter class
@@ -19,7 +19,7 @@ final class FilterShapeFactory
         $shape = new DocBlockShape($requestName, self::shapeType($filter->getField()));
         $phpType = $filter->getProperty()->getPhpType();
 
-        if (strpos($phpType, '\\') !== false && $phpType[0] !== '\\') {
+        if (str_contains($phpType, '\\') && $phpType[0] !== '\\') {
             $phpType = '\\' . $phpType;
         }
 
@@ -27,14 +27,14 @@ final class FilterShapeFactory
 
         foreach ($filter->getAllowedOperators() as $operator) {
             $shape->addCustomField(
-                Operator::accessorFor($operator),
+                $operator->accessor(),
                 self::returnType($operator, $phpType),
                 trim($description . ', ' . self::operatorDescription($operator), ', ')
             );
         }
 
-        $shape->addMethod('has(string $operator)', 'bool');
-        $shape->addMethod('raw(string $operator)', 'string|null');
+        $shape->addMethod('has(\\' . OperatorEnum::class . ' $operator)', 'bool');
+        $shape->addMethod('raw(\\' . OperatorEnum::class . ' $operator)', 'string|null');
 
         return $shape;
     }
@@ -58,41 +58,29 @@ final class FilterShapeFactory
         return 'Filter' . str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', $field)));
     }
 
-    private static function operatorDescription(string $operator): string
+    private static function operatorDescription(OperatorEnum $operator): string
     {
-        switch ($operator) {
-            case Operator::EQ:
-                return 'exact match';
-            case Operator::NEQ:
-                return 'excludes this value';
-            case Operator::IN:
-                return 'matches any of the listed values';
-            case Operator::GT:
-                return 'strictly greater';
-            case Operator::GTE:
-                return 'greater or equal';
-            case Operator::LT:
-                return 'strictly lower';
-            case Operator::LTE:
-                return 'lower or equal';
-            case Operator::LIKE:
-                return 'pattern match';
-            case Operator::CONTAINS:
-                return 'substring match';
-            case Operator::NULL:
-                return 'true matches null, false matches non-null';
-            default:
-                return '';
-        }
+        return match ($operator) {
+            OperatorEnum::Eq => 'exact match',
+            OperatorEnum::Neq => 'excludes this value',
+            OperatorEnum::In => 'matches any of the listed values',
+            OperatorEnum::Gt => 'strictly greater',
+            OperatorEnum::Gte => 'greater or equal',
+            OperatorEnum::Lt => 'strictly lower',
+            OperatorEnum::Lte => 'lower or equal',
+            OperatorEnum::Like => 'pattern match',
+            OperatorEnum::Contains => 'substring match',
+            OperatorEnum::Null => 'true matches null, false matches non-null',
+        };
     }
 
-    private static function returnType(string $operator, string $phpType): string
+    private static function returnType(OperatorEnum $operator, string $phpType): string
     {
-        if ($operator === Operator::NULL) {
+        if ($operator === OperatorEnum::Null) {
             return 'bool|null';
         }
 
-        if ($operator === Operator::IN) {
+        if ($operator === OperatorEnum::In) {
             return $phpType . '[]';
         }
 

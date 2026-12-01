@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Documentation\Response;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
+use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
 use apivalk\apivalk\Documentation\Response\ErrorObject;
 use apivalk\apivalk\Documentation\Response\ErrorObjectPropertyCollection;
@@ -43,7 +45,7 @@ final class ErrorObjectTest extends TestCase
         $this->assertInstanceOf(ErrorObjectPropertyCollection::class, $collection);
 
         if (method_exists($collection, 'getMode')) {
-            $this->assertSame(AbstractPropertyCollection::MODE_VIEW, $collection->getMode());
+            $this->assertSame(ResourceModeEnum::View, $collection->getMode());
         }
     }
 
@@ -53,7 +55,7 @@ final class ErrorObjectTest extends TestCase
         $obj->populate('not_found', 'Not found.');
 
         $documented = array_map(
-            static fn($property): string => $property->getPropertyName(),
+            static fn(AbstractProperty $property): string => $property->getPropertyName(),
             iterator_to_array($obj->getPropertyCollection(), false)
         );
         $sent = array_keys($obj->toArray());

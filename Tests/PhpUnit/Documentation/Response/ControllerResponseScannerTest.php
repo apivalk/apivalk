@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Response;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Documentation\Response\ControllerResponseScanner;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
@@ -22,7 +22,7 @@ use apivalk\apivalk\Tests\PhpUnit\Documentation\Response\Stub\ImportStyleControl
 use apivalk\apivalk\Tests\PhpUnit\Documentation\Response\Stub\StubSuccessResponse;
 use PHPUnit\Framework\TestCase;
 
-class ControllerResponseScannerTest extends TestCase
+final class ControllerResponseScannerTest extends TestCase
 {
     public function testDirectReturnsAreFound(): void
     {
@@ -111,7 +111,7 @@ class ControllerResponseScannerTest extends TestCase
     public function testAControllerWithoutAnyResponseFailsLoudly(): void
     {
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('No response class found');
+        $this->expectExceptionMessageIsOrContains('No response class found');
 
         ControllerResponseScanner::scan(ThrowingController::class);
     }
@@ -123,7 +123,7 @@ class ControllerResponseScannerTest extends TestCase
     public function testAnAnonymousResponseFailsLoudly(): void
     {
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('No response class found');
+        $this->expectExceptionMessageIsOrContains('No response class found');
 
         ControllerResponseScanner::scan(AnonymousResponseController::class);
     }
@@ -144,7 +144,7 @@ class ControllerResponseScannerTest extends TestCase
         }
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Cannot read the source');
+        $this->expectExceptionMessageIsOrContains('Cannot read the source');
 
         ControllerResponseScanner::scan('EvaldScannerController');
     }
@@ -180,7 +180,7 @@ class DirectReturnController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/direct', new GetMethod());
+        return new Route('/direct', HttpMethodEnum::Get);
     }
 
     public function __invoke(ScannerRequest $request): AbstractApivalkResponse
@@ -197,7 +197,7 @@ class PaginatedListController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/paginated', new GetMethod());
+        return new Route('/paginated', HttpMethodEnum::Get);
     }
 
     public function __invoke(ScannerRequest $request): AbstractApivalkResponse
@@ -213,7 +213,7 @@ class ThrowingController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/throwing', new GetMethod());
+        return new Route('/throwing', HttpMethodEnum::Get);
     }
 
     public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
@@ -226,7 +226,7 @@ class AnonymousResponseController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/anonymous', new GetMethod());
+        return new Route('/anonymous', HttpMethodEnum::Get);
     }
 
     public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
@@ -254,7 +254,7 @@ class TernaryController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/ternary', new GetMethod());
+        return new Route('/ternary', HttpMethodEnum::Get);
     }
 
     public function __invoke(ScannerRequest $request): AbstractApivalkResponse
@@ -267,7 +267,7 @@ class CoalesceController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/coalesce', new GetMethod());
+        return new Route('/coalesce', HttpMethodEnum::Get);
     }
 
     public function __invoke(ScannerRequest $request): AbstractApivalkResponse
@@ -282,17 +282,17 @@ class ArgumentController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/argument', new GetMethod());
+        return new Route('/argument', HttpMethodEnum::Get);
     }
 
     public function __invoke(ScannerRequest $request): AbstractApivalkResponse
     {
-        $headers = new ScannerSuccessResponse();
+        new ScannerSuccessResponse();
 
-        return $this->withHeaders(new DeletedApivalkResponse(), $headers);
+        return $this->withHeaders(new DeletedApivalkResponse());
     }
 
-    private function withHeaders(AbstractApivalkResponse $response, AbstractApivalkResponse $other): AbstractApivalkResponse
+    private function withHeaders(AbstractApivalkResponse $response): AbstractApivalkResponse
     {
         return $response;
     }

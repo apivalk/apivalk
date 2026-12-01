@@ -27,7 +27,6 @@ $localization->addSupportedLocale(Locale::fr());
 // 3. Pass to ApivalkConfiguration
 $configuration = new ApivalkConfiguration(
     $router,
-    null,                    // renderer
     $exceptionHandler,       // exception handler
     $container,              // PSR-11 container
     $logger,                 // PSR-3 logger
@@ -35,11 +34,11 @@ $configuration = new ApivalkConfiguration(
 );
 ```
 
-If no `LocalizationConfiguration` is provided, Apivalk defaults to English (`en`).
+If no `LocalizationConfiguration` is provided, Apivalk defaults to English (`en`) with no supported locales, so every request resolves to `en`. The default locale is not added to the supported locales for you.
 
 ## The Locale Object
 
-The `Locale` class is a BCP 47 compliant value object. It normalizes locale tags automatically (e.g., `de_DE` becomes `de-DE`).
+The `Locale` class is a BCP 47 compliant value object. It normalizes locale tags automatically with BCP 47 casing: a two-letter region is upper case (`de_DE` becomes `de-DE`), a script title case (`zh-hant-tw` becomes `zh-Hant-TW`), anything else lower case (`es-419`).
 
 ```php
 use apivalk\apivalk\Http\i18n\Locale;
@@ -56,6 +55,9 @@ $locale = new Locale('fr-CA');
 $locale->getTag();           // "fr-CA"
 $locale->getLanguage();      // "fr" (ISO 639-1, lowercase)
 $locale->getRegion();        // "CA" (ISO 3166-1, uppercase)
+
+new Locale('zh-Hant-TW')->getRegion(); // "TW", the script is skipped
+new Locale('es-419')->getRegion();     // "419" (UN M.49)
 ```
 
 ### Available Factory Methods
@@ -77,11 +79,13 @@ For other locales, use the constructor: `new Locale('ja-JP')`.
 
 The `LocaleResolver` automatically resolves the locale from the `Accept-Language` HTTP header. The resolution follows this order:
 
-1. Parse the `Accept-Language` header and sort entries by quality weight (`q` value), then by order of appearance.
+1. Parse the `Accept-Language` header and sort entries by quality weight (`q` value), then by order of appearance. An entry with `q=0` means "not acceptable" and is dropped.
 2. For each entry, attempt to match against supported locales:
    - First try an exact match (e.g., `de-DE` matches `de-DE`).
    - Then try a language-only fallback (e.g., `de-DE` matches `de`).
 3. If no match is found, fall back to the default locale.
+
+The locale is resolved once per request, after the global middleware stack, so a global middleware that changes `Accept-Language` changes the result. The typed request and the `Content-Language` header use the same locale.
 
 ### Example
 
@@ -114,7 +118,7 @@ class MyController extends AbstractApivalkController
             ? 'Hallo Welt'
             : 'Hello World';
 
-        return new OkApivalkResponse(['message' => $message]);
+        return new HelloWorldResponse($message); // your own AbstractApivalkResponse
     }
 }
 ```

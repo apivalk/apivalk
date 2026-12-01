@@ -10,6 +10,7 @@ use apivalk\apivalk\Security\AuthIdentity\GuestAuthIdentity;
 
 class AuthIdentityPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $request->setAuthIdentity(new GuestAuthIdentity([]));

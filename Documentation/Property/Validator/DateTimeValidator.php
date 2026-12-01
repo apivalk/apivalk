@@ -8,18 +8,21 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class DateTimeValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $rawValue = $parameter->getRawValue();
+        if (!\is_string($rawValue)) {
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAValidDateTime);
+        }
 
-        $dateTime = \DateTime::createFromFormat(\DateTimeInterface::RFC3339, $rawValue);
-        // PHP 8.2+ returns false instead of an array with zero counts when there were no warnings or errors
-        $errors = \DateTime::getLastErrors();
-        $isValidDateTime = $dateTime instanceof \DateTime
-            && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
+        $dateTime = \DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC3339, $rawValue);
+        // getLastErrors() is false unless the parse produced a warning, e.g. for 2026-02-30
+        $isValidDateTime = $dateTime instanceof \DateTimeImmutable && \DateTimeImmutable::getLastErrors() === false;
 
         if (!$isValidDateTime) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_A_VALID_DATE_TIME);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAValidDateTime);
         }
 
         return new ValidatorResult(true);

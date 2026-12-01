@@ -4,22 +4,18 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Response\Pagination;
 
+use apivalk\apivalk\Documentation\Property\IntegerFormatEnum;
 use apivalk\apivalk\Documentation\Property\BooleanProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 
 class OffsetPaginationResponse implements PaginationResponseInterface
 {
-    private int $limit;
-    private int $offset;
-    private ?int $total;
-    private bool $hasMore;
-
-    public function __construct(int $limit, int $offset, bool $hasMore, ?int $total = null)
-    {
-        $this->limit = $limit;
-        $this->offset = $offset;
-        $this->hasMore = $hasMore;
-        $this->total = $total;
+    public function __construct(
+        private readonly int $limit,
+        private readonly int $offset,
+        private readonly bool $hasMore,
+        private readonly ?int $total = null
+    ) {
     }
 
     public function getLimit(): int
@@ -43,6 +39,7 @@ class OffsetPaginationResponse implements PaginationResponseInterface
     }
 
     /** @return array{limit: int, offset: int, total?: int, has_more: bool} */
+    #[\Override]
     public function toArray(): array
     {
         return array_filter(
@@ -52,10 +49,11 @@ class OffsetPaginationResponse implements PaginationResponseInterface
                 'total' => $this->total,
                 'has_more' => $this->hasMore,
             ],
-            static fn ($value): bool => $value !== null
+            static fn(int|bool|null $value): bool => $value !== null
         );
     }
 
+    #[\Override]
     public static function getResponseDocumentationProperties(): array
     {
         $properties = [];
@@ -63,24 +61,24 @@ class OffsetPaginationResponse implements PaginationResponseInterface
         $limit = new IntegerProperty(
             'limit',
             'Maximum number of items returned in this response.',
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
         $limit->setExample('10');
 
         $offset = new IntegerProperty(
             'offset',
             'Number of items skipped before this result set.',
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
         $offset->setExample('0');
         $offset->setMinimumValue(0);
 
-        $totalItems = new IntegerProperty(
-            'total_items',
+        $total = new IntegerProperty(
+            'total',
             'Total number of items available.',
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
-        $totalItems->setExample('57');
+        $total->setExample('57');
 
         $hasMore = new BooleanProperty(
             'has_more',
@@ -91,7 +89,7 @@ class OffsetPaginationResponse implements PaginationResponseInterface
 
         $properties[] = $limit;
         $properties[] = $offset;
-        $properties[] = $totalItems;
+        $properties[] = $total;
         $properties[] = $hasMore;
 
         return $properties;

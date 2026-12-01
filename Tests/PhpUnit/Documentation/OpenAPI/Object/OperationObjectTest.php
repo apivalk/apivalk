@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\OperationObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
@@ -11,29 +12,26 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\ParameterObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\RequestBodyObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\ResponseObject;
 use apivalk\apivalk\Security\RouteAuthorization;
-use apivalk\apivalk\Http\Method\GetMethod;
-use apivalk\apivalk\Http\Method\PostMethod;
 
-class OperationObjectTest extends TestCase
+final class OperationObjectTest extends TestCase
 {
     public function testToArray(): void
     {
-        $method = $this->createMock(PostMethod::class);
-        $method->method('getName')->willReturn('POST');
+        $method = HttpMethodEnum::Post;
         
-        $tag = $this->createMock(TagObject::class);
+        $tag = $this->createStub(TagObject::class);
         $tag->method('getName')->willReturn('User');
         
-        $parameter = $this->createMock(ParameterObject::class);
+        $parameter = $this->createStub(ParameterObject::class);
         $parameter->method('toArray')->willReturn(['name' => 'id', 'in' => 'path']);
         
-        $requestBody = $this->createMock(RequestBodyObject::class);
+        $requestBody = $this->createStub(RequestBodyObject::class);
         $requestBody->method('toArray')->willReturn(['description' => 'Body']);
         
-        $response = $this->createMock(ResponseObject::class);
+        $response = $this->createStub(ResponseObject::class);
         $response->method('toArray')->willReturn([200 => ['description' => 'Success']]);
         
-        $security = $this->createMock(RouteAuthorization::class);
+        $security = $this->createStub(RouteAuthorization::class);
         $security->method('getSecuritySchemeName')->willReturn('BearerAuth');
         $security->method('getRequiredScopes')->willReturn([]);
         $security->method('getRequiredPermissions')->willReturn([]);
@@ -62,9 +60,9 @@ class OperationObjectTest extends TestCase
         
         $this->assertSame($method, $operation->getMethod());
         $this->assertEquals([$tag], $operation->getTags());
-        $this->assertEquals('Summary', $operation->getSummary());
-        $this->assertEquals('Description', $operation->getDescription());
-        $this->assertEquals('postUser', $operation->getOperationId());
+        $this->assertSame('Summary', $operation->getSummary());
+        $this->assertSame('Description', $operation->getDescription());
+        $this->assertSame('postUser', $operation->getOperationId());
         $this->assertEquals([$parameter], $operation->getParameters());
         $this->assertSame($requestBody, $operation->getRequestBody());
         $this->assertEquals([$response], $operation->getResponses());
@@ -73,8 +71,8 @@ class OperationObjectTest extends TestCase
 
     public function testRequestBodyExcludedForGet(): void
     {
-        $method = $this->createMock(GetMethod::class);
-        $requestBody = $this->createMock(RequestBodyObject::class);
+        $method = HttpMethodEnum::Get;
+        $requestBody = $this->createStub(RequestBodyObject::class);
 
         $operation = new OperationObject(
             $method,

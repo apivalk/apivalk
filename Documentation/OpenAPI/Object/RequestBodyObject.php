@@ -13,15 +13,11 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class RequestBodyObject implements ObjectInterface
 {
-    private ?string $description;
-    private MediaTypeObject $content;
-    private bool $required;
-
-    public function __construct(MediaTypeObject $content, ?string $description = null, bool $required = true)
-    {
-        $this->content = $content;
-        $this->description = $description;
-        $this->required = $required;
+    public function __construct(
+        private readonly MediaTypeObject $content,
+        private readonly ?string $description = null,
+        private readonly bool $required = true
+    ) {
     }
 
     public function getDescription(): ?string
@@ -39,6 +35,7 @@ class RequestBodyObject implements ObjectInterface
         return $this->required;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

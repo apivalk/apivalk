@@ -7,12 +7,11 @@ namespace Tests\Integration\RealWorld\Tests;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 
-class ValidationIntegrationTest extends TestCase
+final class ValidationIntegrationTest extends TestCase
 {
     use RequestTrait;
 
-    private const CONTRACT_UUID = '550e8400-e29b-41d4-a716-446655440000';
-    private const INVOICE_UUID  = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+    private const string CONTRACT_UUID = '550e8400-e29b-41d4-a716-446655440000';
 
     // --- Path parameter validation ---
 
@@ -103,6 +102,10 @@ class ValidationIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['order_by' => 'unknown_field'], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(
+            [['parameter' => 'order_by[unknown_field]', 'message' => 'Sorting by this field is not allowed.', 'key' => 'sort_field_is_not_allowed']],
+            $this->json($response)['errors']
+        );
     }
 
     public function testQuery_filterEnumInvalidValue_returns422(): void
@@ -209,7 +212,7 @@ class ValidationIntegrationTest extends TestCase
     {
         $response = $this->makeRequest('POST', '/v1/api/customers', [], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
-        $data = $response->toArray();
+        $data = $this->json($response);
         $this->assertArrayHasKey('errors', $data);
         $this->assertGreaterThan(1, count($data['errors']));
     }

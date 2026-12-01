@@ -9,8 +9,8 @@ The `RateLimitMiddleware` inspects the matched route for any defined rate limit.
 
 ### Key features:
 * **Automated Enforcement**: If a route has a rate limit definition, the middleware handles the tracking and response automatically.
-* **Standard Headers**: It automatically adds `X-RateLimit-*` headers to the response, informing the client about their current status.
-* **Retry-After**: When a limit is exceeded, it includes a `Retry-After` header indicating when the client can try again.
+* **Standard Headers**: It records the result on the request, and Apivalk adds the `X-RateLimit-*` headers to the response once the middleware stack returns, so a response a later middleware short-circuits carries them too.
+* **Retry-After**: When a limit is exceeded, it includes a `Retry-After` header with the number of seconds until the client can try again.
 
 ## Mandatory Cache Integration
 
@@ -47,7 +47,7 @@ HTTP/1.1 429 Too Many Requests
 X-RateLimit-Limit: 100
 X-RateLimit-Remaining: 0
 X-RateLimit-Reset: 1705012345
-Retry-After: 1705012345
+Retry-After: 42
 ```
 
 ## Integration with Routes

@@ -14,7 +14,7 @@ class PaginatorFactory
         $offset = 0;
 
         if ($apivalkRequest->query()->has('offset')) {
-            $offset = max(0, (int)$apivalkRequest->query()->get('offset')->getValue());
+            $offset = max(0, self::queryInt($apivalkRequest, 'offset'));
         }
 
         return new OffsetPaginator($offset, $limit);
@@ -27,11 +27,8 @@ class PaginatorFactory
         $cursor = null;
 
         if ($apivalkRequest->query()->has('cursor')) {
-            $cursor = (string)$apivalkRequest->query()->get('cursor')->getValue();
-
-            if ($cursor === '') {
-                $cursor = null;
-            }
+            $value = $apivalkRequest->query()->get('cursor')?->getValue();
+            $cursor = \is_scalar($value) && (string)$value !== '' ? (string)$value : null;
         }
 
         return new CursorPaginator($cursor, $limit);
@@ -43,7 +40,7 @@ class PaginatorFactory
         $page = 1;
 
         if ($apivalkRequest->query()->has('page')) {
-            $page = max(1, (int)$apivalkRequest->query()->get('page')->getValue());
+            $page = max(1, self::queryInt($apivalkRequest, 'page'));
         }
 
         return new PagePaginator($page, $limit);
@@ -52,12 +49,21 @@ class PaginatorFactory
     private static function resolveLimit(AbstractApivalkRequest $apivalkRequest, int $maxLimit): int
     {
         $maxLimit = max(1, $maxLimit);
-        $limit = min(50, $maxLimit);
 
         if ($apivalkRequest->query()->has('limit')) {
-            $limit = min($maxLimit, max(1, (int)$apivalkRequest->query()->get('limit')->getValue()));
+            return min($maxLimit, max(1, self::queryInt($apivalkRequest, 'limit')));
         }
 
-        return $limit;
+        return min(50, $maxLimit);
+    }
+
+    /**
+     * Non-numeric input counts as 0 like the plain (int) cast did; the validation middleware reports it.
+     */
+    private static function queryInt(AbstractApivalkRequest $apivalkRequest, string $name): int
+    {
+        $value = $apivalkRequest->query()->get($name)?->getValue();
+
+        return \is_numeric($value) ? (int)$value : 0;
     }
 }

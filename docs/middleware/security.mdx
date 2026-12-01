@@ -27,7 +27,7 @@ $configuration->getMiddlewareStack()->add(new SecurityMiddleware($configuration-
 ### Authorization Logic
 
 A route can have a `RouteAuthorization` object that defines:
-1. **Security Scheme**: The name of the security scheme required (e.g., `BearerAuth`). The name must match a scheme registered with `ApivalkConfiguration::addSecurityScheme()`: the middleware resolves it on every request and throws a `LogicException` when it is unknown. See [Security Schemes and Components](/documentation/openapi-generator#security-schemes-and-components) for full setup examples.
+1. **Security Scheme**: The name of the security scheme required (e.g., `BearerAuth`). The name must match a scheme registered with `ApivalkConfiguration::addSecurityScheme()`: `new Apivalk($configuration)` checks every route and throws a `LogicException` naming the route and the unknown scheme. See [Security Schemes and Components](/documentation/openapi-generator#security-schemes-and-components) for full setup examples.
 2. **Scopes**: A list of required scopes.
 3. **Permissions**: A list of required permissions.
 
@@ -99,6 +99,8 @@ When authorization fails, the middleware returns an error response directly — 
 1.  **401 Unauthorized (audience mismatch)**: Returned when the scheme lists audiences and the identity carries none of them, even when it is authenticated. A token issued for a different audience is not a missing privilege, it was never meant for this API, so the request is treated as unauthenticated rather than forbidden. Because this check runs first, such a token never learns which scope it lacks.
 2.  **403 Forbidden**, or **401 Unauthorized** for a guest: Every required scope and then every required permission is checked in turn. An authenticated identity (e.g. [JwtAuthIdentity](/security/identity)) missing one gets a `403 Forbidden`, a [GuestAuthIdentity](/security/identity) missing one gets a `401 Unauthorized`.
 3.  **401 Unauthorized**: The final check. A [GuestAuthIdentity](/security/identity) (anonymous user) that got this far is rejected here, which is what makes a `RouteAuthorization` carrying only a scheme name mean "any authenticated user".
+
+Every 401 carries the `WWW-Authenticate` challenge RFC 9110 requires, derived from the route's security scheme: `Bearer` for HTTP bearer, OAuth2 and OpenID Connect schemes, the scheme's own name, capitalized, for other HTTP schemes (`Basic`, `Digest`), `ApiKey` for API key schemes and `MutualTLS` for mutual TLS schemes. For bearer schemes a request that sent a bearer token which was not accepted, an unknown token or one for another audience, gets `Bearer error="invalid_token"` (RFC 6750); a request without a token, or with credentials of another scheme such as `Basic`, gets the bare `Bearer`.
 
 ## Scopes and Permissions
 

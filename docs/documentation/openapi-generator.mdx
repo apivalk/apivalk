@@ -1,6 +1,6 @@
 ---
 title: "OpenAPI Generator"
-description: "The `OpenAPIGenerator` is the component responsible for converting your code-based documentation into a standardized OpenAPI 3.0 (Swagger) specification."
+description: "The `OpenAPIGenerator` is the component responsible for converting your code-based documentation into a standardized OpenAPI 3.2 (Swagger) specification."
 ---
 
 <Tip>For a ready-to-run script and CI wiring, see [Generate OpenAPI and docblocks](/how-to/generate-openapi).</Tip>
@@ -32,9 +32,9 @@ The exclusion is documentation-only. The endpoint stays reachable at runtime, so
 `forceIncludeExcludedRoutes()` opts back in, so the same route definitions can produce a public and an internal document:
 
 ```php
-$public = (new OpenAPIGenerator($apivalk, $info))->generate();
+$public = new OpenAPIGenerator($apivalk, $info)->generate();
 
-$internal = (new OpenAPIGenerator($apivalk, $info))
+$internal = new OpenAPIGenerator($apivalk, $info)
     ->forceIncludeExcludedRoutes()
     ->generate();
 ```
@@ -46,7 +46,7 @@ It takes an optional boolean (`forceIncludeExcludedRoutes($isInternalBuild)`) if
 `onlyWithTags()` restricts the document to routes carrying at least one of the given tag names. The default, an empty list, documents every route.
 
 ```php
-$json = (new OpenAPIGenerator($apivalk, $info))
+$json = new OpenAPIGenerator($apivalk, $info)
     ->onlyWithTags(['Animals', 'Contracts'])
     ->generate();
 ```
@@ -76,7 +76,7 @@ The `OpenAPIGenerator` coordinates several specialized generators:
 - `PathItemGenerator`: Handles a single URL (which may have multiple HTTP methods).
 - `OperationGenerator`: Handles a single HTTP method (GET, POST, etc.) on a path.
 - `ParameterGenerator`: Converts query and path properties to OpenAPI parameters.
-- `RequestBodyGenerator`: Converts body properties to a JSON request body schema.
+- `RequestBodyGenerator`: Converts body properties to a JSON request body schema, or to `multipart/form-data` when file properties are declared. GET and DELETE operations get no request body.
 - `ResponseGenerator`: Converts response documentation to OpenAPI response schemas.
 
 ## Usage Example
@@ -125,7 +125,7 @@ Security schemes are registered on the `ApivalkConfiguration` with `addSecurityS
 
 ### How Security Schemes Connect to Routes
 
-The key concept: **the `name` you give a `SecuritySchemeObject` is the same `name` you pass to `RouteAuthorization` on your routes.** This is how Apivalk knows which security scheme protects which route, and how Swagger UI knows when to show the "Authorize" button. The name matters at runtime too: a `RouteAuthorization` naming a scheme that was never registered makes `new Apivalk($configuration)` throw a `LogicException`.
+The key concept: **the `name` you give a `SecuritySchemeObject` is the same `name` you pass to `RouteAuthorization` on your routes.** This is how Apivalk knows which security scheme protects which route, and how Swagger UI knows when to show the "Authorize" button. The name matters at runtime too: a `RouteAuthorization` naming a scheme that was never registered makes `new Apivalk($configuration)` throw a `LogicException`, and so does registering two schemes under the same name.
 
 ```
 SecuritySchemeObject::http('api', ...)       ← defines a scheme named "api"
@@ -138,9 +138,9 @@ When the OpenAPI spec is generated, Apivalk matches these names to produce the c
 
 ### Factory Methods
 
-`SecuritySchemeObject` ships four static factories — one per scheme type. Each factory only exposes the parameters that are valid for that type, so you can't accidentally pass `bearerFormat` to an `apiKey` scheme or `in` to an `http` scheme. The raw constructor still works but requires you to pass every field positionally, including nulls for fields that don't apply.
+`SecuritySchemeObject` ships four static factories, one per scheme type except `mutualTLS`. Each factory only exposes the parameters that are valid for that type, so you can't accidentally pass `bearerFormat` to an `apiKey` scheme or `in` to an `http` scheme. The raw constructor still works but requires you to pass every field positionally, including nulls for fields that don't apply.
 
-Use `SecuritySchemeObject::TYPE_*` constants wherever you need to reference a type string in your own code.
+Use `SecuritySchemeTypeEnum` cases wherever you need to reference a type string in your own code.
 
 ---
 
@@ -170,13 +170,13 @@ Emits:
 
 ---
 
-#### `SecuritySchemeObject::apiKey($name, $in, $description, $audiences)`
+#### `SecuritySchemeObject::apiKey($name, $in, $description, $audiences, $parameterName)`
 
-For raw API keys passed as a header, query parameter, or cookie. `in` must be one of `"header"`, `"query"`, or `"cookie"`. The `name` is emitted in the spec as the actual header/parameter name the client must send (e.g. `X-Api-Key`).
+For raw API keys passed as a header, query parameter, or cookie. `in` must be one of `"header"`, `"query"`, or `"cookie"`. `$name` is the key routes reference in `RouteAuthorization`. `$parameterName` is the header, query or cookie name the client sends the key in and is emitted as `name` in the spec; without it, `$name` is used for both.
 
 ```php
-// API key in a custom header
-SecuritySchemeObject::apiKey('X-Api-Key', 'header', 'API key authentication');
+// API key in a custom header, referenced by routes as ApiKeyAuth
+SecuritySchemeObject::apiKey('ApiKeyAuth', 'header', 'API key authentication', parameterName: 'X-Api-Key');
 
 // API key in a query string
 SecuritySchemeObject::apiKey('api_key', 'query', 'API key as query parameter');
@@ -198,7 +198,7 @@ Note that for `apiKey`, `name` **is** emitted — it is the required field that 
 
 #### `SecuritySchemeObject::oauth2($name, $flows, $description, $audiences)`
 
-For OAuth2. Requires an `OAuthFlowsObject` describing which grant types are supported. Each flow has its own URLs and scopes; pass `null` for flows you don't support.
+For OAuth2. Requires an `OAuthFlowsObject` describing which grant types are supported. Its constructor takes the flows in the order implicit, password, client credentials, authorization code. Each flow has its own URLs and scopes; pass `null` for flows you don't support.
 
 ```php
 use apivalk\apivalk\Documentation\OpenAPI\Object\OAuthFlowsObject;
@@ -208,14 +208,14 @@ SecuritySchemeObject::oauth2(
     'oauth2Auth',
     new OAuthFlowsObject(
         null,                         // implicit (deprecated, avoid)
+        null,                         // password
+        null,                         // client credentials
         new OAuthFlowObject(          // authorization code
             'https://auth.example.com/authorize',
             'https://auth.example.com/token',
             'https://auth.example.com/token', // refresh
             ['read' => 'Read access', 'write' => 'Write access']
-        ),
-        null,                         // client credentials
-        null                          // password
+        )
     ),
     'OAuth2 Authorization Code'
 );
@@ -332,7 +332,7 @@ $generator = new OpenAPIGenerator(
 );
 ```
 
-The generated OpenAPI JSON will contain the security scheme under `components.securitySchemes.api`, and the `/rest/v1/contract` POST operation will have `security: [{"api": ["contract"]}]`. Swagger UI renders this as an "Authorize" button with a JWT bearer input.
+The generated OpenAPI JSON will contain the security scheme under `components.securitySchemes.api`, and the `/rest/v1/contract` POST operation will have `security: [{"api": ["contract"]}]`, plus the `x-scopes: ["contract"]` and `x-permissions: ["contract:create"]` extensions. Swagger UI renders this as an "Authorize" button with a JWT bearer input.
 
 ### End-to-End Example: Raw API Key Header
 
@@ -345,7 +345,8 @@ $configuration->addSecurityScheme(
     SecuritySchemeObject::apiKey(
         'apiKeyAuth',             // name — the link to your routes
         'header',                 // in — where the key is sent
-        'API Key Authentication'  // description
+        'API Key Authentication', // description
+        parameterName: 'X-API-Key' // the header the client sends, emitted as "name"
     )
 );
 ```
@@ -380,6 +381,8 @@ $configuration->addSecurityScheme(
         'oauth2Auth',              // name — the link to your routes
         new OAuthFlowsObject(
             null,                  // implicit flow
+            null,                  // password flow
+            null,                  // client credentials flow
             new OAuthFlowObject(   // authorization code flow
                 'https://example.com/api/oauth/authorize',
                 'https://example.com/api/oauth/token',
@@ -388,9 +391,7 @@ $configuration->addSecurityScheme(
                     'read' => 'Read access',
                     'write' => 'Write access'
                 ]
-            ),
-            null,                  // client credentials flow
-            null                   // password flow
+            )
         ),
         'OAuth2 Authentication'    // description
     )
@@ -440,7 +441,7 @@ On top of what your controller returns, the generator documents the errors the f
 | `403` | That authorization declares scopes or permissions, so `SecurityMiddleware` has something to reject. |
 | `429` | The route has a `rateLimit(...)`. |
 | `422` | There is something to validate: body, query, path or file properties, or declared pagination, sorting or filtering. |
-| `404` | The route declares path properties, or your controller returns a `NotFoundApivalkResponse` itself. |
+| `404` | The route declares path properties with `Route::pathProperty()`, or your controller returns a `NotFoundApivalkResponse` itself. Path properties declared only in the request documentation do not count. |
 
 A response your controller returns wins over the framework entry for the same status code, so a custom `404` body is documented instead of the generic one.
 
@@ -453,7 +454,7 @@ By default, the generator documents localization headers on every operation:
 - **Request**: An optional `Accept-Language` header parameter (BCP 47 language tag).
 - **Response**: A `Content-Language` header on every response, indicating the resolved locale.
 
-This matches the runtime behavior of the `MiddlewareStack`, which always resolves the locale from the `Accept-Language` header and returns `Content-Language`.
+This matches the runtime behavior of `Apivalk::handle()`, which resolves the locale from the `Accept-Language` header and sends `Content-Language` on every response.
 
 You can disable locale header documentation by passing `false` for the `$documentLocaleHeaders` parameter:
 
@@ -544,12 +545,12 @@ When a route has a rate limit defined (via `Route::rateLimit()`), the generator 
 | `X-RateLimit-Limit` | Maximum requests allowed in the time window. |
 | `X-RateLimit-Remaining` | Requests remaining in the current window. |
 | `X-RateLimit-Reset` | UTC epoch timestamp when the window resets. |
-| `Retry-After` | UTC epoch timestamp after which the client may retry (present only when the limit is exceeded). |
+| `Retry-After` | Seconds to wait before retrying (present only when the limit is exceeded). |
 
-The header descriptions include the configured window duration from the `RateLimitInterface`. Routes without a rate limit will not have these headers in their documentation.
+The `X-RateLimit-Limit` description includes the configured window duration from the `RateLimitInterface`, and its example is the configured maximum. Routes without a rate limit will not have these headers in their documentation.
 
 ## Automated Pagination Envelope
 
-When a route has a pagination strategy attached via `Route::pagination(...)`, the generator automatically wraps the matching list response's schema in the standard pagination envelope (`data`, plus a `pagination` object whose shape matches the chosen strategy — `page`/`page_size`/`total_pages` for `Pagination::page()`, `limit`/`offset`/`total` for `Pagination::offset()`, `limit`/`current_cursor`/`next_cursor` for `Pagination::cursor()`). At runtime, attach the matching `PaginationResponseInterface` to your response via `setPaginationResponse(...)` — see [pagination](/http/pagination) for the end-to-end flow.
+When a route has a pagination strategy attached via `Route::pagination(...)`, the generator automatically adds a `pagination` object next to the properties of the response schema. Its shape matches the chosen strategy: `page`/`page_size`/`total_pages` for `Pagination::page()`, `limit`/`offset`/`total` for `Pagination::offset()`, `limit`/`current_cursor`/`next_cursor` for `Pagination::cursor()`, each plus `has_more`. The generator does not add a `data` key; that comes from your response documentation, as with the resource list response. At runtime, attach the matching `PaginationResponseInterface` to your response via `setPaginationResponse(...)`, see [pagination](/http/pagination) for the end-to-end flow.
 
-Only `2xx` responses are wrapped. An error schema describes an error, never a page of results.
+Only `2xx` responses get the `pagination` object. An error schema describes an error, never a page of results.

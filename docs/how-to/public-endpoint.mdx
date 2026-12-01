@@ -66,12 +66,8 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 
 class GetHealthResponse extends AbstractApivalkResponse
 {
-    /** @var string */
-    private $status;
-
-    public function __construct(string $status = 'ok')
+    public function __construct(private readonly string $status = 'ok')
     {
-        $this->status = $status;
     }
 
     public static function getStatusCode(): int
@@ -84,7 +80,7 @@ class GetHealthResponse extends AbstractApivalkResponse
         $doc = new ApivalkResponseDocumentation();
         $doc->setDescription('Liveness probe result');
         $doc->addProperty(
-            (new StringProperty('status', 'ok if the service is up'))->setExample('ok')
+            new StringProperty('status', 'ok if the service is up')->setExample('ok')
         );
 
         return $doc;
@@ -133,7 +129,7 @@ class GetHealthController extends AbstractApivalkController
 
 - **No `RouteAuthorization`** → the `SecurityMiddleware` passes the request straight to the controller. Guest and authenticated clients are both accepted.
 - **OpenAPI coverage** → `GET /health` shows up in the generated spec with a `200` response whose schema matches `GetHealthResponse::getDocumentation()`, plus a `405`. No authorization, no rate limit and nothing to validate means no other error the route could produce, so none is documented.
-- **Locale + rate-limit headers** → `Content-Language` is added by the middleware stack, and if you ever add a rate limit to this route, the `X-RateLimit-*` headers appear automatically.
+- **Locale + rate-limit headers** → `Content-Language` is added to every response, and if you ever add a rate limit to this route (with `RateLimitMiddleware` in the stack), the `X-RateLimit-*` headers appear automatically.
 
 ## Variations
 

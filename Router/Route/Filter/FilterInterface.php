@@ -18,7 +18,7 @@ interface FilterInterface
      *
      * @internal
      *
-     * @return string[]
+     * @return list<OperatorEnum>
      */
     public static function supportedOperators(): array;
 
@@ -27,7 +27,7 @@ interface FilterInterface
      *
      * @internal
      *
-     * @return string[]
+     * @return list<OperatorEnum>
      */
     public function getAllowedOperators(): array;
 
@@ -37,39 +37,22 @@ interface FilterInterface
      *
      * @internal
      */
-    public function getDefaultOperator(): string;
+    public function getDefaultOperator(): OperatorEnum;
+
+    /** @internal */
+    public function allows(OperatorEnum $operator): bool;
+
+    /** True when the client supplied this operator. */
+    public function has(OperatorEnum $operator): bool;
+
+    /** The value the client sent, verbatim. */
+    public function raw(OperatorEnum $operator): ?string;
+
+    /** @internal */
+    public function setCondition(OperatorEnum $operator, mixed $value, ?string $rawValue): void;
 
     /**
-     * @internal
-     *
-     * @param Operator::* $operator
-     */
-    public function allows(string $operator): bool;
-
-    /**
-     * True when the client supplied this operator.
-     *
-     * @param Operator::* $operator
-     */
-    public function has(string $operator): bool;
-
-    /**
-     * The value the client sent, verbatim.
-     *
-     * @param Operator::* $operator
-     */
-    public function raw(string $operator): ?string;
-
-    /**
-     * @internal
-     *
-     * @param Operator::* $operator
-     * @param mixed       $value
-     */
-    public function setCondition(string $operator, $value, ?string $rawValue): void;
-
-    /**
-     * Supplied conditions as operator => cast value, in wire order.
+     * Supplied conditions as wire operator name => cast value, in wire order.
      *
      * @return array<string, mixed>
      */

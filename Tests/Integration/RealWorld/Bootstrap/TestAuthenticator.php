@@ -11,14 +11,14 @@ use apivalk\apivalk\Security\Authenticator\AuthenticatorInterface;
 
 class TestAuthenticator implements AuthenticatorInterface
 {
-    private const ALL_SCOPES = [
+    private const array ALL_SCOPES = [
         'api:customers',
         'api:customers:address',
         'api:contracts',
         'api:contracts:invoices',
     ];
 
-    private const ALL_PERMISSIONS = [
+    private const array ALL_PERMISSIONS = [
         'api:customers:read',
         'api:customers:create',
         'api:customers:update',
@@ -37,7 +37,7 @@ class TestAuthenticator implements AuthenticatorInterface
         'api:contracts:invoices:delete',
     ];
 
-    private const READ_ONLY_PERMISSIONS = [
+    private const array READ_ONLY_PERMISSIONS = [
         'api:customers:read',
         'api:customers:address:read',
         'api:contracts:read',
@@ -46,54 +46,39 @@ class TestAuthenticator implements AuthenticatorInterface
 
     public function authenticate(string $token): ?AbstractAuthIdentity
     {
-        switch ($token) {
-            case 'admin-token':
-                return new JwtAuthIdentity(null, null, null, self::ALL_SCOPES, self::ALL_PERMISSIONS);
-
-            case 'admin-token-with-dev-aud':
-                return new JwtAuthIdentity(null, null, null, self::ALL_SCOPES, self::ALL_PERMISSIONS, ['dev-client']);
-
-            case 'read-only-token':
-                return new JwtAuthIdentity(null, null, null, self::ALL_SCOPES, self::READ_ONLY_PERMISSIONS);
-
-            case 'read-only-token-with-dev-aud':
-                return new JwtAuthIdentity(
-                    null,
-                    null,
-                    null,
-                    self::ALL_SCOPES,
-                    self::READ_ONLY_PERMISSIONS,
-                    ['dev-client']
-                );
-
-            case 'customer-token':
-                return new JwtAuthIdentity(null, null, null, ['api:customers'], [
-                    'api:customers:read',
-                    'api:customers:create',
-                    'api:customers:update',
-                    'api:customers:delete',
-                ]);
-
-            case 'contract-token':
-                return new JwtAuthIdentity(null, null, null, [
-                    'api:contracts',
-                    'api:contracts:invoices',
-                ], [
-                    'api:contracts:read',
-                    'api:contracts:create',
-                    'api:contracts:update',
-                    'api:contracts:delete',
-                    'api:contracts:invoices:read',
-                    'api:contracts:invoices:create',
-                    'api:contracts:invoices:update',
-                    'api:contracts:invoices:delete',
-                ]);
-
-            case 'no-scope-token':
-                return new JwtAuthIdentity(null, null, null, [], []);
-
-            default:
-                return null;
-        }
+        return match ($token) {
+            'admin-token' => new JwtAuthIdentity(null, null, null, self::ALL_SCOPES, self::ALL_PERMISSIONS),
+            'admin-token-with-dev-aud' => new JwtAuthIdentity(null, null, null, self::ALL_SCOPES, self::ALL_PERMISSIONS, ['dev-client']),
+            'read-only-token' => new JwtAuthIdentity(null, null, null, self::ALL_SCOPES, self::READ_ONLY_PERMISSIONS),
+            'read-only-token-with-dev-aud' => new JwtAuthIdentity(
+                null,
+                null,
+                null,
+                self::ALL_SCOPES,
+                self::READ_ONLY_PERMISSIONS,
+                ['dev-client']
+            ),
+            'customer-token' => new JwtAuthIdentity(null, null, null, ['api:customers'], [
+                'api:customers:read',
+                'api:customers:create',
+                'api:customers:update',
+                'api:customers:delete',
+            ]),
+            'contract-token' => new JwtAuthIdentity(null, null, null, [
+                'api:contracts',
+                'api:contracts:invoices',
+            ], [
+                'api:contracts:read',
+                'api:contracts:create',
+                'api:contracts:update',
+                'api:contracts:delete',
+                'api:contracts:invoices:read',
+                'api:contracts:invoices:create',
+                'api:contracts:invoices:update',
+                'api:contracts:invoices:delete',
+            ]),
+            'no-scope-token' => new JwtAuthIdentity(null, null, null, [], []),
+            default => null,
+        };
     }
 }

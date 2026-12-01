@@ -7,7 +7,6 @@ namespace apivalk\apivalk\Documentation\Property;
 class EnumProperty extends AbstractProperty
 {
     private ?string $default = null;
-    private array $enums;
 
     /**
      * @param string[] $enums array of valid values, for example ['active', 'inactive']
@@ -15,18 +14,19 @@ class EnumProperty extends AbstractProperty
     public function __construct(
         string $propertyName,
         string $propertyDescription,
-        array $enums
+        /** @var list<string> */
+        private array $enums
     ) {
         parent::__construct($propertyName, $propertyDescription);
-
-        $this->enums = $enums;
     }
 
+    #[\Override]
     public function getType(): string
     {
         return 'string';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'string';
@@ -40,7 +40,7 @@ class EnumProperty extends AbstractProperty
     }
 
     /**
-     * @param array $enums array of valid values, for example ['test', 'abc123']
+     * @param list<string> $enums valid values, for example ['test', 'abc123']
      *
      * @return $this
      */
@@ -56,11 +56,13 @@ class EnumProperty extends AbstractProperty
         return $this->default;
     }
 
+    /** @return list<string> */
     public function getEnums(): array
     {
         return $this->enums;
     }
 
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [

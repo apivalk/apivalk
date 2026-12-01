@@ -35,6 +35,17 @@ class InMemoryCache implements CacheInterface
         return true;
     }
 
+    public function increment(string $key, int $ttlInSeconds): CacheItem
+    {
+        $current = $this->get($key);
+        $cacheItem = $current instanceof CacheItem
+            ? new CacheItem($key, $current->getValue() + 1, $current->getTtl(), $current->getCreatedAt())
+            : new CacheItem($key, 1, $ttlInSeconds);
+        $this->items[$key] = $cacheItem;
+
+        return $cacheItem;
+    }
+
     public function delete(string $key): bool
     {
         unset($this->items[$key]);
@@ -48,7 +59,7 @@ class InMemoryCache implements CacheInterface
 
     public function has(string $key): bool
     {
-        return $this->get($key) !== null;
+        return $this->get($key) instanceof CacheItem;
     }
 
     public function getDefaultCacheLifetime(): int

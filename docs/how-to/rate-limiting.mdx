@@ -5,7 +5,7 @@ description: "Attach a rate limit to any route — per-IP by default — and let
 
 Rate limiting in Apivalk is two pieces:
 
-- **`RateLimitMiddleware`** (global) — checks the hit counter in a cache and, when a rate limit is attached to the current route, either lets the request through or returns `429 Too Many Requests`.
+- **`RateLimitMiddleware`** (in the middleware stack) — checks the hit counter in a cache and, when a rate limit is attached to the current route, either lets the request through or returns `429 Too Many Requests`.
 - **`RateLimitInterface`** (per route) — the policy object on the `Route`. Ships with `IpRateLimit`; bring your own for anything else.
 
 ## 1. Register the middleware once
@@ -40,16 +40,26 @@ public static function getRoute(): Route
 
 Routes **without** `rateLimit(...)` bypass the limiter entirely — `RateLimitMiddleware` no-ops them. Only routes with a policy attached ever land in the cache.
 
+### Behind a proxy
+
+`IpRateLimit` keys off the client IP that `IpResolver` resolves. Without trusted proxies any client can pick that IP via forwarding headers, as in apivalk 3. Behind a load balancer or reverse proxy, list the proxies:
+
+```php
+$configuration->setTrustedProxies(['10.0.0.0/8', '2001:db8::/32', '203.0.113.7']);
+```
+
+How the IP is resolved in each mode, the Cloudflare setup and what happens to requests without an IP: [Trusted Proxies](/configuration#trusted-proxies).
+
 ## 3. What happens at request time
 
-On every hit, `RateLimiter::allow()` increments a counter keyed by `getKey(RateLimitContext)`. If the incremented value exceeds `getMaxAttempts()` within the window, `RateLimitMiddleware` short-circuits with `TooManyRequestsApivalkResponse` (HTTP 429). Either way, the `RateLimitResult` is set on the request and the `MiddlewareStack` appends these headers to **every** response for the route:
+On every hit, `RateLimiter::allow()` increments a counter keyed by `getKey(RateLimitContext)` through `CacheInterface::increment()`, which is atomic, so concurrent requests cannot overwrite each other's count. If the incremented value exceeds `getMaxAttempts()` within the window, `RateLimitMiddleware` short-circuits with `TooManyRequestsApivalkResponse` (HTTP 429). Either way, the `RateLimitResult` is set on the request and Apivalk adds these headers to **every** response for the route once the middleware stack returns. A response that a middleware added before `RateLimitMiddleware` returns without calling the handler, e.g. a `401` from `SecurityMiddleware`, carries none:
 
 | Header | Meaning |
 |---|---|
 | `X-RateLimit-Limit` | Max requests in the window |
 | `X-RateLimit-Remaining` | Requests remaining |
 | `X-RateLimit-Reset` | UTC epoch when the window resets |
-| `Retry-After` | Seconds (or epoch) the client should wait — only on 429 |
+| `Retry-After` | Seconds the client should wait, only on 429 |
 
 The OpenAPI generator documents these headers automatically for any route with a rate limit.
 
@@ -67,20 +77,10 @@ namespace App\RateLimit;
 use apivalk\apivalk\Router\RateLimit\RateLimitContext;
 use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 
-final class AccountRateLimit implements RateLimitInterface
+final readonly class AccountRateLimit implements RateLimitInterface
 {
-    /** @var string */
-    private $name;
-    /** @var int */
-    private $maxAttempts;
-    /** @var int */
-    private $windowInSeconds;
-
-    public function __construct(string $name, int $maxAttempts, int $windowInSeconds)
+    public function __construct(private string $name, private int $maxAttempts, private int $windowInSeconds)
     {
-        $this->name = $name;
-        $this->maxAttempts = $maxAttempts;
-        $this->windowInSeconds = $windowInSeconds;
     }
 
     public function getName(): string { return $this->name; }
@@ -89,7 +89,7 @@ final class AccountRateLimit implements RateLimitInterface
 
     public function getKey(RateLimitContext $context): string
     {
-        $identity = $context->getRequest()->getAuthIdentity();
+        $identity = $context->getAuthIdentity();
 
         $accountId = $identity instanceof \App\Security\ApiKeyIdentity
             ? $identity->getAccountId()
@@ -100,7 +100,7 @@ final class AccountRateLimit implements RateLimitInterface
 }
 ```
 
-`RateLimitContext` is built per-request; it exposes the route and the request, so any identifier you can get from those is fair game for the cache key. Order matters: the route's `rateLimit(...)` must be called **after** whatever middleware populates that identifier — `AuthenticationMiddleware` for auth-keyed limits.
+`RateLimitContext` is built per request; it exposes `getIp()`, `getAuthIdentity()`, `getRoute()` (the route URL) and `getMethod()`, so any identifier you can get from those is fair game for the cache key. Order matters: add `RateLimitMiddleware` **after** whatever middleware populates that identifier, `AuthenticationMiddleware` for auth-keyed limits.
 
 ## 5. Stacking limits
 

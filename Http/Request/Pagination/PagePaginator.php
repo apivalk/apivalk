@@ -6,8 +6,8 @@ namespace apivalk\apivalk\Http\Request\Pagination;
 
 class PagePaginator
 {
-    private int $page;
-    private int $limit;
+    private readonly int $page;
+    private readonly int $limit;
 
     public function __construct(int $page, int $limit)
     {

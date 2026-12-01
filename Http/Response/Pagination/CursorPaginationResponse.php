@@ -4,27 +4,19 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Response\Pagination;
 
+use apivalk\apivalk\Documentation\Property\IntegerFormatEnum;
 use apivalk\apivalk\Documentation\Property\BooleanProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 
 class CursorPaginationResponse implements PaginationResponseInterface
 {
-    private int $limit;
-    private ?string $currentCursor;
-    private ?string $nextCursor;
-    private bool $hasMore;
-
     public function __construct(
-        int $limit,
-        ?string $currentCursor,
-        ?string $nextCursor,
-        bool $hasMore
+        private readonly int $limit,
+        private readonly ?string $currentCursor,
+        private readonly ?string $nextCursor,
+        private readonly bool $hasMore
     ) {
-        $this->limit = $limit;
-        $this->currentCursor = $currentCursor;
-        $this->nextCursor = $nextCursor;
-        $this->hasMore = $hasMore;
     }
 
     public function getLimit(): int
@@ -48,6 +40,7 @@ class CursorPaginationResponse implements PaginationResponseInterface
     }
 
     /** @return array{limit: int, current_cursor?: string, next_cursor?: string, has_more: bool} */
+    #[\Override]
     public function toArray(): array
     {
         return array_filter(
@@ -57,10 +50,11 @@ class CursorPaginationResponse implements PaginationResponseInterface
                 'next_cursor' => $this->nextCursor,
                 'has_more' => $this->hasMore,
             ],
-            static fn ($value): bool => $value !== null
+            static fn(int|string|bool|null $value): bool => $value !== null
         );
     }
 
+    #[\Override]
     public static function getResponseDocumentationProperties(): array
     {
         $properties = [];
@@ -68,7 +62,7 @@ class CursorPaginationResponse implements PaginationResponseInterface
         $limit = new IntegerProperty(
             'limit',
             'Maximum number of items returned in this response.',
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
         $limit->setExample('10');
 

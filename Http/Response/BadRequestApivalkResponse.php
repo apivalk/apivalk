@@ -11,6 +11,7 @@ class BadRequestApivalkResponse extends AbstractApivalkResponse
 {
     private string $errorMessage = 'Bad request';
 
+    #[\Override]
     public static function getDocumentation(): ApivalkResponseDocumentation
     {
         $responseDocumentation = new ApivalkResponseDocumentation();
@@ -21,6 +22,7 @@ class BadRequestApivalkResponse extends AbstractApivalkResponse
         return $responseDocumentation;
     }
 
+    #[\Override]
     public static function getStatusCode(): int
     {
         return self::HTTP_400_BAD_REQUEST;
@@ -33,6 +35,7 @@ class BadRequestApivalkResponse extends AbstractApivalkResponse
         return $this;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         return [

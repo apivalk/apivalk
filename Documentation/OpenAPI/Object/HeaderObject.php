@@ -13,19 +13,14 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class HeaderObject implements ObjectInterface
 {
-    private ?string $description;
-    private bool $required;
-    /** @var array<string, mixed>|null */
-    private ?array $schema;
-
     /**
      * @param array<string, mixed>|null $schema
      */
-    public function __construct(?string $description, bool $required = false, ?array $schema = null)
-    {
-        $this->description = $description;
-        $this->required = $required;
-        $this->schema = $schema;
+    public function __construct(
+        private readonly ?string $description,
+        private readonly bool $required = false,
+        private readonly ?array $schema = null
+    ) {
     }
 
     public function getDescription(): ?string
@@ -46,6 +41,7 @@ class HeaderObject implements ObjectInterface
         return $this->schema;
     }
 
+    #[\Override]
     public function toArray(): array
     {
         $array = [

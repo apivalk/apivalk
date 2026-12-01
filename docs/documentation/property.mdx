@@ -1,6 +1,6 @@
 ---
 title: "Property"
-description: "The Property System is the core metadata engine of Apivalk. It defines how data is structured, validated, and documented. Every property in your `getRequestDocumentation()` or `getResponseDocumentation()` is an instance of a class extending `AbstractProperty`."
+description: "The Property System is the core metadata engine of Apivalk. It defines how data is structured, validated, and documented. Every property in the `getDocumentation()` of your request and response classes is an instance of a class extending `AbstractProperty`."
 ---
 
 ## Property Types
@@ -13,11 +13,11 @@ Apivalk provides several built-in property classes:
 | `EnumProperty`           | String restricted to a set     | `string`    | `string`     |
 | `IntegerProperty`        | Whole numbers                  | `int`       | `integer`    |
 | `FloatProperty`          | Decimal numbers                | `float`     | `number`     |
-| `DateProperty`           | Date values (YYYY-MM-DD)       | `\DateTime` | `string`     |
-| `DateTimeProperty`       | Date-time values (ISO 8601)    | `\DateTime` | `string`     |
+| `DateProperty`           | Date values (YYYY-MM-DD)       | `\DateTimeImmutable` | `string`     |
+| `DateTimeProperty`       | Date-time values (ISO 8601)    | `\DateTimeImmutable` | `string`     |
 | `ByteProperty`           | Base64-encoded data            | `string`    | `string`     |
 | `BinaryProperty`         | Raw binary data                | `string`    | `string`     |
-| `FileProperty`           | Uploaded file (multipart)      | `string`    | `string`     |
+| `FileProperty`           | Uploaded file (multipart)      | `File`      | `string`     |
 | `BooleanProperty`        | True/False values              | `bool`      | `boolean`    |
 | `SimpleArrayProperty`    | List of scalars (one-dimensional) | `int[]` / `string[]` / `float[]` / `bool[]` | `array` |
 | `ArrayProperty`          | List of objects                | `array`     | `array`      |
@@ -27,7 +27,7 @@ Apivalk provides several built-in property classes:
 
 All properties share a common set of configuration methods:
 
-* `setIsRequired(bool $required)`: Whether the property must be present.
+* `setIsRequired(bool $isRequired)`: Whether the property must be present. Defaults to `true`, so optional properties need `setIsRequired(false)`.
 * `setExample(string $example)`: A sample value for OpenAPI documentation.
 * `addValidator(AbstractValidator $validator)`: Add custom validation logic.
 
@@ -64,10 +64,10 @@ For whole numbers. Supports `int32` and `int64` formats (default: `int64`).
 
 * `setMinimumValue(int)` / `setMaximumValue(int)`
 * `setIsExclusiveMinimum(bool)` / `setIsExclusiveMaximum(bool)`
-* `setFormat(string)`: `IntegerProperty::FORMAT_INT32` or `IntegerProperty::FORMAT_INT64`.
+* `setFormat(IntegerFormatEnum)`: `IntegerFormatEnum::Int32` or `IntegerFormatEnum::Int64` (default).
 
 ```php
-$prop = new IntegerProperty('age', 'User age', IntegerProperty::FORMAT_INT32);
+$prop = new IntegerProperty('age', 'User age', IntegerFormatEnum::Int32);
 $prop->setMinimumValue(0)
      ->setMaximumValue(150);
 ```
@@ -78,10 +78,10 @@ For decimal numbers. Supports `float` and `double` formats (default: `double`).
 
 * `setMinimumValue(float)` / `setMaximumValue(float)`
 * `setIsExclusiveMinimum(bool)` / `setIsExclusiveMaximum(bool)`
-* `setFormat(string)`: `FloatProperty::FORMAT_FLOAT` or `FloatProperty::FORMAT_DOUBLE`.
+* `setFormat(FloatFormatEnum)`: `FloatFormatEnum::Float` or `FloatFormatEnum::Double` (default).
 
 ```php
-$prop = new FloatProperty('price', 'Product price', FloatProperty::FORMAT_DOUBLE);
+$prop = new FloatProperty('price', 'Product price', FloatFormatEnum::Double);
 $prop->setMinimumValue(0.0)
      ->setIsExclusiveMinimum(true);
 ```
@@ -130,7 +130,7 @@ $prop = new BinaryProperty('file', 'Uploaded file content');
 
 <Note>
   `BinaryProperty` describes binary data inside the request **body**. For an actual
-  `multipart/form-data` upload use `FileProperty` — body properties are never populated from `$_FILES`.
+  `multipart/form-data` upload use `FileProperty` — body properties are never populated from uploaded files.
 </Note>
 
 ### `FileProperty`
@@ -164,7 +164,7 @@ like the body, query and path shapes. In the controller the file is then read fr
 
 ```php
 $file = $request->file()->file;      // ?File, typed through the generated file shape
-$contents = $file->getContents();
+$contents = $file->getContents();  // or $file->moveTo($targetPath) to store it
 ```
 
 ### `SimpleArrayProperty`
@@ -173,15 +173,15 @@ For one-dimensional arrays of scalar values (e.g. `["ids" => [23, 41, 22]]`). Un
 
 The item type is passed as the third constructor argument:
 
-* `SimpleArrayProperty::TYPE_INT` → OpenAPI `integer`, casts elements to `int`
-* `SimpleArrayProperty::TYPE_STRING` → OpenAPI `string`, casts elements to `string` (default)
-* `SimpleArrayProperty::TYPE_NUMBER` → OpenAPI `number`, casts elements to `float`
-* `SimpleArrayProperty::TYPE_BOOL` → OpenAPI `boolean`, casts elements to `bool`
+* `SimpleArrayItemTypeEnum::Int` → OpenAPI `integer`, casts elements to `int`
+* `SimpleArrayItemTypeEnum::String` → OpenAPI `string`, casts elements to `string` (default)
+* `SimpleArrayItemTypeEnum::Number` → OpenAPI `number`, casts elements to `float`
+* `SimpleArrayItemTypeEnum::Bool` → OpenAPI `boolean`, casts elements to `bool`
 
-`setItemType(string)` can also change the type after construction.
+`setItemType(SimpleArrayItemTypeEnum)` can also change the type after construction.
 
 ```php
-$prop = new SimpleArrayProperty('ids', 'Selected record IDs', SimpleArrayProperty::TYPE_INT);
+$prop = new SimpleArrayProperty('ids', 'Selected record IDs', SimpleArrayItemTypeEnum::Int);
 ```
 
 In your response that backs:
@@ -192,16 +192,31 @@ return ['ids' => [23, 41, 22]];
 
 Each element is validated against the declared item type (a non-numeric element in an `int` array yields a `422`), and the value read back in the controller is cast to the item type — `["1", "2"]` on the wire becomes `[1, 2]`. Use `ArrayProperty` when the list holds objects rather than scalars.
 
+### `BooleanProperty`
+
+The default value is the required third constructor argument and is always written to the OpenAPI schema. Incoming values are parsed with PHP's `FILTER_VALIDATE_BOOLEAN`, so `"false"` is `false`, and a value it cannot parse yields a `422`.
+
+```php
+$prop = new BooleanProperty('include_archived', 'Include archived records', false);
+```
+
 ### `ArrayProperty`
 
-* `setItemProperty(AbstractProperty)`: Defines the type of items within the array.
+The item schema is the required third constructor argument, an `AbstractObjectProperty`.
+
+```php
+$prop = new ArrayProperty('users', 'List of users', new UserObject());
+```
 
 ### `AbstractObjectProperty`
 
 * Used to define nested schemas. You extend this class and implement the `getPropertyCollection()` method to define the nested properties.
+* In a request body or query, the value arrives as the decoded array, e.g. `$request->body()->address['city']`.
 
 ## Validation Integration
 
-When a property is instantiated, it automatically creates a corresponding validator via the `ValidatorFactory`. This validator is used by the `RequestValidationMiddleware` to ensure incoming data matches your definitions.
+When a property is added with `addBodyProperty()`, `addQueryProperty()` or `addPathProperty()`, its `init()` creates the corresponding validator via the `ValidatorFactory`. This validator is used by the `RequestValidationMiddleware` to ensure incoming data matches your definitions.
 
-Each property type has its own dedicated validator (e.g., `StringValidator`, `IntegerValidator`, `FloatValidator`, `EnumValidator`, `DateValidator`, `DateTimeValidator`, `ByteValidator`, `BinaryValidator`, `SimpleArrayValidator`), ensuring type-specific validation rules are applied automatically. `SimpleArrayValidator` additionally checks that every element matches the array's declared item type.
+Each property type has its own dedicated validator (e.g., `StringValidator`, `IntegerValidator`, `FloatValidator`, `EnumValidator`, `DateValidator`, `DateTimeValidator`, `ByteValidator`, `BinaryValidator`, `BooleanValidator`, `ArrayValidator`, `ObjectValidator`, `SimpleArrayValidator`), ensuring type-specific validation rules are applied automatically. `SimpleArrayValidator` additionally checks that every element matches the array's declared item type.
+
+A value of the wrong shape, such as a list sent for a `StringProperty` or a number for a `DateProperty`, reaches its validator and is answered with a `422`.

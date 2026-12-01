@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\Property;
 
+use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 
-class SimpleArrayPropertyTest extends TestCase
+final class SimpleArrayPropertyTest extends TestCase
 {
-    public function testIntArray()
+    public function testIntArray(): void
     {
-        $property = new SimpleArrayProperty('ids', 'A list of ids', SimpleArrayProperty::TYPE_INT);
+        $property = new SimpleArrayProperty('ids', 'A list of ids', SimpleArrayItemTypeEnum::Int);
 
         $this->assertSame('array', $property->getType());
         $this->assertSame('int[]', $property->getPhpType());
-        $this->assertSame(SimpleArrayProperty::TYPE_INT, $property->getItemType());
+        $this->assertSame(SimpleArrayItemTypeEnum::Int, $property->getItemType());
 
         $doc = $property->getDocumentationArray();
         $this->assertSame('array', $doc['type']);
@@ -23,50 +24,43 @@ class SimpleArrayPropertyTest extends TestCase
         $this->assertSame('A list of ids', $doc['description']);
     }
 
-    public function testDefaultsToString()
+    public function testDefaultsToString(): void
     {
         $property = new SimpleArrayProperty('names');
 
-        $this->assertSame('string', $property->getItemType());
+        $this->assertSame(SimpleArrayItemTypeEnum::String, $property->getItemType());
         $this->assertSame('string[]', $property->getPhpType());
         $this->assertSame(['type' => 'string'], $property->getDocumentationArray()['items']);
     }
 
-    public function testNumberArray()
+    public function testNumberArray(): void
     {
-        $property = new SimpleArrayProperty('prices', '', SimpleArrayProperty::TYPE_NUMBER);
+        $property = new SimpleArrayProperty('prices', '', SimpleArrayItemTypeEnum::Number);
 
         $this->assertSame('float[]', $property->getPhpType());
         $this->assertSame(['type' => 'number'], $property->getDocumentationArray()['items']);
     }
 
-    public function testBoolArray()
+    public function testBoolArray(): void
     {
-        $property = new SimpleArrayProperty('flags', '', SimpleArrayProperty::TYPE_BOOL);
+        $property = new SimpleArrayProperty('flags', '', SimpleArrayItemTypeEnum::Bool);
 
         $this->assertSame('bool[]', $property->getPhpType());
         $this->assertSame(['type' => 'boolean'], $property->getDocumentationArray()['items']);
     }
 
-    public function testDescriptionIsOmittedWhenEmpty()
+    public function testDescriptionIsOmittedWhenEmpty(): void
     {
-        $property = new SimpleArrayProperty('ids', '', SimpleArrayProperty::TYPE_INT);
+        $property = new SimpleArrayProperty('ids', '', SimpleArrayItemTypeEnum::Int);
 
         $this->assertArrayNotHasKey('description', $property->getDocumentationArray());
     }
 
-    public function testExampleIsIncludedWhenSet()
+    public function testExampleIsIncludedWhenSet(): void
     {
-        $property = new SimpleArrayProperty('ids', '', SimpleArrayProperty::TYPE_INT);
+        $property = new SimpleArrayProperty('ids', '', SimpleArrayItemTypeEnum::Int);
         $property->setExample('[23, 41, 22]');
 
         $this->assertSame('[23, 41, 22]', $property->getDocumentationArray()['example']);
-    }
-
-    public function testInvalidItemTypeThrows()
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        new SimpleArrayProperty('ids', '', 'object');
     }
 }

@@ -1,9 +1,9 @@
 services:
-  php74:
-    container_name: apivalk-dev-php74
+  php85:
+    container_name: apivalk-dev-php85
     build:
       context: .
-      dockerfile: docker/php74/Dockerfile
+      dockerfile: docker/php85/Dockerfile
     working_dir: /app
     volumes:
       - ./:/app

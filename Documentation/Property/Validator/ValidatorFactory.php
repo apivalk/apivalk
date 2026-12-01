@@ -73,6 +73,7 @@ final class ValidatorFactory
 
         // Default validator for unknown properties (e.g. anonymous classes in tests)
         return new class($property) extends AbstractValidator {
+            #[\Override]
             public function validate(Parameter $parameter): ValidatorResult
             {
                 return new ValidatorResult(true);

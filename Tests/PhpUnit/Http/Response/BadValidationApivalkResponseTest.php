@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Http\Response;
 
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
 use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 use apivalk\apivalk\Documentation\Response\ValidationErrorObject;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Response\BadValidationApivalkResponse;
 
-class BadValidationApivalkResponseTest extends TestCase
+final class BadValidationApivalkResponseTest extends TestCase
 {
     public function testResponse(): void
     {
         $error = ValidationErrorObject::createByValidatorResult(
             'email',
-            new ValidatorResult(false, ValidatorResult::VALUE_DOES_NOT_MATCH_PATTERN)
+            new ValidatorResult(false, ValidationErrorEnum::ValueDoesNotMatchPattern)
         );
 
         $response = new BadValidationApivalkResponse([$error]);
 
-        $this->assertEquals(422, $response->getStatusCode());
+        $this->assertSame(422, $response->getStatusCode());
         $this->assertEquals([$error], $response->getErrors());
 
         $expected = [
@@ -39,7 +40,7 @@ class BadValidationApivalkResponseTest extends TestCase
     public function testGetDocumentation(): void
     {
         $doc = BadValidationApivalkResponse::getDocumentation();
-        $this->assertEquals('Request validation failed', $doc->getDescription());
+        $this->assertSame('Request validation failed', $doc->getDescription());
         $this->assertCount(1, $doc->getProperties());
     }
 }

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Generator;
 
+use Psr\Http\Message\ServerRequestInterface;
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
-use apivalk\apivalk\Http\Method\MethodInterface;
 use apivalk\apivalk\Http\Request\Parameter\ParameterBag;
 use apivalk\apivalk\Http\Request\Parameter\ParameterBagFactory;
 use apivalk\apivalk\Http\Request\File\FileBag;
@@ -17,7 +18,6 @@ use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\OpenAPI\Generator\PathsGenerator;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
 use apivalk\apivalk\Http\i18n\Locale;
-use apivalk\apivalk\Http\Method\GetMethod;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Router\RateLimit\RateLimitResult;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
@@ -49,7 +49,7 @@ class PathsTestController extends AbstractApivalkController
 {
     public static function getRoute(): Route
     {
-        return new Route('/test', new GetMethod());
+        return new Route('/test', HttpMethodEnum::Get);
     }
 
 
@@ -67,7 +67,7 @@ class PathsTestRequest implements ApivalkRequestInterface
         return new ApivalkRequestDocumentation();
     }
 
-    public function populate(Route $route, ApivalkRequestDocumentation $documentation): void
+    public function populate(Route $route, ApivalkRequestDocumentation $documentation, ServerRequestInterface $serverRequest): void
     {
     }
 
@@ -76,9 +76,9 @@ class PathsTestRequest implements ApivalkRequestInterface
         return self::getDocumentation();
     }
 
-    public function getMethod(): MethodInterface
+    public function getMethod(): HttpMethodEnum
     {
-        return new GetMethod();
+        return HttpMethodEnum::Get;
     }
 
     public function header(): ParameterBag
@@ -89,7 +89,7 @@ class PathsTestRequest implements ApivalkRequestInterface
     public function query(): ParameterBag
     {
         return ParameterBagFactory::createQueryBag(
-            new Route('', new GetMethod()),
+            new Route('', HttpMethodEnum::Get),
             self::getDocumentation()->getQueryProperties()
         );
     }
@@ -104,14 +104,14 @@ class PathsTestRequest implements ApivalkRequestInterface
     public function path(): ParameterBag
     {
         return ParameterBagFactory::createPathBag(
-            new Route('', new GetMethod()),
+            new Route('', HttpMethodEnum::Get),
             self::getDocumentation()->getPathProperties()
         );
     }
 
     public function file(): FileBag
     {
-        return FileBagFactory::create();
+        return new FileBag();
     }
 
     public function getAuthIdentity(): AbstractAuthIdentity
@@ -126,6 +126,28 @@ class PathsTestRequest implements ApivalkRequestInterface
     public function getIp(): string
     {
         return '127.0.0.1';
+    }
+
+    public function getServerRequest(): ServerRequestInterface
+    {
+        throw new \LogicException('not used by this test');
+    }
+
+    public function setServerRequest(ServerRequestInterface $serverRequest): void
+    {
+    }
+
+    public function getApivalkTraceId(): string
+    {
+        return 'test-trace-id';
+    }
+
+    public function setApivalkTraceId(string $apivalkTraceId): void
+    {
+    }
+
+    public function setIp(?string $ip): void
+    {
     }
 
     public function getRateLimitResult(): ?RateLimitResult
@@ -156,22 +178,21 @@ class PathsTestRequest implements ApivalkRequestInterface
         return new FilterBag();
     }
 
-    public function paginator()
+    public function paginator(): Pagination
     {
-        return new Pagination('page');
+        return Pagination::page();
     }
 }
 
-class PathsGeneratorTest extends TestCase
+final class PathsGeneratorTest extends TestCase
 {
     public function testPathsGenerator(): void
     {
         $generator = new PathsGenerator();
 
-        $method = $this->createMock(GetMethod::class);
-        $method->method('getName')->willReturn('GET');
+        $method = HttpMethodEnum::Get;
 
-        $route = $this->createMock(Route::class);
+        $route = $this->createStub(Route::class);
         $route->method('getMethod')->willReturn($method);
         $route->method('getUrl')->willReturn('/test');
         $route->method('getDescription')->willReturn('desc');

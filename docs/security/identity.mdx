@@ -74,6 +74,8 @@ You can initialize a `GuestAuthIdentity` with default scopes. This is useful for
 $identity = new GuestAuthIdentity(['public:read']);
 ```
 
+The guest Apivalk sets by default has no scopes; to use one with scopes, set it with `setAuthIdentity()` in your own middleware. A guest never has permissions, and the `SecurityMiddleware` rejects it with `401` on every route that has a `RouteAuthorization`, so guest scopes only count in checks you make yourself, e.g. `isScopeGranted()` in a controller.
+
 ---
 
 ## Accessing Identity in Controllers
@@ -81,14 +83,18 @@ $identity = new GuestAuthIdentity(['public:read']);
 You can retrieve the current identity from the request object in any controller.
 
 ```php
+use apivalk\apivalk\Security\AuthIdentity\JwtAuthIdentity;
+
 class MyController extends AbstractApivalkController {
     public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse {
         $identity = $request->getAuthIdentity();
         
-        if ($identity->isAuthenticated()) {
-            $userId = $identity->getUserId();
+        if ($identity instanceof JwtAuthIdentity) {
+            $userId = $identity->getSub();
             // ... logic for logged-in users
         }
+
+        // ... return a response
     }
 }
 ```

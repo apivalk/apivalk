@@ -11,18 +11,20 @@ use apivalk\apivalk\Http\Request\Population\Strategy\SortingPopulationStrategy;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 use apivalk\apivalk\Router\Route\Sort\SortBag;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class SortingPopulationStrategyTest extends TestCase
+final class SortingPopulationStrategyTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        unset($_GET['order_by']);
-    }
+    /** @var array<string, mixed> */
+    private array $query = [];
 
-    protected function tearDown(): void
+    /** @var array<string, string> */
+    private array $serverParams = [];
+
+    private function serverRequest(): ServerRequest
     {
-        unset($_GET['order_by']);
+        return new ServerRequest('GET', '/', [], null, '1.1', $this->serverParams)->withQueryParams($this->query);
     }
 
     public function testPopulatesDefaultSortingsFromRoute(): void
@@ -32,89 +34,89 @@ class SortingPopulationStrategyTest extends TestCase
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $bag = $request->sorting();
-        self::assertTrue($bag->has('name'));
-        self::assertTrue($bag->has('weight'));
-        self::assertTrue($bag->get('name')->isAsc());
-        self::assertTrue($bag->get('weight')->isDesc());
+        $this->assertTrue($bag->has('name'));
+        $this->assertTrue($bag->has('weight'));
+        $this->assertTrue($bag->get('name')->isAsc());
+        $this->assertTrue($bag->get('weight')->isDesc());
     }
 
     public function testOrderByQueryParamOverridesDirection(): void
     {
-        $_GET['order_by'] = '-name';
+        $this->query['order_by'] = '-name';
 
         $route = Route::get('/api/v1/animals');
         $route->sorting([Sort::asc('name')]);
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $bag = $request->sorting();
-        self::assertTrue($bag->has('name'));
-        self::assertTrue($bag->get('name')->isDesc());
+        $this->assertTrue($bag->has('name'));
+        $this->assertTrue($bag->get('name')->isDesc());
     }
 
     public function testOrderByQueryParamWithPlusPrefix(): void
     {
-        $_GET['order_by'] = '+name';
+        $this->query['order_by'] = '+name';
 
         $route = Route::get('/api/v1/animals');
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $bag = $request->sorting();
-        self::assertTrue($bag->has('name'));
-        self::assertTrue($bag->get('name')->isAsc());
+        $this->assertTrue($bag->has('name'));
+        $this->assertTrue($bag->get('name')->isAsc());
     }
 
     public function testOrderByQueryParamWithoutPrefix(): void
     {
-        $_GET['order_by'] = 'name';
+        $this->query['order_by'] = 'name';
 
         $route = Route::get('/api/v1/animals');
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $bag = $request->sorting();
-        self::assertTrue($bag->has('name'));
-        self::assertTrue($bag->get('name')->isAsc());
+        $this->assertTrue($bag->has('name'));
+        $this->assertTrue($bag->get('name')->isAsc());
     }
 
     public function testMultipleFieldsInOrderBy(): void
     {
-        $_GET['order_by'] = '+name,-weight';
+        $this->query['order_by'] = '+name,-weight';
 
         $route = Route::get('/api/v1/animals');
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $bag = $request->sorting();
-        self::assertTrue($bag->has('name'));
-        self::assertTrue($bag->has('weight'));
-        self::assertTrue($bag->get('name')->isAsc());
-        self::assertTrue($bag->get('weight')->isDesc());
+        $this->assertTrue($bag->has('name'));
+        $this->assertTrue($bag->has('weight'));
+        $this->assertTrue($bag->get('name')->isAsc());
+        $this->assertTrue($bag->get('weight')->isDesc());
     }
 
     public function testEmptyOrderByIsIgnored(): void
     {
-        $_GET['order_by'] = '';
+        $this->query['order_by'] = '';
 
         $route = Route::get('/api/v1/animals');
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertCount(0, $request->sorting());
+        $this->assertCount(0, $request->sorting());
     }
 
     public function testNoOrderByLeavesRouteDefaults(): void
@@ -124,66 +126,66 @@ class SortingPopulationStrategyTest extends TestCase
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertCount(1, $request->sorting());
+        $this->assertCount(1, $request->sorting());
     }
 
     public function testUserRequestedSortsIterateBeforeDefaults(): void
     {
-        $_GET['order_by'] = '-id';
+        $this->query['order_by'] = '-id';
 
         $route = Route::get('/api/v1/animals');
         $route->sorting([Sort::desc('created_at'), Sort::asc('id'), Sort::asc('name')]);
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $fields = [];
         foreach ($request->sorting() as $sort) {
             $fields[] = $sort->getField();
         }
 
-        self::assertSame(['id', 'created_at', 'name'], $fields);
-        self::assertTrue($request->sorting()->get('id')->isDesc());
+        $this->assertSame(['id', 'created_at', 'name'], $fields);
+        $this->assertTrue($request->sorting()->get('id')->isDesc());
     }
 
     public function testIsRequestedFlagDiscriminatesUserVsDefault(): void
     {
-        $_GET['order_by'] = '-id';
+        $this->query['order_by'] = '-id';
 
         $route = Route::get('/api/v1/animals');
         $route->sorting([Sort::desc('created_at'), Sort::asc('id'), Sort::asc('name')]);
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $bag = $request->sorting();
-        self::assertTrue($bag->get('id')->isRequested());
-        self::assertFalse($bag->get('created_at')->isRequested());
-        self::assertFalse($bag->get('name')->isRequested());
+        $this->assertTrue($bag->get('id')->isRequested());
+        $this->assertFalse($bag->get('created_at')->isRequested());
+        $this->assertFalse($bag->get('name')->isRequested());
     }
 
     public function testGetRequestedReturnsOnlyUserSubmittedSortsInOrder(): void
     {
-        $_GET['order_by'] = '-id,+name';
+        $this->query['order_by'] = '-id,+name';
 
         $route = Route::get('/api/v1/animals');
         $route->sorting([Sort::desc('created_at'), Sort::asc('id'), Sort::asc('name')]);
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
         $requested = $request->sorting()->getRequested();
 
-        self::assertCount(2, $requested);
-        self::assertSame('id', $requested[0]->getField());
-        self::assertTrue($requested[0]->isDesc());
-        self::assertSame('name', $requested[1]->getField());
-        self::assertTrue($requested[1]->isAsc());
+        $this->assertCount(2, $requested);
+        $this->assertSame('id', $requested[0]->getField());
+        $this->assertTrue($requested[0]->isDesc());
+        $this->assertSame('name', $requested[1]->getField());
+        $this->assertTrue($requested[1]->isAsc());
     }
 
     public function testGetRequestedIsEmptyWhenUserOmitsOrderBy(): void
@@ -193,9 +195,9 @@ class SortingPopulationStrategyTest extends TestCase
 
         $request = $this->makeRequest();
         $strategy = new SortingPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertSame([], $request->sorting()->getRequested());
+        $this->assertSame([], $request->sorting()->getRequested());
     }
 
     private function makeRequest(): AbstractApivalkRequest

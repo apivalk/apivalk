@@ -9,7 +9,8 @@ use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 interface ValidationMessageTranslatorInterface
 {
     /**
-     * The error key is a `ValidatorResult` constant, or free text for an unknown sort field.
+     * `getError()` is a `ValidationErrorEnum` case for apivalk's own errors, unknown sort fields
+     * (`SortFieldIsNotAllowed`) included, and a string for keys a custom validator defines.
      * `getLocalizedErrorMessage()` returns the English message apivalk sends without a translator.
      */
     public function translate(ValidatorResult $validatorResult, Locale $locale): string;

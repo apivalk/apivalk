@@ -12,6 +12,7 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Documentation\Property\FloatProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Resource\AbstractResource;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 
 class AnimalResource extends AbstractResource
 {
@@ -20,9 +21,9 @@ class AnimalResource extends AbstractResource
         return 'animal';
     }
 
-    public function excludeFromMode(string $mode): array
+    public function excludeFromMode(ResourceModeEnum $mode): array
     {
-        if ($mode === self::MODE_LIST) {
+        if ($mode === ResourceModeEnum::List) {
             return ['weight'];
         }
 
@@ -34,7 +35,7 @@ class AnimalResource extends AbstractResource
         $this->addProperty(new StringProperty('animal_uuid', 'Unique identifier of the animal'));
         $this->addProperty(new StringProperty('name', 'Animal name'));
         $this->addProperty(new StringProperty('type', 'Animal type'));
-        $this->addProperty((new FloatProperty('weight', 'Weight in kg'))->setIsRequired(false));
+        $this->addProperty(new FloatProperty('weight', 'Weight in kg')->setIsRequired(false));
     }
 }
 ```
@@ -49,7 +50,7 @@ Declare all data properties with `$this->addProperty(...)`. This includes the re
 
 ### `getName(): string` (required)
 
-Singular resource name. Used in descriptions ("Create animal") and OpenAPI response names.
+Singular resource name. Used in the OpenAPI response descriptions ("View animal response") and in the names of the request classes the docblock generator writes (`AnimalViewRequest`).
 
 ### `getPluralName(): string` (optional)
 
@@ -62,15 +63,17 @@ public function getPluralName(): string
 }
 ```
 
-### `excludeFromMode(string $mode): array` (required)
+### `excludeFromMode(ResourceModeEnum $mode): array` (required)
 
 Return property names to exclude from a given mode. Typical uses:
 
 - Hide `password` from **every** response.
 - Hide `weight` from **list** responses only.
-- Exclude `animal_uuid` from **create** request bodies (the server generates the identifier; use `MODE_CREATE` to suppress it from the body documentation).
+- Exclude `animal_uuid` from **create** request bodies (the server generates the identifier; use `ResourceModeEnum::Create` to suppress it from the body documentation).
 
-Modes are constants on `AbstractResource`: `MODE_CREATE`, `MODE_VIEW`, `MODE_UPDATE`, `MODE_DELETE`, `MODE_LIST`.
+A mode applies to the request body and to the response of that mode alike. Excluding `animal_uuid` from `ResourceModeEnum::Create` also drops it from the `ResourceCreatedResponse` body and its 201 schema.
+
+Modes are the cases of `ResourceModeEnum`: `ResourceModeEnum::Create`, `ResourceModeEnum::View`, `ResourceModeEnum::Update`, `ResourceModeEnum::Delete`, `ResourceModeEnum::List`.
 
 ### `availableFilters(): FilterInterface[]`
 
@@ -80,8 +83,8 @@ Declare filters exposed on the list endpoint:
 public function availableFilters(): array
 {
     return [
-        new EnumFilter(new EnumProperty('status', 'Status', ['active', 'archived']), Operator::EQ),
-        new StringFilter(new StringProperty('name', 'Name'), Operator::CONTAINS),
+        new EnumFilter(new EnumProperty('status', 'Status', ['active', 'archived']), OperatorEnum::Eq),
+        new StringFilter(new StringProperty('name', 'Name'), OperatorEnum::Contains),
     ];
 }
 ```
@@ -124,7 +127,9 @@ $resource = AnimalResource::byRequest($request);   // from request body only
 $resource = AnimalResource::byArray($row);         // from a database row
 ```
 
-For view / update / delete, the identifier is a path parameter declared in `getRoute()`. Read it directly from the request and set it on the resource if needed:
+`byArray()` casts each value to the type of its property, and both drop keys that are not declared properties.
+
+For view / update / delete, the identifier is a path parameter declared in `buildRoute()`. Read it directly from the request and set it on the resource if needed:
 
 ```php
 $resource = AnimalResource::byRequest($request);
@@ -134,8 +139,10 @@ $resource->animal_uuid = $request->path()->animal_uuid;
 Serialize per mode:
 
 ```php
-$resource->toArray(AbstractResource::MODE_LIST);   // respects excludeFromMode()
+$resource->toArray(ResourceModeEnum::List);   // respects excludeFromMode()
 ```
+
+`toArray()` only contains fields that were set. A property you never assigned is left out, not sent as `null`.
 
 Fields are accessed as dynamic properties:
 

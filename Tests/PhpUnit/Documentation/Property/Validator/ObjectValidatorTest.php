@@ -9,11 +9,11 @@ use apivalk\apivalk\Documentation\Property\Validator\ObjectValidator;
 use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class ObjectValidatorTest extends TestCase
+final class ObjectValidatorTest extends TestCase
 {
-    public function testObjectValidator()
+    public function testObjectValidator(): void
     {
-        $objProp = $this->createMock(AbstractObjectProperty::class);
+        $objProp = $this->createStub(AbstractObjectProperty::class);
         $validator = new ObjectValidator($objProp);
 
         $this->assertTrue($validator->validate(new Parameter('test', '{"a": 1}', '{"a": 1}'))->isSuccess());

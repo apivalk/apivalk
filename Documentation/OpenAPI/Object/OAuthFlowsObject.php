@@ -13,21 +13,12 @@ namespace apivalk\apivalk\Documentation\OpenAPI\Object;
  */
 class OAuthFlowsObject
 {
-    private ?OAuthFlowObject $implicit;
-    private ?OAuthFlowObject $password;
-    private ?OAuthFlowObject $clientCredentials;
-    private ?OAuthFlowObject $authorizationCode;
-
     public function __construct(
-        ?OAuthFlowObject $implicit,
-        ?OAuthFlowObject $password,
-        ?OAuthFlowObject $clientCredentials,
-        ?OAuthFlowObject $authorizationCode
+        private readonly ?OAuthFlowObject $implicit,
+        private readonly ?OAuthFlowObject $password,
+        private readonly ?OAuthFlowObject $clientCredentials,
+        private readonly ?OAuthFlowObject $authorizationCode
     ) {
-        $this->implicit = $implicit;
-        $this->password = $password;
-        $this->clientCredentials = $clientCredentials;
-        $this->authorizationCode = $authorizationCode;
     }
 
     public function getImplicit(): ?OAuthFlowObject
@@ -50,18 +41,23 @@ class OAuthFlowsObject
         return $this->authorizationCode;
     }
 
+    /** @return array<string, mixed> */
     public function toArray(): array
     {
         return array_filter(
             [
                 'implicit' =>
-                    $this->implicit !== null ? array_filter($this->implicit->toArray()) : null,
+                    $this->implicit instanceof OAuthFlowObject ? array_filter($this->implicit->toArray()) : null,
                 'password' =>
-                    $this->password !== null ? array_filter($this->password->toArray()) : null,
+                    $this->password instanceof OAuthFlowObject ? array_filter($this->password->toArray()) : null,
                 'clientCredentials' =>
-                    $this->clientCredentials !== null ? array_filter($this->clientCredentials->toArray()) : null,
+                    $this->clientCredentials instanceof OAuthFlowObject
+                        ? array_filter($this->clientCredentials->toArray())
+                        : null,
                 'authorizationCode' =>
-                    $this->authorizationCode !== null ? array_filter($this->authorizationCode->toArray()) : null,
+                    $this->authorizationCode instanceof OAuthFlowObject
+                        ? array_filter($this->authorizationCode->toArray())
+                        : null,
             ]
         );
     }

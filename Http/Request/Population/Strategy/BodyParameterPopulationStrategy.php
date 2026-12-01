@@ -10,11 +10,13 @@ use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 
 class BodyParameterPopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
         $request->setBodyParameterBag(
             ParameterBagFactory::createBodyBag(
-                $context->getDocumentation()->getBodyProperties()
+                $context->getDocumentation()->getBodyProperties(),
+                $context->getBodyValues()
             )
         );
     }

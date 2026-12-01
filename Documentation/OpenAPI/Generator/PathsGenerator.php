@@ -9,21 +9,14 @@ use apivalk\apivalk\Router\Route\Route;
 
 class PathsGenerator
 {
-    private bool $documentLocaleHeaders;
-
-    private bool $flatFilters;
-
-    public function __construct(bool $documentLocaleHeaders = true, bool $flatFilters = false)
-    {
-        $this->documentLocaleHeaders = $documentLocaleHeaders;
-        $this->flatFilters = $flatFilters;
+    public function __construct(
+        private readonly bool $documentLocaleHeaders = true,
+        private readonly bool $flatFilters = false
+    ) {
     }
 
     /**
-     * @param string                                                       $url
      * @param array<int, array{controllerClass: string, route: Route}> $routes All routes with controller class name that have the same URL pattern but different methods. Example: ['controllerClass' => 'CreateController', 'route' => $createControllerRoute]
-     *
-     * @return PathsObject
      */
     public function generate(string $url, array $routes): PathsObject
     {

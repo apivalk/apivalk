@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Tests\PhpUnit\Middleware;
 
+use apivalk\apivalk\Documentation\Property\Validator\ValidationErrorEnum;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\Property\FileProperty;
-use apivalk\apivalk\Documentation\Property\Validator\ValidatorResult;
 use apivalk\apivalk\Http\Controller\AbstractApivalkController;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Request\File\File;
@@ -16,14 +16,19 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\BadValidationApivalkResponse;
 use apivalk\apivalk\Middleware\RequestValidationMiddleware;
 use apivalk\apivalk\Router\Route\Filter\FilterBag;
+use Nyholm\Psr7\UploadedFile;
+use apivalk\apivalk\Router\Route\Route;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * Covers the file leg of the validation middleware: declared FileProperties are validated against the request's
  * file bag and produce the same error payload as every other validation error.
  */
-class FileValidationTest extends TestCase
+final class FileValidationTest extends TestCase
 {
+    use MiddlewareTestTrait;
+
     /** @var string[] */
     private array $tmpFiles = [];
 
@@ -48,17 +53,17 @@ class FileValidationTest extends TestCase
 
         $response = $this->process($property, $fileBag);
 
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testMissingRequiredFileIsAValidationError(): void
     {
         $response = $this->process(new FileProperty('file'), new FileBag());
 
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(
-            [['parameter' => 'file', 'message' => 'This field is required.', 'key' => ValidatorResult::FIELD_IS_REQUIRED]],
-            $response->toArray()['errors']
+            [['parameter' => 'file', 'message' => 'This field is required.', 'key' => ValidationErrorEnum::FieldIsRequired->value]],
+            $this->jsonOf($response)['errors']
         );
     }
 
@@ -69,7 +74,7 @@ class FileValidationTest extends TestCase
 
         $response = $this->process($property, new FileBag());
 
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(self::HANDED_ON, $response->getStatusCode());
     }
 
     public function testDisallowedMediaTypeIsAValidationError(): void
@@ -82,10 +87,10 @@ class FileValidationTest extends TestCase
 
         $response = $this->process($property, $fileBag);
 
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(
-            ValidatorResult::FILE_MEDIA_TYPE_IS_NOT_ALLOWED,
-            $response->toArray()['errors'][0]['key']
+            ValidationErrorEnum::FileMediaTypeIsNotAllowed->value,
+            $this->jsonOf($response)['errors'][0]['key']
         );
     }
 
@@ -99,22 +104,22 @@ class FileValidationTest extends TestCase
 
         $response = $this->process($property, $fileBag);
 
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(
-            ValidatorResult::FILE_IS_LARGER_THAN_MAX_SIZE,
-            $response->toArray()['errors'][0]['key']
+            ValidationErrorEnum::FileIsLargerThanMaxSize->value,
+            $this->jsonOf($response)['errors'][0]['key']
         );
     }
 
-    private function process(FileProperty $property, FileBag $fileBag): AbstractApivalkResponse
+    private function process(FileProperty $property, FileBag $fileBag): ResponseInterface
     {
         $documentation = new ApivalkRequestDocumentation();
         $documentation->addFileProperty($property);
 
-        $filterBag = $this->createMock(FilterBag::class);
+        $filterBag = $this->createStub(FilterBag::class);
         $filterBag->method('getIterator')->willReturn(new \ArrayIterator([]));
 
-        $request = $this->createMock(ApivalkRequestInterface::class);
+        $request = $this->createStub(ApivalkRequestInterface::class);
         $request->method('getRuntimeDocumentation')->willReturn($documentation);
         $request->method('body')->willReturn(new ParameterBag());
         $request->method('query')->willReturn(new ParameterBag());
@@ -122,13 +127,8 @@ class FileValidationTest extends TestCase
         $request->method('file')->willReturn($fileBag);
         $request->method('filtering')->willReturn($filterBag);
 
-        $next = (fn(): AbstractApivalkResponse => $this->createMock(AbstractApivalkResponse::class));
 
-        return (new RequestValidationMiddleware())->process(
-            $request,
-            $this->createMock(AbstractApivalkController::class),
-            $next
-        );
+        return $this->runMiddleware(new RequestValidationMiddleware(), $request, $this->createStub(Route::class));
     }
 
     private function createFile(string $contents): File
@@ -138,6 +138,6 @@ class FileValidationTest extends TestCase
 
         $this->tmpFiles[] = $tmpFile;
 
-        return new File('invoice.pdf', 'application/pdf', $tmpFile, UPLOAD_ERR_OK, \strlen($contents), 'file');
+        return new File(new UploadedFile($tmpFile, \strlen($contents), UPLOAD_ERR_OK, 'invoice.pdf', 'application/pdf'), 'file');
     }
 }

@@ -15,8 +15,8 @@ final class LocalizationConfigurationTest extends TestCase
         $defaultLocale = Locale::de();
         $configuration = new LocalizationConfiguration($defaultLocale);
 
-        self::assertSame($defaultLocale, $configuration->getDefaultLocale());
-        self::assertEmpty($configuration->getSupportedLocales());
+        $this->assertSame($defaultLocale, $configuration->getDefaultLocale());
+        $this->assertEmpty($configuration->getSupportedLocales());
     }
 
     public function testAddSupportedLocaleAddsLocaleUsingTagAsKey(): void
@@ -26,12 +26,9 @@ final class LocalizationConfigurationTest extends TestCase
 
         $configuration->addSupportedLocale($locale);
 
-        self::assertSame(
-            [
-                'en' => $locale,
-            ],
-            $configuration->getSupportedLocales()
-        );
+        $this->assertSame([
+            'en' => $locale,
+        ], $configuration->getSupportedLocales());
     }
 
     public function testAddSupportedLocaleAddsMultipleLocales(): void
@@ -43,13 +40,10 @@ final class LocalizationConfigurationTest extends TestCase
         $configuration->addSupportedLocale($englishLocale);
         $configuration->addSupportedLocale($frenchLocale);
 
-        self::assertSame(
-            [
-                'en' => $englishLocale,
-                'fr' => $frenchLocale,
-            ],
-            $configuration->getSupportedLocales()
-        );
+        $this->assertSame([
+            'en' => $englishLocale,
+            'fr' => $frenchLocale,
+        ], $configuration->getSupportedLocales());
     }
 
     public function testAddSupportedLocaleOverridesExistingLocaleWithSameTag(): void
@@ -63,8 +57,8 @@ final class LocalizationConfigurationTest extends TestCase
 
         $supportedLocales = $configuration->getSupportedLocales();
 
-        self::assertCount(1, $supportedLocales);
-        self::assertArrayHasKey('en', $supportedLocales);
-        self::assertSame($secondLocale, $supportedLocales['en']);
+        $this->assertCount(1, $supportedLocales);
+        $this->assertArrayHasKey('en', $supportedLocales);
+        $this->assertSame($secondLocale, $supportedLocales['en']);
     }
 }

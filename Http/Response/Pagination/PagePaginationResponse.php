@@ -4,26 +4,23 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Http\Response\Pagination;
 
+use apivalk\apivalk\Documentation\Property\IntegerFormatEnum;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\BooleanProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 
 class PagePaginationResponse implements PaginationResponseInterface
 {
-    private int $page;
-    private ?int $totalPages;
-    private int $pageSize;
-    private bool $hasMore;
-
-    public function __construct(int $page, int $pageSize, bool $hasMore, ?int $totalPages = null)
-    {
-        $this->page = $page;
-        $this->pageSize = $pageSize;
-        $this->hasMore = $hasMore;
-        $this->totalPages = $totalPages;
+    public function __construct(
+        private readonly int $page,
+        private readonly int $pageSize,
+        private readonly bool $hasMore,
+        private readonly ?int $totalPages = null
+    ) {
     }
 
     /** @return array{page: int, total_pages?: int, page_size: int, has_more: bool} */
+    #[\Override]
     public function toArray(): array
     {
         return array_filter(
@@ -33,11 +30,12 @@ class PagePaginationResponse implements PaginationResponseInterface
                 'page_size' => $this->pageSize,
                 'has_more' => $this->hasMore,
             ],
-            static fn ($value): bool => $value !== null
+            static fn(int|bool|null $value): bool => $value !== null
         );
     }
 
     /** @return AbstractProperty[] */
+    #[\Override]
     public static function getResponseDocumentationProperties(): array
     {
         $properties = [];
@@ -45,21 +43,21 @@ class PagePaginationResponse implements PaginationResponseInterface
         $pageProperty = new IntegerProperty(
             'page',
             'Current page number (starting from 1).',
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
         $pageProperty->setExample('1');
 
         $totalPagesProperty = new IntegerProperty(
             'total_pages',
             'Total number of available pages.',
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
         $totalPagesProperty->setExample('5');
 
         $pageSizeProperty = new IntegerProperty(
             'page_size',
             'Number of items returned per page.',
-            IntegerProperty::FORMAT_INT64
+            IntegerFormatEnum::Int64
         );
         $pageSizeProperty->setExample('10');
 

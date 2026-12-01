@@ -9,11 +9,13 @@ use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
 class ByteValidator extends AbstractValidator
 {
+    #[\NoDiscard]
+    #[\Override]
     public function validate(Parameter $parameter): ValidatorResult
     {
         $value = $parameter->getValue();
         if (!\is_string($value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_A_STRING);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAString);
         }
 
         /** @var ByteProperty $property */
@@ -24,19 +26,19 @@ class ByteValidator extends AbstractValidator
         $pattern = $property->getPattern();
 
         if ($minLength !== null && \mb_strlen($value) < $minLength) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_SHORTER_THAN_MIN_LENGTH);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsShorterThanMinLength);
         }
 
         if ($maxLength !== null && \mb_strlen($value) > $maxLength) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_LONGER_THAN_MAX_LENGTH);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsLongerThanMaxLength);
         }
 
         if ($pattern !== null && !preg_match($pattern, $value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_DOES_NOT_MATCH_PATTERN);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueDoesNotMatchPattern);
         }
 
         if (!preg_match('/^(?:[A-Za-z0-9+\/]{4})*(?:[A-Za-z0-9+\/]{2}==|[A-Za-z0-9+\/]{3}=)?$/', $value)) {
-            return new ValidatorResult(false, ValidatorResult::VALUE_IS_NOT_A_VALID_BASE64_STRING);
+            return new ValidatorResult(false, ValidationErrorEnum::ValueIsNotAValidBase64String);
         }
 
         return new ValidatorResult(true);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\OpenAPI\Generator;
 
+use apivalk\apivalk\Http\Method\HttpMethodEnum;
 use apivalk\apivalk\Documentation\OpenAPI\Object\OperationObject;
 use apivalk\apivalk\Documentation\OpenAPI\Object\PathItemObject;
 use apivalk\apivalk\Documentation\Request\RequestDocumentationFactory;
@@ -13,30 +14,19 @@ use apivalk\apivalk\Http\Controller\AbstractApivalkController;
 use apivalk\apivalk\Http\Controller\Resource\AbstractDeleteResourceController;
 use apivalk\apivalk\Http\Controller\Resource\AbstractResourceController;
 use apivalk\apivalk\Resource\AbstractResource;
-use apivalk\apivalk\Http\Method\DeleteMethod;
-use apivalk\apivalk\Http\Method\GetMethod;
-use apivalk\apivalk\Http\Method\PatchMethod;
-use apivalk\apivalk\Http\Method\PostMethod;
-use apivalk\apivalk\Http\Method\PutMethod;
 use apivalk\apivalk\Http\Request\RequestClassResolver;
 use apivalk\apivalk\Router\Route\Route;
 
 class PathItemGenerator
 {
-    private bool $documentLocaleHeaders;
-
-    private bool $flatFilters;
-
-    public function __construct(bool $documentLocaleHeaders = true, bool $flatFilters = false)
-    {
-        $this->documentLocaleHeaders = $documentLocaleHeaders;
-        $this->flatFilters = $flatFilters;
+    public function __construct(
+        private readonly bool $documentLocaleHeaders = true,
+        private readonly bool $flatFilters = false
+    ) {
     }
 
     /**
      * @param array<int, array{controllerClass: string, route: Route}> $routes All routes with controller class name that have the same URL pattern but different methods.
-     *
-     * @return PathItemObject
      */
     public function generate(array $routes): PathItemObject
     {
@@ -59,7 +49,7 @@ class PathItemGenerator
 
             $operation = $this->generateOperation($operationGenerator, $route, $controllerClass);
 
-            if ($route->getMethod() instanceof GetMethod) {
+            if ($route->getMethod() === HttpMethodEnum::Get) {
                 $get = $operation;
 
                 if ($route->isQueryEnabled()) {
@@ -67,19 +57,19 @@ class PathItemGenerator
                 }
             }
 
-            if ($route->getMethod() instanceof PatchMethod) {
+            if ($route->getMethod() === HttpMethodEnum::Patch) {
                 $patch = $operation;
             }
 
-            if ($route->getMethod() instanceof DeleteMethod) {
+            if ($route->getMethod() === HttpMethodEnum::Delete) {
                 $delete = $operation;
             }
 
-            if ($route->getMethod() instanceof PostMethod) {
+            if ($route->getMethod() === HttpMethodEnum::Post) {
                 $post = $operation;
             }
 
-            if ($route->getMethod() instanceof PutMethod) {
+            if ($route->getMethod() === HttpMethodEnum::Put) {
                 $put = $operation;
             }
         }
@@ -101,11 +91,7 @@ class PathItemGenerator
     }
 
     /**
-     * @param OperationGenerator                      $operationGenerator
-     * @param Route                                   $route
      * @param class-string<AbstractApivalkController> $controllerClass
-     *
-     * @return OperationObject
      */
     private function generateOperation(
         OperationGenerator $operationGenerator,
@@ -139,11 +125,7 @@ class PathItemGenerator
     }
 
     /**
-     * @param OperationGenerator                       $operationGenerator
-     * @param Route                                    $route
      * @param class-string<AbstractResourceController<AbstractResource>> $controllerClass
-     *
-     * @return OperationObject
      */
     private function generateResourceOperation(
         OperationGenerator $operationGenerator,

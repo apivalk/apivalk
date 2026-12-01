@@ -11,19 +11,31 @@ use apivalk\apivalk\Http\Request\Population\Strategy\AuthIdentityPopulationStrat
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Security\AuthIdentity\AbstractAuthIdentity;
 use apivalk\apivalk\Security\AuthIdentity\GuestAuthIdentity;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 
-class AuthIdentityPopulationStrategyTest extends TestCase
+final class AuthIdentityPopulationStrategyTest extends TestCase
 {
+    /** @var array<string, mixed> */
+    private array $query = [];
+
+    /** @var array<string, string> */
+    private array $serverParams = [];
+
+    private function serverRequest(): ServerRequest
+    {
+        return new ServerRequest('GET', '/', [], null, '1.1', $this->serverParams)->withQueryParams($this->query);
+    }
+
     public function testSetsGuestAuthIdentityByDefault(): void
     {
         $route = Route::get('/api/v1/animals');
 
         $request = $this->makeRequest();
         $strategy = new AuthIdentityPopulationStrategy();
-        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation()));
+        $strategy->populate($request, new RequestPopulationContext($route, new ApivalkRequestDocumentation(), $this->serverRequest()));
 
-        self::assertInstanceOf(GuestAuthIdentity::class, $request->getAuthIdentity());
+        $this->assertInstanceOf(GuestAuthIdentity::class, $request->getAuthIdentity());
     }
 
     private function makeRequest(): AbstractApivalkRequest

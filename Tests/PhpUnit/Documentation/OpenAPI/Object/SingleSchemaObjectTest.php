@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Documentation\OpenAPI\Object;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Documentation\OpenAPI\Object\SingleSchemaObject;
 
-class SingleSchemaObjectTest extends TestCase
+final class SingleSchemaObjectTest extends TestCase
 {
     public function testSingleSchemaObjectToArray(): void
     {
@@ -19,8 +19,8 @@ class SingleSchemaObjectTest extends TestCase
         ];
 
         $this->assertEquals($expected, $singleSchema->toArray());
-        $this->assertEquals('id', $singleSchema->getPropertyName());
-        $this->assertEquals('integer', $singleSchema->getType());
+        $this->assertSame('id', $singleSchema->getPropertyName());
+        $this->assertSame('integer', $singleSchema->getType());
         $this->assertTrue($singleSchema->isRequired());
     }
 

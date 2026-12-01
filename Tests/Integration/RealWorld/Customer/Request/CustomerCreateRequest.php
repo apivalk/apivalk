@@ -15,8 +15,7 @@ use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
  * @method \apivalk\apivalk\Http\Request\Parameter\ParameterBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerCreateRequestPathShape path()
  * @method \apivalk\apivalk\Http\Request\Parameter\ParameterBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerCreateRequestBodyShape body()
  * @method \apivalk\apivalk\Router\Route\Sort\SortBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerCreateRequestSortingShape sorting()
- * @method \apivalk\apivalk\Router\Route\Filter\FilterBag|\Tests\Integration\RealWorld\Customer\Request\Shape\CustomerCreateRequestFilteringShape filtering()
- * @method \null paginator()
+ * @method \Tests\Integration\RealWorld\Customer\Request\Shape\CustomerCreateRequestFilteringShape filtering()
  */
 class CustomerCreateRequest extends AbstractApivalkRequest
 {
@@ -25,16 +24,16 @@ class CustomerCreateRequest extends AbstractApivalkRequest
         $doc = new ApivalkRequestDocumentation();
 
         $doc->addBodyProperty(
-            (new StringProperty('first_name', 'First name'))->setMinLength(1)->setMaxLength(100)
+            new StringProperty('first_name', 'First name')->setMinLength(1)->setMaxLength(100)
         );
         $doc->addBodyProperty(
-            (new StringProperty('last_name', 'Last name'))->setMinLength(1)->setMaxLength(100)
+            new StringProperty('last_name', 'Last name')->setMinLength(1)->setMaxLength(100)
         );
         $doc->addBodyProperty(
-            (new StringProperty('email', 'Email address'))->setPattern('/.+@.+\..+/')
+            new StringProperty('email', 'Email address')->setPattern('/.+@.+\..+/')
         );
         $doc->addBodyProperty(
-            (new StringProperty('phone', 'Phone number'))->setMaxLength(20)->setIsRequired(false)
+            new StringProperty('phone', 'Phone number')->setMaxLength(20)->setIsRequired(false)
         );
         $doc->addBodyProperty(
             new EnumProperty('status', 'Customer status', ['active', 'inactive', 'pending'])

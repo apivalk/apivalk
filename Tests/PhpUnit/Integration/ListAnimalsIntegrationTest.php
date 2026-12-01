@@ -18,7 +18,7 @@ use apivalk\apivalk\Middleware\MiddlewareStack;
 use apivalk\apivalk\Middleware\RequestValidationMiddleware;
 use apivalk\apivalk\Router\AbstractRouter;
 use apivalk\apivalk\Router\Route\Filter\DateTimeFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
@@ -28,14 +28,14 @@ use apivalk\apivalk\Router\Route\RouteRegexFactory;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 use apivalk\apivalk\Router\Router;
 use apivalk\apivalk\Util\ClassLocator;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 
-class ListAnimalsIntegrationTest extends TestCase
+final class ListAnimalsIntegrationTest extends TestCase
 {
     /** @var array<string, mixed> */
-    private array $serverBackup = [];
-    /** @var array<string, mixed> */
-    private array $getBackup = [];
+    private array $query = [];
 
     public static function setUpBeforeClass(): void
     {
@@ -85,33 +85,22 @@ PHP
 
     protected function setUp(): void
     {
-        $this->serverBackup = $_SERVER;
-        $this->getBackup = $_GET;
-
         \ListAnimalsIntegrationTestController::reset();
-    }
-
-    protected function tearDown(): void
-    {
-        $_SERVER = $this->serverBackup;
-        $_GET = $this->getBackup;
     }
 
     public function testHappyPathPopulatesFiltersSortAndPagination(): void
     {
-        $_GET = [
+        $this->query = [
             'species' => 'cat',
             'min_weight_kg' => '5',
             'born_after' => '2020-01-15T00:00:00+00:00',
             'order_by' => '+name,-id',
             'page' => '2',
         ];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
 
         $response = $this->dispatch();
 
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(200, $response->getStatusCode());
         $this->assertTrue(\ListAnimalsIntegrationTestController::$wasInvoked);
 
         $request = \ListAnimalsIntegrationTestController::$capturedRequest;
@@ -120,17 +109,17 @@ PHP
         $species = $request->filtering()->__get('species');
         $this->assertNotNull($species);
         $this->assertSame('cat', $species->equal);
-        $this->assertSame('cat', $species->raw(Operator::EQ));
+        $this->assertSame('cat', $species->raw(OperatorEnum::Eq));
 
         $minWeight = $request->filtering()->__get('min_weight_kg');
         $this->assertNotNull($minWeight);
         $this->assertSame(5, $minWeight->greaterThan);
-        $this->assertSame('5', $minWeight->raw(Operator::GT));
+        $this->assertSame('5', $minWeight->raw(OperatorEnum::Gt));
 
         $bornAfter = $request->filtering()->__get('born_after');
         $this->assertNotNull($bornAfter);
-        $this->assertInstanceOf(\DateTime::class, $bornAfter->greaterThan);
-        $this->assertSame('2020-01-15T00:00:00+00:00', $bornAfter->raw(Operator::GT));
+        $this->assertInstanceOf(\DateTimeImmutable::class, $bornAfter->greaterThan);
+        $this->assertSame('2020-01-15T00:00:00+00:00', $bornAfter->raw(OperatorEnum::Gt));
     }
 
     /**
@@ -139,25 +128,21 @@ PHP
      */
     public function testDateTimeFilterDoesNotFatalDuringDispatch(): void
     {
-        $_GET = ['born_after' => '2020-01-15T00:00:00+00:00'];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
+        $this->query = ['born_after' => '2020-01-15T00:00:00+00:00'];
 
         $response = $this->dispatch();
 
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(200, $response->getStatusCode());
         $this->assertTrue(\ListAnimalsIntegrationTestController::$wasInvoked);
     }
 
     public function testInvalidDateTimeFilterReturnsValidationError(): void
     {
-        $_GET = ['born_after' => 'not-a-datetime'];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
+        $this->query = ['born_after' => 'not-a-datetime'];
 
         $response = $this->dispatch();
 
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
         $this->assertFalse(\ListAnimalsIntegrationTestController::$wasInvoked);
     }
 
@@ -167,13 +152,11 @@ PHP
      */
     public function testUserSortsTakePrecedenceOverRouteDefaults(): void
     {
-        $_GET = ['order_by' => '+name'];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
+        $this->query = ['order_by' => '+name'];
 
         $response = $this->dispatch();
 
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(200, $response->getStatusCode());
 
         $sortBag = \ListAnimalsIntegrationTestController::$capturedRequest->sorting();
         $sorts = iterator_to_array($sortBag, false);
@@ -198,13 +181,11 @@ PHP
      */
     public function testUserSortOverridesRouteDefaultOnSameField(): void
     {
-        $_GET = ['order_by' => '+id'];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
+        $this->query = ['order_by' => '+id'];
 
         $response = $this->dispatch();
 
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(200, $response->getStatusCode());
 
         $sortBag = \ListAnimalsIntegrationTestController::$capturedRequest->sorting();
         $sorts = iterator_to_array($sortBag, false);
@@ -225,13 +206,11 @@ PHP
      */
     public function testUnknownSortFieldIsRejected(): void
     {
-        $_GET = ['order_by' => '+unknown_field'];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
+        $this->query = ['order_by' => '+unknown_field'];
 
         $response = $this->dispatch();
 
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
         $this->assertFalse(\ListAnimalsIntegrationTestController::$wasInvoked);
     }
 
@@ -240,13 +219,11 @@ PHP
      */
     public function testRouteDefaultsApplyWhenUserDidNotRequestSort(): void
     {
-        $_GET = [];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
+        $this->query = [];
 
         $response = $this->dispatch();
 
-        $this->assertNotInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(200, $response->getStatusCode());
 
         $sortBag = \ListAnimalsIntegrationTestController::$capturedRequest->sorting();
         $sorts = iterator_to_array($sortBag, false);
@@ -265,19 +242,17 @@ PHP
 
     public function testIntegerFilterBelowMinimumReturnsValidationError(): void
     {
-        $_GET = ['min_weight_kg' => '-5'];
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_SERVER['REQUEST_URI'] = '/animals';
+        $this->query = ['min_weight_kg' => '-5'];
 
         $response = $this->dispatch();
 
-        $this->assertInstanceOf(BadValidationApivalkResponse::class, $response);
+        $this->assertSame(422, $response->getStatusCode());
         $this->assertFalse(\ListAnimalsIntegrationTestController::$wasInvoked);
     }
 
-    private function dispatch(): AbstractApivalkResponse
+    private function dispatch(): ResponseInterface
     {
-        $route = self::buildAnimalsRoute();
+        $route = $this->buildAnimalsRoute();
         $controllerClass = 'ListAnimalsIntegrationTestController';
 
         $indexData = [
@@ -289,8 +264,8 @@ PHP
             ],
         ];
 
-        $cache = $this->createMock(CacheInterface::class);
-        $cache->method('get')->willReturnCallback(static function ($key) use ($indexData, $route) {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(static function (string $key) use ($indexData, $route): ?CacheItem {
             if ($key === AbstractRouter::CACHE_INDEX_KEY) {
                 return new CacheItem(AbstractRouter::CACHE_INDEX_KEY, json_encode($indexData));
             }
@@ -300,35 +275,35 @@ PHP
             return null;
         });
 
-        $controllerFactory = $this->createMock(ApivalkControllerFactoryInterface::class);
+        $controllerFactory = $this->createStub(ApivalkControllerFactoryInterface::class);
         $controllerFactory->method('create')
-            ->willReturnCallback(static fn() => new \ListAnimalsIntegrationTestController());
+            ->willReturnCallback(static fn(): \ListAnimalsIntegrationTestController => new \ListAnimalsIntegrationTestController());
 
-        $router = new Router($this->createMock(ClassLocator::class), $cache, $controllerFactory);
-        $apivalk = new Apivalk(new ApivalkConfiguration($router));
-        $router->setApivalk($apivalk);
+        $router = new Router($this->createStub(ClassLocator::class), $cache);
+        $configuration = new ApivalkConfiguration($router);
+        $configuration->setControllerFactory($controllerFactory);
+        $configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 
-        $stack = new MiddlewareStack();
-        $stack->add(new RequestValidationMiddleware());
-
-        return $router->dispatch($stack);
+        return new Apivalk($configuration)->handle(new ServerRequest('GET', '/animals')->withQueryParams($this->query));
     }
 
-    private static function buildAnimalsRoute(): Route
+    private function buildAnimalsRoute(): Route
     {
         $species = new StringProperty('species', '');
         $species->init();
+
         $minWeight = new IntegerProperty('min_weight_kg', '');
         $minWeight->setMinimumValue(0);
         $minWeight->init();
+
         $bornAfter = new DateTimeProperty('born_after', '');
         $bornAfter->init();
 
         return Route::get('/animals')
             ->filtering([
-                new StringFilter($species, Operator::EQ),
-                new IntegerFilter($minWeight, Operator::GT),
-                new DateTimeFilter($bornAfter, Operator::GT),
+                new StringFilter($species, OperatorEnum::Eq),
+                new IntegerFilter($minWeight, OperatorEnum::Gt),
+                new DateTimeFilter($bornAfter, OperatorEnum::Gt),
             ])
             ->sorting([Sort::asc('name'), Sort::desc('id')])
             ->pagination(Pagination::page());

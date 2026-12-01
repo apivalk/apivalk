@@ -39,7 +39,10 @@ final class ControllerResponseScanner
 
         $tokens = self::tokenize((string)\file_get_contents($fileName));
         $context = self::readFileContext($tokens);
-        $body = self::sliceLines($tokens, $method->getStartLine(), $method->getEndLine());
+        // A method with a readable source file always has line numbers; the casts only drop false.
+        $startLine = (int)$method->getStartLine();
+        $endLine = (int)$method->getEndLine();
+        $body = self::sliceLines($tokens, $startLine, $endLine);
 
         $responseClasses = self::collectResponseClasses($body, $context);
 
@@ -211,7 +214,7 @@ final class ControllerResponseScanner
         for ($i++; $i < $count; $i++) {
             [$id, $text] = $tokens[$i];
 
-            if ($id === T_WHITESPACE || $id === T_COMMENT || $id === T_DOC_COMMENT) {
+            if (in_array($id, [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
                 if ($name !== '') {
                     break;
                 }
@@ -232,24 +235,16 @@ final class ControllerResponseScanner
     }
 
     /**
-     * PHP 8 folds a qualified name into one token, PHP 7.4 emits it as a T_STRING/T_NS_SEPARATOR
-     * sequence. Both have to be understood, the library supports 7.4 and 8.
+     * PHP 8 folds a qualified name into one T_NAME_* token; T_STRING and T_NS_SEPARATOR cover
+     * an unqualified name and any separator the tokenizer still emits on its own.
      */
     private static function isNamePart(?int $id): bool
     {
-        static $ids = null;
-
-        if ($ids === null) {
-            $ids = [T_STRING => true, T_NS_SEPARATOR => true];
-
-            foreach (['T_NAME_QUALIFIED', 'T_NAME_FULLY_QUALIFIED', 'T_NAME_RELATIVE'] as $constant) {
-                if (\defined($constant)) {
-                    $ids[\constant($constant)] = true;
-                }
-            }
-        }
-
-        return $id !== null && isset($ids[$id]);
+        return \in_array(
+            $id,
+            [T_STRING, T_NS_SEPARATOR, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE],
+            true
+        );
     }
 
     /**
@@ -262,7 +257,7 @@ final class ControllerResponseScanner
         for ($j = $i + 1, $count = \count($tokens); $j < $count; $j++) {
             $id = $tokens[$j][0];
 
-            if ($id === T_WHITESPACE || $id === T_COMMENT || $id === T_DOC_COMMENT) {
+            if (in_array($id, [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
                 continue;
             }
 
@@ -328,7 +323,7 @@ final class ControllerResponseScanner
             for ($j = $i + 1; $j < $end; $j++) {
                 $tokenId = $body[$j][0];
 
-                if ($tokenId === T_WHITESPACE || $tokenId === T_COMMENT || $tokenId === T_DOC_COMMENT) {
+                if (in_array($tokenId, [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
                     continue;
                 }
 
@@ -380,13 +375,13 @@ final class ControllerResponseScanner
         for ($j = $i + 1; $j < $count; $j++) {
             $text = $body[$j][1];
 
-            if ($text === '(' || $text === '[' || $text === '{') {
+            if (in_array($text, ['(', '[', '{'], true)) {
                 $depth++;
 
                 continue;
             }
 
-            if ($text === ')' || $text === ']' || $text === '}') {
+            if (in_array($text, [')', ']', '}'], true)) {
                 $depth--;
 
                 continue;
@@ -459,7 +454,7 @@ final class ControllerResponseScanner
      */
     private static function resolveClassName(string $name, array $context): string
     {
-        if (\strpos($name, '\\') === 0) {
+        if (str_starts_with($name, '\\')) {
             return \ltrim($name, '\\');
         }
 

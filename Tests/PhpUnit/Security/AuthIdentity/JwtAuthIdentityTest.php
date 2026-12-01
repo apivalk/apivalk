@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Security\AuthIdentity;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Security\AuthIdentity\JwtAuthIdentity;
 
-class JwtAuthIdentityTest extends TestCase
+final class JwtAuthIdentityTest extends TestCase
 {
     public function testGetters(): void
     {
@@ -20,9 +20,9 @@ class JwtAuthIdentityTest extends TestCase
             ['dev-client', 'mobile-client']
         );
 
-        $this->assertEquals('user123', $identity->getUsername());
-        $this->assertEquals('user@example.com', $identity->getEmail());
-        $this->assertEquals('sub-456', $identity->getSub());
+        $this->assertSame('user123', $identity->getUsername());
+        $this->assertSame('user@example.com', $identity->getEmail());
+        $this->assertSame('sub-456', $identity->getSub());
         $this->assertEquals(['read', 'write'], $identity->getScopes());
         $this->assertEquals(['perm1', 'perm2'], $identity->getPermissions());
         $this->assertEquals(['dev-client', 'mobile-client'], $identity->getAud());

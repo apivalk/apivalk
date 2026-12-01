@@ -8,7 +8,7 @@ description: "The `Route` class is a data carrier that represents a single endpo
 A `Route` instance contains the following information:
 
 * **URL**: The path template for the endpoint (e.g., `/api/v1/users/{id}`).
-* **Method**: An implementation of `MethodInterface` representing the allowed HTTP verb (GET, POST, etc.).
+* **Method**: An `HttpMethodEnum` case representing the allowed HTTP verb (`HttpMethodEnum::Get`, `HttpMethodEnum::Post`, etc.).
 * **Description**: An optional human-readable description used for documentation (OpenAPI).
 * **Tags**: A collection of `TagObject` instances used for grouping endpoints in documentation.
 * **Security Requirements**: A `RouteAuthorization` instance defining the authentication and authorization needed for the route.
@@ -21,7 +21,7 @@ A `Route` instance contains the following information:
 
 ## Path Parameters
 
-Routes support dynamic path parameters using the `{parameterName}` syntax. Parameter names may contain letters, digits, and underscores (`[a-zA-Z0-9_]`).
+Routes support dynamic path parameters using the `{parameterName}` syntax. Parameter names may contain letters, digits, and underscores (`[a-zA-Z0-9_]`). A parameter value matches `[a-zA-Z0-9_.-]+` against the still URL-encoded path, so a value with any other character (`@`, `:`, a space or anything percent-encoded) does not match the route and answers 404.
 
 Define the type and description of each path parameter directly on the route using `pathProperty()`:
 
@@ -56,20 +56,20 @@ use apivalk\apivalk\Documentation\Property\StringProperty;
 
 Route::get('/users/{id}')
     ->pathProperty(
-        (new IntegerProperty('id', 'User ID'))
+        new IntegerProperty('id', 'User ID')
             ->setMinimumValue(1)
     );
 
 Route::get('/articles/{slug}')
     ->pathProperty(
-        (new StringProperty('slug', 'Article slug'))
+        new StringProperty('slug', 'Article slug')
             ->setMinLength(1)
             ->setMaxLength(100)
             ->setPattern('/^[a-z0-9-]+$/')
     );
 ```
 
-Constraints are serialized with the route when route caching is enabled and are fully restored on cache load.
+Constraints are serialized with the route into the route cache and are fully restored on cache load.
 
 ### Path parameters are always required
 
@@ -81,7 +81,7 @@ Constraints are serialized with the route when route caching is enabled and are 
 public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
 {
     $id = $request->path()->id;           // magic accessor
-    $id = $request->path()->get('id');    // explicit accessor
+    $id = $request->path()->get('id')?->getValue(); // explicit accessor, get() returns the Parameter
 }
 ```
 
@@ -137,10 +137,10 @@ For more details on how the security system works, check the [Security Overview]
 
 ## Integration with Documentation
 
-The `Route` class implements `JsonSerializable`, allowing it to be easily exported for OpenAPI (Swagger) generation. It includes helper methods for:
+Routes are stored in the router cache as JSON by `RouteJsonSerializer`:
 
-* `jsonSerialize()`: Converts the route and its metadata into a format suitable for JSON export.
-* `static byJson(string $json)`: Hydrates a `Route` object from a JSON string, which is used when loading routes from the router cache.
+* `RouteJsonSerializer::serialize(Route $route)`: Converts the route and its metadata into an array for JSON export.
+* `RouteJsonSerializer::deserialize(string $json)`: Hydrates a `Route` object from a JSON string, which is used when loading routes from the router cache.
 
 ## Usage in Controllers
 
@@ -151,20 +151,20 @@ public static function getRoute(): Route
 {
     return Route::get('/v1/hello-world')
                   ->description('A simple hello world endpoint')
-                  ->tag(new TagObject('Greeting', 'Endpoints for saying hello'));
+                  ->tags([new TagObject('Greeting', 'Endpoints for saying hello')]);
 }
 ```
 
 ## Rate Limiting
 
-You can add rate limiting to a route by providing a rate limit object as the last argument to the `Route` constructor:
+You can add rate limiting to a route by passing a rate limit object to `rateLimit()` (or as the `rateLimit` argument of the `Route` constructor):
 
 ```php
 use apivalk\apivalk\Router\RateLimit\IpRateLimit;
 
 public static function getRoute(): Route
 {
-    return new Route::get('/v1/sensitive-data')
+    return Route::get('/v1/sensitive-data')
                       ->description('Access sensitive data')
                       ->rateLimit(new IpRateLimit('sensitive_access', 5, 60));
 }
@@ -211,20 +211,18 @@ When pagination is enabled, the framework automatically handles the `page`, `lim
 
 ## Resource Routes
 
-For CRUD endpoints against an `AbstractResource`, use `Route::resource()` to build a route pre-configured for one of the five resource modes. It derives the URL, HTTP method, and default configuration from the resource:
+Resource controllers do not implement `getRoute()`. They implement `buildRoute()` and return the plain route, and `getRoute()` adds what the resource declares: its tags, and on list controllers its filters and sortings. The HTTP method has to fit the controller, a list controller for example needs a `GET` route.
 
 ```php
-use apivalk\apivalk\Resource\AbstractResource;
 use apivalk\apivalk\Router\Route\Route;
-use App\Resource\AnimalResource;
 
-public static function getRoute(): Route
+protected static function buildRoute(): Route
 {
-    return Route::resource(new AnimalResource(), AbstractResource::MODE_LIST);
+    return Route::get('/v1/animals')->description('List animals');
 }
 ```
 
-In practice you won't call `Route::resource()` yourself — `AbstractResourceController::getRoute()` does it for you. See [Resources](/resources/index).
+See [Resources](/resources/index).
 
 ## Filtering
 
@@ -237,16 +235,16 @@ use apivalk\apivalk\Router\Route\Filter\DateFilter;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Documentation\Property\EnumProperty;
 use apivalk\apivalk\Documentation\Property\DateProperty;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 
 public static function getRoute(): Route
 {
     return Route::get('/v1/users')
                   ->description('List users')
                   ->filtering([
-                      new EnumFilter(new EnumProperty('status', 'Status', ['active', 'inactive']), Operator::EQ),
-                      new StringFilter(new StringProperty('type', 'Type'), Operator::IN),
-                      new DateFilter(new DateProperty('created_at', 'Creation date'), Operator::GT, Operator::LT)
+                      new EnumFilter(new EnumProperty('status', 'Status', ['active', 'inactive']), OperatorEnum::Eq),
+                      new StringFilter(new StringProperty('type', 'Type'), OperatorEnum::In),
+                      new DateFilter(new DateProperty('created_at', 'Creation date'), OperatorEnum::Gt, OperatorEnum::Lt)
                   ]);
 }
 ```

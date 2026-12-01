@@ -17,13 +17,13 @@ use apivalk\apivalk\Security\RouteAuthorization;
 
 class ListInvoicesController extends AbstractListResourceController
 {
-    private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+    private const string UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
 
     protected static function buildRoute(): Route
     {
         return Route::get('/v1/api/contracts/{contract_uuid}/invoices')
             ->pathProperty(
-                (new StringProperty('contract_uuid', 'Contract UUID v4'))->setPattern(self::UUID_PATTERN)
+                new StringProperty('contract_uuid', 'Contract UUID v4')->setPattern(self::UUID_PATTERN)
             )
             ->routeAuthorization(new RouteAuthorization('bearer', ['api:contracts:invoices'], ['api:contracts:invoices:read']))
             ->pagination(Pagination::offset()->setMaxLimit(100))

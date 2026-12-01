@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Documentation\Response;
 
+use apivalk\apivalk\Resource\ResourceModeEnum;
 use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
 
 class ErrorObject extends AbstractObjectProperty
 {
-    private ?string $errorKey = null;
-    private ?string $message = null;
+    private string $errorKey;
+    private string $message;
 
     final public function __construct()
     {
@@ -33,12 +34,14 @@ class ErrorObject extends AbstractObjectProperty
         return $this->message;
     }
 
+    #[\Override]
     public function getPropertyCollection(): AbstractPropertyCollection
     {
-        return new ErrorObjectPropertyCollection(AbstractPropertyCollection::MODE_VIEW);
+        return new ErrorObjectPropertyCollection(ResourceModeEnum::View);
     }
 
     /** @return array{key: string, message: string} */
+    #[\Override]
     public function toArray(): array
     {
         return [

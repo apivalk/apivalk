@@ -6,20 +6,20 @@ namespace apivalk\apivalk\Security;
 
 class RouteAuthorization
 {
-    private string $securitySchemeName;
     /** @var string[] */
-    private array $requiredScopes;
+    private readonly array $requiredScopes;
     /** @var string[] */
-    private array $requiredPermissions;
+    private readonly array $requiredPermissions;
 
     /**
-     * @param string $securitySchemeName
      * @param string[]|null $scopes
      * @param string[]|null $permissions
      */
-    public function __construct(string $securitySchemeName, ?array $scopes = null, ?array $permissions = null)
-    {
-        $this->securitySchemeName = $securitySchemeName;
+    public function __construct(
+        private readonly string $securitySchemeName,
+        ?array $scopes = null,
+        ?array $permissions = null
+    ) {
         $this->requiredScopes = $scopes ?? [];
         $this->requiredPermissions = $permissions ?? [];
     }

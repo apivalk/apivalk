@@ -15,6 +15,7 @@ use apivalk\apivalk\Documentation\Property\DateProperty;
 use apivalk\apivalk\Documentation\Property\DateTimeProperty;
 use apivalk\apivalk\Documentation\Property\EnumProperty;
 use apivalk\apivalk\Documentation\Property\FloatProperty;
+use apivalk\apivalk\Documentation\Property\FloatFormatEnum;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Router\Route\Filter\BooleanFilter;
@@ -23,7 +24,7 @@ use apivalk\apivalk\Router\Route\Filter\DateTimeFilter;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\FloatFilter;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Route;
 
@@ -31,49 +32,49 @@ public static function getRoute(): Route
 {
     return Route::get('/contracts')
         ->filtering([
-            new EnumFilter(new EnumProperty('status', 'Contract status', ['active', 'inactive']), Operator::EQ, Operator::IN),
-            new StringFilter(new StringProperty('name', 'Contract name'), Operator::CONTAINS),
-            new FloatFilter(new FloatProperty('amount', 'Contract amount', FloatProperty::FORMAT_DOUBLE), Operator::GTE, Operator::LTE),
-            new IntegerFilter(new IntegerProperty('id', 'Contract ID'), Operator::EQ, Operator::IN),
-            new DateFilter(new DateProperty('created_at', 'Creation date'), Operator::GT, Operator::LT),
-            new DateTimeFilter(new DateTimeProperty('updated_at', 'Last update'), Operator::GTE),
-            new BooleanFilter(new BooleanProperty('is_active', 'Active flag', false), Operator::EQ),
+            new EnumFilter(new EnumProperty('status', 'Contract status', ['active', 'inactive']), OperatorEnum::Eq, OperatorEnum::In),
+            new StringFilter(new StringProperty('name', 'Contract name'), OperatorEnum::Contains),
+            new FloatFilter(new FloatProperty('amount', 'Contract amount', FloatFormatEnum::Double), OperatorEnum::Gte, OperatorEnum::Lte),
+            new IntegerFilter(new IntegerProperty('id', 'Contract ID'), OperatorEnum::Eq, OperatorEnum::In),
+            new DateFilter(new DateProperty('created_at', 'Creation date'), OperatorEnum::Gt, OperatorEnum::Lt),
+            new DateTimeFilter(new DateTimeProperty('updated_at', 'Last update'), OperatorEnum::Gte),
+            new BooleanFilter(new BooleanProperty('is_active', 'Active flag', false), OperatorEnum::Eq),
         ]);
 }
 ```
 
 ## Operators
 
-`Operator` holds every operator Apivalk knows. The constant value is also the wire name, so `Operator::GTE` is what a client sends as `amount[gte]=10`.
+`OperatorEnum` holds every operator Apivalk knows. The backing value is also the wire name, so `OperatorEnum::Gte` is what a client sends as `amount[gte]=10`.
 
-| Constant | Wire | Meaning |
+| Case | Wire | Meaning |
 |---|---|---|
-| `Operator::EQ` | `eq` | Equals |
-| `Operator::NEQ` | `neq` | Not equals |
-| `Operator::IN` | `in` | One of a comma-separated list |
-| `Operator::GT` | `gt` | Greater than |
-| `Operator::GTE` | `gte` | Greater than or equal |
-| `Operator::LT` | `lt` | Less than |
-| `Operator::LTE` | `lte` | Less than or equal |
-| `Operator::LIKE` | `like` | Pattern match |
-| `Operator::CONTAINS` | `contains` | Substring match |
-| `Operator::NULL` | `null` | `true` matches null, `false` matches non-null |
+| `OperatorEnum::Eq` | `eq` | Equals |
+| `OperatorEnum::Neq` | `neq` | Not equals |
+| `OperatorEnum::In` | `in` | One of a comma-separated list |
+| `OperatorEnum::Gt` | `gt` | Greater than |
+| `OperatorEnum::Gte` | `gte` | Greater than or equal |
+| `OperatorEnum::Lt` | `lt` | Less than |
+| `OperatorEnum::Lte` | `lte` | Less than or equal |
+| `OperatorEnum::Like` | `like` | Pattern match |
+| `OperatorEnum::Contains` | `contains` | Substring match |
+| `OperatorEnum::Null` | `null` | `true` matches null, `false` matches non-null |
 
 Each filter class supports the subset that makes sense for its type:
 
 | Filter class | Property | Supported operators |
 |---|---|---|
-| `IntegerFilter` | `IntegerProperty` | `EQ`, `NEQ`, `IN`, `GT`, `GTE`, `LT`, `LTE`, `NULL` |
-| `FloatFilter` | `FloatProperty` | `EQ`, `NEQ`, `IN`, `GT`, `GTE`, `LT`, `LTE`, `NULL` |
-| `DateFilter` | `DateProperty` | `EQ`, `NEQ`, `IN`, `GT`, `GTE`, `LT`, `LTE`, `NULL` |
-| `DateTimeFilter` | `DateTimeProperty` | `EQ`, `NEQ`, `IN`, `GT`, `GTE`, `LT`, `LTE`, `NULL` |
-| `StringFilter` | `StringProperty` | `EQ`, `NEQ`, `IN`, `LIKE`, `CONTAINS`, `NULL` |
-| `EnumFilter` | `EnumProperty` | `EQ`, `NEQ`, `IN`, `NULL` |
-| `ByteFilter` | `ByteProperty` | `EQ`, `NEQ`, `IN`, `NULL` |
-| `BinaryFilter` | `BinaryProperty` | `EQ`, `NEQ`, `IN`, `NULL` |
-| `BooleanFilter` | `BooleanProperty` | `EQ`, `NULL` |
+| `IntegerFilter` | `IntegerProperty` | `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Null` |
+| `FloatFilter` | `FloatProperty` | `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Null` |
+| `DateFilter` | `DateProperty` | `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Null` |
+| `DateTimeFilter` | `DateTimeProperty` | `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Null` |
+| `StringFilter` | `StringProperty` | `Eq`, `Neq`, `In`, `Like`, `Contains`, `Null` |
+| `EnumFilter` | `EnumProperty` | `Eq`, `Neq`, `In`, `Null` |
+| `ByteFilter` | `ByteProperty` | `Eq`, `Neq`, `In`, `Null` |
+| `BinaryFilter` | `BinaryProperty` | `Eq`, `Neq`, `In`, `Null` |
+| `BooleanFilter` | `BooleanProperty` | `Eq`, `Null` |
 
-Passing an operator a class does not support throws when the route is built, as does declaring the same field twice or declaring a filter with no operator at all. `availableFilters()` runs during routing and documentation generation, so a bad declaration surfaces on the first request rather than in production.
+Passing an operator a class does not support throws when the route is built, as does declaring the same field twice or declaring a filter with no operator at all. `getRoute()` runs when the route cache is built, and again on every request to the route, so a bad declaration fails at boot or at the latest on the first request to that route, never silently.
 
 Filter field names must not collide with the query parameters the framework reads itself: `order_by`, `offset`, `cursor`, `page` and `limit`. A filter on one of those throws with the reserved list in the message.
 
@@ -100,7 +101,7 @@ A shortcut that resolves to the **first operator declared** for that field:
 GET /contracts?status=active
 ```
 
-With `new EnumFilter($property, Operator::EQ, Operator::IN)` that is `status[eq]=active`. Reorder the declaration and you change what flat notation means, so declare the operator you want as the default first.
+With `new EnumFilter($property, OperatorEnum::Eq, OperatorEnum::In)` that is `status[eq]=active`. Reorder the declaration and you change what flat notation means, so declare the operator you want as the default first.
 
 Both notations produce the same `FilterBag`. Sending both for one field is a client-side contradiction that PHP resolves before Apivalk sees it, last one wins.
 
@@ -112,8 +113,9 @@ Both notations produce the same `FilterBag`. Sending both for one field is a cli
 - a value fails the property's own validation (wrong type, outside `minimum`, not in the enum, …)
 - two conditions can never match at once, for example `amount[gte]=100&amount[lte]=10`, `eq` equal to `neq`, or `eq` outside a declared range
 - an `IN` list is empty
+- a `NULL` value is not a boolean
 
-A query parameter you never declared as a filter is ignored, not rejected.
+Filters are optional query parameters: a filter the client did not send is never an error, even when its property is required for bodies. A query parameter you never declared as a filter is ignored, not rejected.
 
 ## Usage in Controller
 
@@ -124,12 +126,12 @@ public function __invoke(ContractListRequest $request): AbstractApivalkResponse
 {
     $filters = $request->filtering();
 
-    $from = $filters->created_at->greaterThan;      // ?\DateTime
+    $from = $filters->created_at->greaterThan;      // ?\DateTimeImmutable
     $min = $filters->amount->greaterThanOrEqual;    // ?float
     $statuses = $filters->status->in;               // string[]
     $missingEnd = $filters->end_date->isNull;       // ?bool
 
-    if ($filters->is_active->has(Operator::EQ)) {
+    if ($filters->is_active->has(OperatorEnum::Eq)) {
         $active = $filters->is_active->equal;       // ?bool
     }
 
@@ -139,21 +141,21 @@ public function __invoke(ContractListRequest $request): AbstractApivalkResponse
 
 | Operator | Property |
 |---|---|
-| `Operator::EQ` | `equal` |
-| `Operator::NEQ` | `notEqual` |
-| `Operator::IN` | `in` |
-| `Operator::GT` | `greaterThan` |
-| `Operator::GTE` | `greaterThanOrEqual` |
-| `Operator::LT` | `lessThan` |
-| `Operator::LTE` | `lessThanOrEqual` |
-| `Operator::LIKE` | `like` |
-| `Operator::CONTAINS` | `contains` |
-| `Operator::NULL` | `isNull` |
+| `OperatorEnum::Eq` | `equal` |
+| `OperatorEnum::Neq` | `notEqual` |
+| `OperatorEnum::In` | `in` |
+| `OperatorEnum::Gt` | `greaterThan` |
+| `OperatorEnum::Gte` | `greaterThanOrEqual` |
+| `OperatorEnum::Lt` | `lessThan` |
+| `OperatorEnum::Lte` | `lessThanOrEqual` |
+| `OperatorEnum::Like` | `like` |
+| `OperatorEnum::Contains` | `contains` |
+| `OperatorEnum::Null` | `isNull` |
 
 Beyond those properties a filter exposes three things, and nothing else your code should touch:
 
-- **`has(Operator::X)`** answers whether the client supplied that operator. Use it for boolean and numeric filters, where `false` and `0` are legitimate values that `!== null` reads awkwardly for.
-- **`raw(Operator::X)`** returns the literal string the client sent, before casting. Useful for audit logs and error messages that quote the input.
+- **`has(OperatorEnum::X)`** answers whether the client supplied that operator. Use it for boolean and numeric filters, where `false` and `0` are legitimate values that `!== null` reads awkwardly for.
+- **`raw(OperatorEnum::X)`** returns the literal string the client sent, before casting. Useful for audit logs and error messages that quote the input.
 - **`conditions()`** returns every supplied condition as `operator => cast value`, for generic fan-out to a query builder.
 
 The remaining methods on `FilterInterface` are marked `@internal`: they exist for the population strategy, the validation middleware and the documentation generators.
@@ -172,7 +174,7 @@ QUERY /contracts
 {"amount": {"gte": 10, "lte": 100}, "status": {"in": ["active", "inactive"]}}
 ```
 
-Same declaration, same `FilterBag`, same validation, and `IN` takes a real JSON array here rather than a comma-separated string, in the flat form (`{"status": ["active", "inactive"]}`) as well as the nested one. Sending body filters and query-string filters on one request is a `422`.
+Same declaration, same `FilterBag`, same validation, and `IN` takes a real JSON array here rather than a comma-separated string, in the flat form (`{"status": ["active", "inactive"]}`) as well as the nested one. Sending the same field in the body and in the query string is a `422` (`filter_sent_twice`). Any other filter in the query string of a `QUERY` request is ignored, only the body counts.
 
 It is opt-in per route: a gateway that does not know the method drops the request before it reaches your application, and generating it everywhere would make SDK generators emit two calls for the same read.
 
@@ -239,7 +241,7 @@ A single bracket level with primitive properties is the case OpenAPI actually de
 
 With `->enableQuery()` the path also gets a `query` operation whose `requestBody` mirrors those schemas, one property per field: an object of operators for a multi-operator field, the operator's schema directly for a single-operator one. That requires OpenAPI 3.2, which is what Apivalk emits.
 
-Pass `flatFilters: true` to `OpenAPIGenerator` to flatten multi-operator fields as well, matching flat notation. Those parameters resolve to the field's first declared operator and carry no operator hint in the description. See [OpenAPI Generator → Filter Documentation Style](/documentation/openapi-generator).
+Pass `flatFilters: true` to `OpenAPIGenerator` to flatten multi-operator fields as well, matching flat notation. Those parameters resolve to the field's first declared operator and carry no operator hint in the description. See [OpenAPI Generator → Filter Documentation Style](/documentation/openapi-generator#filter-documentation-style).
 
 ## IDE Support
 
@@ -248,10 +250,10 @@ Pass `flatFilters: true` to `OpenAPIGenerator` to flatten multi-operator fields 
 ```php
 /**
  * @generated Auto generated by apivalk
- * @property-read \DateTime|null $greaterThan Creation date, strictly greater
- * @property-read \DateTime|null $lessThan Creation date, strictly lower
- * @method bool has(string $operator)
- * @method string|null raw(string $operator)
+ * @property-read \DateTimeImmutable|null $greaterThan Creation date, strictly greater
+ * @property-read \DateTimeImmutable|null $lessThan Creation date, strictly lower
+ * @method bool has(\apivalk\apivalk\Router\Route\Filter\OperatorEnum $operator)
+ * @method string|null raw(\apivalk\apivalk\Router\Route\Filter\OperatorEnum $operator)
  */
 interface ContractListRequestFilterCreatedAtShape {}
 ```
@@ -278,4 +280,4 @@ A union would resolve `$filters->created_at` through `FilterBag::__get()` as wel
 public function __invoke(ContractListRequest $request): AbstractApivalkResponse
 ```
 
-See [Typing `$request`](/http/controller) for why that is possible despite PHP's rules on parameter types.
+See [Typing `$request`](/http/controller#typing-request) for why that is possible despite PHP's rules on parameter types.

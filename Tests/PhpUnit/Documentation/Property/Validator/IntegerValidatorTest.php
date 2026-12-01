@@ -9,7 +9,7 @@ use apivalk\apivalk\Documentation\Property\Validator\IntegerValidator;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Http\Request\Parameter\Parameter;
 
-class IntegerValidatorTest extends TestCase
+final class IntegerValidatorTest extends TestCase
 {
     public function testIntegerValidator(): void
     {

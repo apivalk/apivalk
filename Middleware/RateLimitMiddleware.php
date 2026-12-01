@@ -4,46 +4,44 @@ declare(strict_types=1);
 
 namespace apivalk\apivalk\Middleware;
 
+use apivalk\apivalk\Http\ApivalkContext;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use apivalk\apivalk\Cache\CacheInterface;
-use apivalk\apivalk\Http\Controller\AbstractApivalkController;
-use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
-use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\TooManyRequestsApivalkResponse;
 use apivalk\apivalk\Router\RateLimit\RateLimitContext;
 use apivalk\apivalk\Router\RateLimit\RateLimiter;
 use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 
-class RateLimitMiddleware implements MiddlewareInterface
+final readonly class RateLimitMiddleware implements MiddlewareInterface
 {
-    private CacheInterface $cache;
-
-    public function __construct(CacheInterface $cache)
+    public function __construct(private CacheInterface $cache)
     {
-        $this->cache = $cache;
     }
 
-    public function process(
-        ApivalkRequestInterface $request,
-        AbstractApivalkController $controller,
-        callable $next
-    ): AbstractApivalkResponse {
-        $route = $controller::getRoute();
+    #[\Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $context = ApivalkContext::fromRequest($request);
+        $route = $context->getRoute();
         $rateLimit = $route->getRateLimit();
 
         if (!$rateLimit instanceof RateLimitInterface) {
-            return $next($request);
+            return $handler->handle($request);
         }
 
-        $context = RateLimitContext::byRequest($route, $request);
+        $rateLimitContext = RateLimitContext::byRequest($route, $context->getRequest());
         $rateLimiter = new RateLimiter($this->cache);
 
-        $rateLimitResult = $rateLimiter->allow($rateLimit, $context);
-        $request->setRateLimitResult($rateLimitResult);
+        $rateLimitResult = $rateLimiter->allow($rateLimit, $rateLimitContext);
+        $context->getRequest()->setRateLimitResult($rateLimitResult);
 
-        if ($rateLimitResult->getRemaining() <= 0) {
-            return new TooManyRequestsApivalkResponse();
+        if ($rateLimitResult->isExceeded()) {
+            return $context->respond(new TooManyRequestsApivalkResponse());
         }
 
-        return $next($request);
+        return $handler->handle($request);
     }
 }

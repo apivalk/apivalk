@@ -16,12 +16,12 @@ abstract class AbstractResponseTest extends TestCase
 
     public function testExtendsAbstractApivalkResponse(): void
     {
-        $this->assertTrue(is_subclass_of(\get_class($this->getResponse()), AbstractApivalkResponse::class));
+        $this->assertTrue(is_subclass_of($this->getResponse()::class, AbstractApivalkResponse::class));
     }
 
     public function testHasRequiredMethods(): void
     {
-        $responseClass = \get_class($this->getResponse());
+        $responseClass = $this->getResponse()::class;
 
         $this->assertTrue(method_exists($responseClass, 'getDocumentation'));
         $this->assertTrue(method_exists($responseClass, 'getStatusCode'));
@@ -31,7 +31,7 @@ abstract class AbstractResponseTest extends TestCase
     public function testDocumentationReturnsCorrectInstance(): void
     {
         /** @var ApivalkResponseDocumentation $documentation */
-        $documentation = call_user_func([\get_class($this->getResponse()), 'getDocumentation']);
+        $documentation = call_user_func([$this->getResponse()::class, 'getDocumentation']);
 
         $this->assertInstanceOf(ApivalkResponseDocumentation::class, $documentation);
     }

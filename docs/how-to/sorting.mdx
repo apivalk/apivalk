@@ -34,7 +34,7 @@ GET /api/v1/animals?order_by=-created_at         # created_at DESC
 GET /api/v1/animals?order_by=name,-created_at    # name ASC, created_at DESC
 ```
 
-`RequestValidationMiddleware` rejects anything not declared — `?order_by=hacked_field` → `422`. Routes without `sorting([...])` skip this check entirely (nothing to validate against).
+`RequestValidationMiddleware` rejects anything not declared: `?order_by=hacked_field` → `422`. On a route without `sorting([...])` every field is undeclared, so any `order_by` gets the same `422`.
 
 ## 3. Read the resolved sorts
 
@@ -97,8 +97,9 @@ public function availableSortings(): array
 One query parameter — `order_by` — is added to the operation with:
 
 - `type: string`
-- Description listing supported fields and the `+` / `-` syntax.
-- Example matching your declared defaults.
+- A description of the `+` / `-` syntax and the route's default order, e.g. `Default: +name,-created_at.` The `+` is optional, so an unencoded `+` that arrives as a space works too.
+- A `pattern` that accepts only the declared fields, with or without a prefix.
+- An example built from the declared fields: `+` on the first, `-` on the rest, regardless of their default direction.
 
 ## Reference
 

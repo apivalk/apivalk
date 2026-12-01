@@ -18,6 +18,7 @@ class FileProperty extends AbstractProperty
     /** @var string[] */
     private array $allowedMediaTypes = [];
 
+    #[\Override]
     public function getType(): string
     {
         return 'string';
@@ -28,6 +29,7 @@ class FileProperty extends AbstractProperty
         return 'binary';
     }
 
+    #[\Override]
     public function getPhpType(): string
     {
         return 'string';
@@ -64,6 +66,7 @@ class FileProperty extends AbstractProperty
     }
 
     /** @return array<string, string|int|null> */
+    #[\Override]
     public function getDocumentationArray(): array
     {
         $array = [

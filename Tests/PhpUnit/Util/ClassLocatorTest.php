@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Util;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Util\ClassLocator;
 
-class ClassLocatorTest extends TestCase
+final class ClassLocatorTest extends TestCase
 {
     private string $tempDir;
 

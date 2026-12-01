@@ -24,7 +24,7 @@ public static function getRoute(): Route
 }
 ```
 
-By default, an `Sort` object just defines that a field is "sortable".
+`new Sort('id')` is the same as `Sort::asc('id')`: the field is sortable, and ascending is its default direction. Use `Sort::desc('created_at')` for a descending default. Every declared sort is also part of the default order the bag holds when the client sends no `order_by`.
 
 ---
 
@@ -86,7 +86,7 @@ Apivalk supports sorting using the `order_by` query parameter. Clients can speci
 
 ## Validation
 
-`RequestValidationMiddleware` rejects any sort field that isn't declared in the route's `sorting([...])` list. A request like `GET /pets?order_by=hacked_field` returns `422 Unprocessable Entity` with a validation error on the `order_by` parameter. Routes without any declared sortings skip this check entirely.
+`RequestValidationMiddleware` rejects any sort field that isn't declared in the route's `sorting([...])` list. A request like `GET /pets?order_by=hacked_field` returns `422 Unprocessable Entity` with the key `sort_field_is_not_allowed` on the parameter `order_by[hacked_field]`. A route without any declared sortings allows no sort field, so every `order_by` field sent to it is answered the same way. The magic getter returns `null` for a field that is not in the bag.
 
 ---
 
@@ -94,4 +94,5 @@ Apivalk supports sorting using the `order_by` query parameter. Clients can speci
 
 When you configure sortings on a route, Apivalk automatically generates the corresponding OpenAPI documentation:
 - An `order_by` query parameter of type `string`.
-- The documentation describes the supported fields and the usage of `+`/`-` prefixes.
+- The description explains the `+`/`-` prefixes and states the route's default order.
+- A `pattern` lists the supported fields.

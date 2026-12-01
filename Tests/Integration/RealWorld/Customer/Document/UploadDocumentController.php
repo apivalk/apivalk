@@ -19,7 +19,7 @@ class UploadDocumentController extends AbstractApivalkController
         return Route::post('/v1/api/customers/{customer_id}/documents')
             ->description('Stores a document for a customer')
             ->pathProperty(
-                (new IntegerProperty('customer_id', 'Customer integer ID'))->setMinimumValue(1)
+                new IntegerProperty('customer_id', 'Customer integer ID')->setMinimumValue(1)
             )
             ->routeAuthorization(
                 new RouteAuthorization('bearer-dev', ['api:customers'], ['api:customers:create'])

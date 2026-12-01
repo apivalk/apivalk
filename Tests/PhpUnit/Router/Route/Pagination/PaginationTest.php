@@ -6,33 +6,34 @@ namespace apivalk\apivalk\Tests\PhpUnit\Router\Route\Pagination;
 
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
+use apivalk\apivalk\Router\Route\Pagination\PaginationTypeEnum;
 
-class PaginationTest extends TestCase
+final class PaginationTest extends TestCase
 {
     public function testCursor(): void
     {
         $pagination = Pagination::cursor();
-        $this->assertEquals(Pagination::TYPE_CURSOR, $pagination->getType());
+        $this->assertSame(PaginationTypeEnum::Cursor, $pagination->getType());
     }
 
     public function testOffset(): void
     {
         $pagination = Pagination::offset();
-        $this->assertEquals(Pagination::TYPE_OFFSET, $pagination->getType());
+        $this->assertSame(PaginationTypeEnum::Offset, $pagination->getType());
     }
 
     public function testPage(): void
     {
         $pagination = Pagination::page();
-        $this->assertEquals(Pagination::TYPE_PAGE, $pagination->getType());
+        $this->assertSame(PaginationTypeEnum::Page, $pagination->getType());
     }
 
     public function testMaxLimit(): void
     {
         $pagination = Pagination::page();
-        $this->assertEquals(100, $pagination->getMaxLimit());
+        $this->assertSame(100, $pagination->getMaxLimit());
         
         $pagination->setMaxLimit(500);
-        $this->assertEquals(500, $pagination->getMaxLimit());
+        $this->assertSame(500, $pagination->getMaxLimit());
     }
 }

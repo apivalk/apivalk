@@ -1,6 +1,6 @@
 ---
 title: "Model complex objects with PropertyCollection"
-description: "When a request body or response carries nested objects or arrays of objects, compose them with AbstractPropertyCollection + AbstractObjectProperty + ArrayProperty. This keeps the OpenAPI schema and runtime validation in sync."
+description: "When a request body or response carries nested objects or arrays of objects, compose them with AbstractPropertyCollection + AbstractObjectProperty + ArrayProperty. The nested shapes are declared once and drive the OpenAPI schema."
 ---
 
 <Note>
@@ -9,7 +9,7 @@ For a one-dimensional list of **scalars** (e.g. `"ids": [23, 41, 22]`) you don't
 
 Flat properties (`StringProperty`, `IntegerProperty`, `EnumProperty`, ...) cover most fields. When a payload carries structured data — a nested object or a list of objects — you compose it with three classes:
 
-- **`AbstractPropertyCollection`** — an iterable container of properties, mode-aware so you can vary fields between `CREATE`, `UPDATE`, `VIEW`, `LIST`, `DELETE`.
+- **`AbstractPropertyCollection`**: an iterable container of properties, mode-aware so you can vary fields between the `ResourceModeEnum` cases `Create`, `Update`, `View`, `List`, `Delete`.
 - **`AbstractObjectProperty`** — a property whose value is an object; it returns a collection.
 - **`ArrayProperty`** — a property whose value is an array of objects; it wraps an `AbstractObjectProperty`.
 
@@ -38,7 +38,7 @@ Two nested shapes: a single `customer` object (with a nested `shipping_address`)
 
 ## 1. Leaf collection: `AddressPropertyCollection`
 
-Start with the innermost shape. A collection takes a mode constant in its constructor — you only need to branch when a field is present in some modes but not others.
+Start with the innermost shape. A collection takes a `ResourceModeEnum` case in its constructor. You only need to branch when a field is present in some modes but not others.
 
 ```php
 <?php
@@ -50,13 +50,14 @@ namespace App\Http\Schema\Order;
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
 use apivalk\apivalk\Documentation\Property\EnumProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 
 class AddressPropertyCollection extends AbstractPropertyCollection
 {
-    public function __construct(string $mode)
+    public function __construct(ResourceModeEnum $mode)
     {
         $this->addProperty(new StringProperty('line1', 'Street address line 1'));
-        $this->addProperty((new StringProperty('line2', 'Optional second line'))->setIsRequired(false));
+        $this->addProperty(new StringProperty('line2', 'Optional second line')->setIsRequired(false));
         $this->addProperty(new StringProperty('city', 'City'));
         $this->addProperty(new EnumProperty('country', 'ISO-3166 alpha-2 code', ['DE', 'AT', 'CH', 'FR', 'NL']));
     }
@@ -76,17 +77,13 @@ namespace App\Http\Schema\Order;
 
 use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 
 class AddressObjectProperty extends AbstractObjectProperty
 {
-    /** @var string */
-    private $mode;
-
-    public function __construct(string $propertyName, string $description, string $mode)
+    public function __construct(string $propertyName, string $description, private readonly ResourceModeEnum $mode)
     {
         parent::__construct($propertyName, $description);
-
-        $this->mode = $mode;
     }
 
     public function getPropertyCollection(): AbstractPropertyCollection
@@ -115,10 +112,11 @@ namespace App\Http\Schema\Order;
 
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
 use apivalk\apivalk\Documentation\Property\StringProperty;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 
 class CustomerPropertyCollection extends AbstractPropertyCollection
 {
-    public function __construct(string $mode)
+    public function __construct(ResourceModeEnum $mode)
     {
         $this->addProperty(new StringProperty('email', 'Customer email'));
         $this->addProperty(new AddressObjectProperty('shipping_address', 'Where to ship', $mode));
@@ -131,13 +129,9 @@ And the wrapper:
 ```php
 class CustomerObjectProperty extends AbstractObjectProperty
 {
-    /** @var string */
-    private $mode;
-
-    public function __construct(string $propertyName, string $description, string $mode)
+    public function __construct(string $propertyName, string $description, private readonly ResourceModeEnum $mode)
     {
         parent::__construct($propertyName, $description);
-        $this->mode = $mode;
     }
 
     public function getPropertyCollection(): AbstractPropertyCollection
@@ -159,11 +153,11 @@ For `"items": [...]` you wrap an `AbstractObjectProperty` in an `ArrayProperty`.
 ```php
 class OrderItemPropertyCollection extends AbstractPropertyCollection
 {
-    public function __construct(string $mode)
+    public function __construct(ResourceModeEnum $mode)
     {
         $this->addProperty(new StringProperty('sku', 'Stock keeping unit'));
         $this->addProperty(
-            (new IntegerProperty('quantity', 'Units to buy', IntegerProperty::FORMAT_INT32))
+            new IntegerProperty('quantity', 'Units to buy', IntegerFormatEnum::Int32)
                 ->setExample('1')
         );
     }
@@ -171,13 +165,9 @@ class OrderItemPropertyCollection extends AbstractPropertyCollection
 
 class OrderItemObjectProperty extends AbstractObjectProperty
 {
-    /** @var string */
-    private $mode;
-
-    public function __construct(string $propertyName, string $description, string $mode)
+    public function __construct(string $propertyName, string $description, private readonly ResourceModeEnum $mode)
     {
         parent::__construct($propertyName, $description);
-        $this->mode = $mode;
     }
 
     public function getPropertyCollection(): AbstractPropertyCollection
@@ -207,6 +197,7 @@ use apivalk\apivalk\Documentation\Property\ArrayProperty;
 use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
 use App\Http\Schema\Order\CustomerObjectProperty;
 use App\Http\Schema\Order\OrderItemObjectProperty;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 
 class CreateOrderRequest extends AbstractApivalkRequest
 {
@@ -215,14 +206,14 @@ class CreateOrderRequest extends AbstractApivalkRequest
         $doc = new ApivalkRequestDocumentation();
 
         $doc->addBodyProperty(
-            new CustomerObjectProperty('customer', 'The purchaser', AbstractPropertyCollection::MODE_CREATE)
+            new CustomerObjectProperty('customer', 'The purchaser', ResourceModeEnum::Create)
         );
 
         $doc->addBodyProperty(
             new ArrayProperty(
                 'items',
                 'Line items to purchase',
-                new OrderItemObjectProperty('item', 'A single line item', AbstractPropertyCollection::MODE_CREATE)
+                new OrderItemObjectProperty('item', 'A single line item', ResourceModeEnum::Create)
             )
         );
 
@@ -236,7 +227,7 @@ class CreateOrderRequest extends AbstractApivalkRequest
 The `ParameterBag` magic getter returns the raw typed value. For nested objects and arrays of objects, it returns an array:
 
 ```php
-public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
+public function __invoke(CreateOrderRequest $request): AbstractApivalkResponse
 {
     $customer = $request->body()->customer;               // array{email, shipping_address: array{...}}
     $items    = $request->body()->items;                  // list<array{sku, quantity}>
@@ -248,7 +239,7 @@ public function __invoke(ApivalkRequestInterface $request): AbstractApivalkRespo
 }
 ```
 
-`RequestValidationMiddleware` already validated every level before you got here — `line1` is a non-empty string, `country` is one of the enum values, `quantity` is an integer. If anything was wrong the client got a `422` with a field path like `items.0.quantity`.
+Runtime validation of nested data is shallow. `RequestValidationMiddleware` checks that `items` is an array, but it does not run the validators of the properties inside a collection, so `country` or `quantity` inside an item reach your controller unchecked. The collections drive the OpenAPI schema; check nested fields in your own code.
 
 ## Mode-specific fields
 
@@ -257,10 +248,10 @@ Branch on the `$mode` you pass down from the top:
 ```php
 class CustomerPropertyCollection extends AbstractPropertyCollection
 {
-    public function __construct(string $mode)
+    public function __construct(ResourceModeEnum $mode)
     {
         // Show the customer_uuid in responses but not in create bodies
-        if (\in_array($mode, [self::MODE_VIEW, self::MODE_LIST], true)) {
+        if (\in_array($mode, [ResourceModeEnum::View, ResourceModeEnum::List], true)) {
             $this->addProperty(new StringProperty('customer_uuid', 'Internal identifier'));
         }
 
@@ -270,7 +261,7 @@ class CustomerPropertyCollection extends AbstractPropertyCollection
 }
 ```
 
-Pass `AbstractPropertyCollection::MODE_VIEW` when composing the response, `MODE_CREATE` when composing the request — same collection class, correct schema in each place.
+Pass `ResourceModeEnum::View` when composing the response, `ResourceModeEnum::Create` when composing the request — same collection class, correct schema in each place.
 
 ## Tips
 

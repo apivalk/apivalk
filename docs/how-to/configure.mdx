@@ -1,6 +1,6 @@
 ---
 title: "Configure Apivalk"
-description: "Bootstrap Apivalk end-to-end: router, middlewares, renderer, container, logger, and localization. The final section covers how to extend the configuration as your app grows."
+description: "Bootstrap Apivalk end-to-end: router, middlewares, exception handler, container, logger, and localization. The final section covers how to extend the configuration as your app grows."
 ---
 
 ## The pieces
@@ -14,13 +14,14 @@ use apivalk\apivalk\ApivalkConfiguration;
 
 new ApivalkConfiguration(
     $router,                     // AbstractRouter (required)
-    $renderer,                   // ?RendererInterface — defaults to JsonRenderer
-    $exceptionHandler,           // ?callable — defaults to none
+    $exceptionHandler,           // ?callable(\Throwable, ServerRequestInterface): AbstractApivalkResponse, defaults to ApivalkExceptionHandler::handle(...)
     $container,                  // ?Psr\Container\ContainerInterface
     $logger,                     // ?Psr\Log\LoggerInterface — defaults to NullLogger
     $localizationConfiguration   // ?LocalizationConfiguration — defaults to English
 );
 ```
+
+The PSR-17 factories (`setResponseFactory()`, `setStreamFactory()`, nyholm/psr7 by default), the trusted proxies (`setTrustedProxies()`), the controller factory (`setControllerFactory()`) and both middleware stacks are set on the configuration after construction. Set the factories, the proxies and the controller factory before `new Apivalk($configuration)`, it reads them once, see [Configuration](/configuration).
 
 ## Minimal bootstrap
 
@@ -48,21 +49,16 @@ $routerCache  = new FilesystemCache(__DIR__ . '/var/cache/apivalk');
 $router       = new Router($classLocator, $routerCache);
 
 // 2. Build the configuration
-$configuration = new ApivalkConfiguration(
-    $router,
-    null,                                         // default JsonRenderer
-    [ApivalkExceptionHandler::class, 'handle']   // default exception handler
-);
+$configuration = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...));
 
 // 3. Register middlewares — order matters (see below)
 $configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 
-// 4. Run
-$apivalk = new Apivalk($configuration);
-$response = $apivalk->run();
-
-$apivalk->getRenderer()->render($response);
+// 4. Run: reads the request from PHP's globals and sends the response
+new Apivalk($configuration)->run();
 ```
+
+Running inside a PSR-15 host or a runtime that hands you a PSR-7 request? Call `$apivalk->handle($serverRequest)` instead of `run()` and emit the returned response yourself.
 
 That's a complete, public-only API. Hitting a configured `GET /health` route goes through `Validate → Controller` and returns JSON.
 
@@ -95,17 +91,16 @@ If you pass a container, Apivalk uses it to build controllers — so constructor
 ```php
 $configuration = new ApivalkConfiguration(
     $router,
-    null,
-    [ApivalkExceptionHandler::class, 'handle'],
+    ApivalkExceptionHandler::handle(...),
     $container    // any PSR-11 container (PHP-DI, Symfony DI, Laravel, ...)
 );
 ```
 
-Without a container the controller factory falls back to `new $controllerClass()`, so constructor-less controllers still work.
+Without a container, or when the container has no entry for a controller class (`has()` returns `false`), the controller factory falls back to `new $controllerClass()`, so constructor-less controllers still work. A controller factory passed to the `Router` constructor takes precedence over the container: then that factory builds every controller.
 
 ## Adding a logger
 
-Apivalk accepts any PSR-3 logger and exposes it via `$apivalk->getLogger()`:
+Apivalk accepts any PSR-3 logger and exposes it via `$apivalk->getLogger()`. `handle()` logs every unhandled throwable to it at `error` level before the exception handler builds the response:
 
 ```php
 use Monolog\Logger;
@@ -116,7 +111,6 @@ $logger->pushHandler(new StreamHandler(__DIR__ . '/var/log/app.log'));
 
 $configuration = new ApivalkConfiguration(
     $router,
-    null,
     null,
     $container,
     $logger
@@ -139,7 +133,6 @@ $localization->addSupportedLocale(Locale::deDe());
 $configuration = new ApivalkConfiguration(
     $router,
     null,
-    null,
     $container,
     $logger,
     $localization
@@ -148,9 +141,9 @@ $configuration = new ApivalkConfiguration(
 
 If you pass nothing, Apivalk defaults to `Locale::en()`.
 
-## Middleware order (LIFO onion)
+## Middleware order (onion)
 
-`MiddlewareStack::handle()` reverses the list, so the **last** middleware you `add()` is the **innermost** layer (closest to the controller). That means:
+`MiddlewareStack` runs the middlewares in the order you `add()` them, so the **first** is the outermost layer and the **last** is the **innermost** (closest to the controller). That means:
 
 - `RequestValidationMiddleware` runs as close to the controller as possible → add it last.
 - `AuthenticationMiddleware` must run before `SecurityMiddleware` (authentication before authorization) → add Authentication first, Security second.
@@ -162,7 +155,7 @@ The recommended order is:
 $stack = $configuration->getMiddlewareStack();
 $stack->add(new AuthenticationMiddleware($authenticator));
 $stack->add(new SecurityMiddleware($configuration->getSecuritySchemes()));
-$stack->add(new RateLimitMiddleware($rateLimiter));
+$stack->add(new RateLimitMiddleware($cache));
 $stack->add(new RequestValidationMiddleware());
 ```
 
@@ -186,8 +179,7 @@ final class ApivalkBootstrap
 
         $configuration = new ApivalkConfiguration(
             $router,
-            null,
-            [ApivalkExceptionHandler::class, 'handle'],
+            ApivalkExceptionHandler::handle(...),
             $container,
             self::buildLogger($rootDir),
             self::buildLocalization()
@@ -205,9 +197,7 @@ final class ApivalkBootstrap
 Your `public/index.php` then shrinks to:
 
 ```php
-$apivalk = App\Bootstrap\ApivalkBootstrap::create(__DIR__ . '/..');
-$response = $apivalk->run();
-$apivalk->getRenderer()->render($response);
+App\Bootstrap\ApivalkBootstrap::create(__DIR__ . '/..')->run();
 ```
 
 Tests, CLI tools, and the [OpenAPI generator script](/how-to/generate-openapi) can reuse the same factory so routing/middleware definitions never drift.
@@ -235,20 +225,45 @@ foreach ([
 }
 ```
 
+A container-built `SecurityMiddleware` needs the configuration's collection, `$configuration->getSecuritySchemes()`, not a new `SecuritySchemeCollection`, otherwise every protected route fails with an unknown scheme.
+
 This is also how you add your own middlewares — see [Write a custom middleware](/how-to/custom-middleware).
 
-### 3. Swap the renderer or exception handler per environment
+### 3. Swap the exception handler per environment, change output with middleware
 
-`JsonRenderer` and `ApivalkExceptionHandler::handle` are defaults, not requirements. Both are constructor arguments:
+`ApivalkExceptionHandler::handle` is a default, not a requirement. The handler is any `callable(\Throwable, ServerRequestInterface): AbstractApivalkResponse`, the request argument is optional:
 
 ```php
-$renderer  = $isDebug ? new DebugJsonRenderer() : new JsonRenderer();
-$exHandler = $isDebug ? [DebugExceptionHandler::class, 'handle'] : [ApivalkExceptionHandler::class, 'handle'];
+use apivalk\apivalk\Http\Response\InternalServerErrorApivalkResponse;
 
-$configuration = new ApivalkConfiguration($router, $renderer, $exHandler, $container, $logger, $localization);
+$exHandler = $isDebug
+    ? static fn(\Throwable $e) => new InternalServerErrorApivalkResponse()->setErrorMessage($e->getMessage())
+    : ApivalkExceptionHandler::handle(...);
+
+$configuration = new ApivalkConfiguration($router, $exHandler, $container, $logger, $localization);
 ```
 
-Ship your own `RendererInterface` implementation when you need non-JSON output or custom envelopes; ship your own exception handler when you need to integrate with Sentry / Datadog / Bugsnag.
+The throwable is logged before the handler runs, so error tracking belongs in the PSR-3 logger, not in the handler.
+
+There is no renderer to swap. Every typed response goes through the `Responder` into a PSR-7 response, so change output with a PSR-15 middleware that rewrites the `ResponseInterface`, or with your own `AbstractApivalkResponse` subclass (`toArray()`, `getHeaders()`):
+
+```php
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+final class ApiVersionHeaderMiddleware implements MiddlewareInterface
+{
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        return $handler->handle($request)->withHeader('X-Api-Version', '2');
+    }
+}
+
+// The global stack also sees the 404, 405 and 500 responses.
+$configuration->getGlobalMiddlewareStack()->add(new ApiVersionHeaderMiddleware());
+```
 
 ### 4. Keep framework bridges thin
 

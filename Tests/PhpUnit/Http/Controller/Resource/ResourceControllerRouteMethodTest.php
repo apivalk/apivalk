@@ -25,37 +25,35 @@ use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\DeleteAnimalController;
 use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\ListAnimalsController;
 use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\UpdateAnimalController;
 use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\ViewAnimalController;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class ResourceControllerRouteMethodTest extends TestCase
+final class ResourceControllerRouteMethodTest extends TestCase
 {
     /**
-     * @return array<string, array{class-string<AbstractResourceController<AnimalResource>>, string}>
+     * @return \Iterator<string, array{class-string<\apivalk\apivalk\Http\Controller\Resource\AbstractResourceController<\apivalk\apivalk\Tests\PhpUnit\Resource\Stub\AnimalResource>>, string}>
      */
-    public function stubControllerProvider(): array
+    public static function stubControllerProvider(): \Iterator
     {
-        return [
-            'create' => [CreateAnimalController::class, 'POST'],
-            'view' => [ViewAnimalController::class, 'GET'],
-            'update' => [UpdateAnimalController::class, 'PATCH'],
-            'delete' => [DeleteAnimalController::class, 'DELETE'],
-            'list' => [ListAnimalsController::class, 'GET'],
-        ];
+        yield 'create' => [CreateAnimalController::class, 'POST'];
+        yield 'view' => [ViewAnimalController::class, 'GET'];
+        yield 'update' => [UpdateAnimalController::class, 'PATCH'];
+        yield 'delete' => [DeleteAnimalController::class, 'DELETE'];
+        yield 'list' => [ListAnimalsController::class, 'GET'];
     }
 
     /**
-     * @dataProvider stubControllerProvider
-     *
      * @param class-string<AbstractResourceController<AnimalResource>> $controllerClass
      */
+    #[DataProvider('stubControllerProvider')]
     public function testMatchingRouteMethodIsAccepted(string $controllerClass, string $expectedMethod): void
     {
-        $this->assertEquals($expectedMethod, $controllerClass::getRoute()->getMethod()->getName());
+        $this->assertEquals($expectedMethod, $controllerClass::getRoute()->getMethod()->value);
     }
 
     public function testCreateAcceptsPutForFullReplace(): void
     {
-        $controllerClass = get_class(new class extends AbstractCreateResourceController {
+        $controllerClass = (new class extends AbstractCreateResourceController {
             protected static function buildRoute(): Route
             {
                 return Route::put('/api/v1/animals/{animal_uuid}');
@@ -66,18 +64,18 @@ class ResourceControllerRouteMethodTest extends TestCase
                 return AnimalResource::class;
             }
 
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
+            public function __invoke(ApivalkRequestInterface $request): ResourceCreatedResponse
             {
                 return new ResourceCreatedResponse($this->getResource($request));
             }
-        });
+        })::class;
 
-        $this->assertEquals('PUT', $controllerClass::getRoute()->getMethod()->getName());
+        $this->assertEquals('PUT', $controllerClass::getRoute()->getMethod()->value);
     }
 
     public function testCreateRejectsPatch(): void
     {
-        $controllerClass = get_class(new class extends AbstractCreateResourceController {
+        $controllerClass = (new class extends AbstractCreateResourceController {
             protected static function buildRoute(): Route
             {
                 return Route::patch('/api/v1/animals');
@@ -88,11 +86,11 @@ class ResourceControllerRouteMethodTest extends TestCase
                 return AnimalResource::class;
             }
 
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
+            public function __invoke(ApivalkRequestInterface $request): ResourceCreatedResponse
             {
                 return new ResourceCreatedResponse($this->getResource($request));
             }
-        });
+        })::class;
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches(
@@ -104,7 +102,7 @@ class ResourceControllerRouteMethodTest extends TestCase
 
     public function testUpdateRejectsPut(): void
     {
-        $controllerClass = get_class(new class extends AbstractUpdateResourceController {
+        $controllerClass = (new class extends AbstractUpdateResourceController {
             protected static function buildRoute(): Route
             {
                 return Route::put('/api/v1/animals/{animal_uuid}');
@@ -115,11 +113,11 @@ class ResourceControllerRouteMethodTest extends TestCase
                 return AnimalResource::class;
             }
 
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
+            public function __invoke(ApivalkRequestInterface $request): ResourceUpdatedResponse
             {
                 return new ResourceUpdatedResponse($this->getResource($request));
             }
-        });
+        })::class;
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches(
@@ -131,7 +129,7 @@ class ResourceControllerRouteMethodTest extends TestCase
 
     public function testViewRejectsPost(): void
     {
-        $controllerClass = get_class(new class extends AbstractViewResourceController {
+        $controllerClass = (new class extends AbstractViewResourceController {
             protected static function buildRoute(): Route
             {
                 return Route::post('/api/v1/animals/{animal_uuid}');
@@ -142,11 +140,11 @@ class ResourceControllerRouteMethodTest extends TestCase
                 return AnimalResource::class;
             }
 
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
+            public function __invoke(ApivalkRequestInterface $request): ResourceViewResponse
             {
                 return new ResourceViewResponse(new AnimalResource());
             }
-        });
+        })::class;
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/must return a GET route from buildRoute\(\), got "POST"/');
@@ -156,7 +154,7 @@ class ResourceControllerRouteMethodTest extends TestCase
 
     public function testDeleteRejectsGet(): void
     {
-        $controllerClass = get_class(new class extends AbstractDeleteResourceController {
+        $controllerClass = (new class extends AbstractDeleteResourceController {
             protected static function buildRoute(): Route
             {
                 return Route::get('/api/v1/animals/{animal_uuid}');
@@ -167,11 +165,11 @@ class ResourceControllerRouteMethodTest extends TestCase
                 return AnimalResource::class;
             }
 
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
+            public function __invoke(ApivalkRequestInterface $request): DeletedApivalkResponse
             {
                 return new DeletedApivalkResponse();
             }
-        });
+        })::class;
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/must return a DELETE route from buildRoute\(\), got "GET"/');
@@ -181,7 +179,7 @@ class ResourceControllerRouteMethodTest extends TestCase
 
     public function testListRejectsPost(): void
     {
-        $controllerClass = get_class(new class extends AbstractListResourceController {
+        $controllerClass = (new class extends AbstractListResourceController {
             protected static function buildRoute(): Route
             {
                 return Route::post('/api/v1/animals');
@@ -192,11 +190,11 @@ class ResourceControllerRouteMethodTest extends TestCase
                 return AnimalResource::class;
             }
 
-            public function __invoke(ApivalkRequestInterface $request): AbstractApivalkResponse
+            public function __invoke(ApivalkRequestInterface $request): ResourceListResponse
             {
                 return new ResourceListResponse([], new PagePaginationResponse(1, 25, false));
             }
-        });
+        })::class;
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/must return a GET route from buildRoute\(\), got "POST"/');

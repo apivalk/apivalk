@@ -12,7 +12,7 @@ use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Http\Response\Pagination\PagePaginationResponse;
 use apivalk\apivalk\Router\RateLimit\IpRateLimit;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
-use apivalk\apivalk\Router\Route\Filter\Operator;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
 use apivalk\apivalk\Router\Route\Route;
@@ -27,10 +27,10 @@ class ListCustomersController extends AbstractApivalkController
         return Route::get('/v1/api/customers')
             ->routeAuthorization(new RouteAuthorization('bearer', ['api:customers'], ['api:customers:read']))
             ->filtering([
-                new StringFilter(new StringProperty('first_name', 'First name'), Operator::LIKE),
-                new StringFilter(new StringProperty('last_name', 'Last name'), Operator::LIKE),
-                new StringFilter(new StringProperty('email', 'Email address'), Operator::EQ),
-                new EnumFilter(new EnumProperty('status', 'Status', ['active', 'inactive', 'pending']), Operator::EQ),
+                new StringFilter(new StringProperty('first_name', 'First name'), OperatorEnum::Like),
+                new StringFilter(new StringProperty('last_name', 'Last name'), OperatorEnum::Like),
+                new StringFilter(new StringProperty('email', 'Email address'), OperatorEnum::Eq),
+                new EnumFilter(new EnumProperty('status', 'Status', ['active', 'inactive', 'pending']), OperatorEnum::Eq),
             ])
             ->sorting([
                 Sort::asc('last_name'),
@@ -47,7 +47,7 @@ class ListCustomersController extends AbstractApivalkController
 
     public function __invoke(CustomerListRequest $request): AbstractApivalkResponse
     {
-        $customers = self::fixtures();
+        $customers = $this->fixtures();
         $customers = $this->applyFilters($customers, $request);
         $customers = $this->applySorts($customers, $request);
 
@@ -69,13 +69,13 @@ class ListCustomersController extends AbstractApivalkController
         $firstName = $filters->first_name->like;
         if ($firstName !== null) {
             $needle = strtolower($firstName);
-            $customers = array_values(array_filter($customers, fn(array $c): bool => strpos(strtolower($c['first_name']), $needle) !== false));
+            $customers = array_values(array_filter($customers, fn(array $c): bool => str_contains(strtolower($c['first_name']), $needle)));
         }
 
         $lastName = $filters->last_name->like;
         if ($lastName !== null) {
             $needle = strtolower($lastName);
-            $customers = array_values(array_filter($customers, fn(array $c): bool => strpos(strtolower($c['last_name']), $needle) !== false));
+            $customers = array_values(array_filter($customers, fn(array $c): bool => str_contains(strtolower($c['last_name']), $needle)));
         }
 
         $email = $filters->email->equal;
@@ -118,7 +118,7 @@ class ListCustomersController extends AbstractApivalkController
     }
 
     /** @return array<int, array<string, mixed>> */
-    private static function fixtures(): array
+    private function fixtures(): array
     {
         return [
             ['customer_id' => 1, 'first_name' => 'Alice', 'last_name' => 'Anderson', 'email' => 'alice@example.com', 'status' => 'active',   'created_at' => '2024-01-01T00:00:00Z'],

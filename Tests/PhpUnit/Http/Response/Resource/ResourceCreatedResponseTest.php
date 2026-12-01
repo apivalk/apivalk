@@ -10,14 +10,14 @@ use apivalk\apivalk\Resource\AbstractResource;
 use apivalk\apivalk\Tests\PhpUnit\Resource\Stub\AnimalResource;
 use PHPUnit\Framework\TestCase;
 
-class ResourceCreatedResponseTest extends TestCase
+final class ResourceCreatedResponseTest extends TestCase
 {
     public function testStatusCodeIs201(): void
     {
         $resource = $this->makeResource();
         $response = new ResourceCreatedResponse($resource);
 
-        self::assertSame(201, $response::getStatusCode());
+        $this->assertSame(201, $response::getStatusCode());
     }
 
     public function testToArrayWrapsDataUnderKey(): void
@@ -27,17 +27,17 @@ class ResourceCreatedResponseTest extends TestCase
 
         $array = $response->toArray();
 
-        self::assertArrayHasKey('data', $array);
+        $this->assertArrayHasKey('data', $array);
     }
 
     public function testGetDocumentationReturnsEmptyDocumentation(): void
     {
         $doc = ResourceCreatedResponse::getDocumentation();
 
-        self::assertInstanceOf(ApivalkResponseDocumentation::class, $doc);
+        $this->assertInstanceOf(ApivalkResponseDocumentation::class, $doc);
     }
 
-    private function makeResource(): AbstractResource
+    private function makeResource(): AnimalResource
     {
         $resource = new AnimalResource();
         $resource->animal_uuid = 'abc-123';

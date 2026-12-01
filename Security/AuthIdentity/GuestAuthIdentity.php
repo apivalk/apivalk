@@ -6,26 +6,25 @@ namespace apivalk\apivalk\Security\AuthIdentity;
 
 class GuestAuthIdentity extends AbstractAuthIdentity
 {
-    /** @var string[] */
-    private array $scopes;
-
     /** @param string[] $scopes */
-    public function __construct(array $scopes = [])
+    public function __construct(private readonly array $scopes = [])
     {
-        $this->scopes = $scopes;
     }
 
     /** @return string[] */
+    #[\Override]
     public function getScopes(): array
     {
         return $this->scopes;
     }
 
+    #[\Override]
     public function isAuthenticated(): bool
     {
         return false;
     }
 
+    #[\Override]
     public function getPermissions(): array
     {
         return [];

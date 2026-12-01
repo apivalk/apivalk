@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Request;
 use PHPUnit\Framework\TestCase;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 
-class ApivalkRequestInterfaceTest extends TestCase
+final class ApivalkRequestInterfaceTest extends TestCase
 {
     public function testInterfaceExists(): void
     {

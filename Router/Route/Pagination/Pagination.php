@@ -6,31 +6,25 @@ namespace apivalk\apivalk\Router\Route\Pagination;
 
 class Pagination
 {
-    public const TYPE_CURSOR = 'cursor';
-    public const TYPE_OFFSET = 'offset';
-    public const TYPE_PAGE = 'page';
-
     private int $maxLimit = 100;
-    private string $type;
 
-    public function __construct(string $type)
+    public function __construct(private readonly PaginationTypeEnum $type)
     {
-        $this->type = $type;
     }
 
     public static function cursor(): self
     {
-        return new self(self::TYPE_CURSOR);
+        return new self(PaginationTypeEnum::Cursor);
     }
 
     public static function offset(): self
     {
-        return new self(self::TYPE_OFFSET);
+        return new self(PaginationTypeEnum::Offset);
     }
 
     public static function page(): self
     {
-        return new self(self::TYPE_PAGE);
+        return new self(PaginationTypeEnum::Page);
     }
 
     public function setMaxLimit(int $maxLimit): self
@@ -45,7 +39,7 @@ class Pagination
         return $this->maxLimit;
     }
 
-    public function getType(): string
+    public function getType(): PaginationTypeEnum
     {
         return $this->type;
     }

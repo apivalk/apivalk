@@ -21,15 +21,15 @@ For example, a `User` object might:
 
 By passing a `mode` to the collection's constructor, you can conditionally add properties.
 
-### Built-in Mode Constants
+### Built-in Modes
 
-The `AbstractPropertyCollection` class provides the following constants:
+The mode is a `ResourceModeEnum` case, passed to every collection constructor:
 
-* `MODE_LIST`: Used for data returned in list responses.
-* `MODE_VIEW`: Used for data returned in responses.
-* `MODE_CREATE`: Used for data sent when creating a resource.
-* `MODE_UPDATE`: Used for data sent when updating a resource.
-* `MODE_DELETE`: Used for data related to deletion (rarely used for properties).
+* `ResourceModeEnum::List`: Used for data returned in list responses.
+* `ResourceModeEnum::View`: Used for data returned in responses.
+* `ResourceModeEnum::Create`: Used for data sent when creating a resource.
+* `ResourceModeEnum::Update`: Used for data sent when updating a resource.
+* `ResourceModeEnum::Delete`: Used for data related to deletion (rarely used for properties).
 
 ## Implementing a Property Collection
 
@@ -39,20 +39,21 @@ To create a collection, extend `AbstractPropertyCollection` and implement the `_
 use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 
 class UserPropertyCollection extends AbstractPropertyCollection
 {
-    public function __construct(string $mode)
+    public function __construct(ResourceModeEnum $mode)
     {
         // ID is usually only in VIEW mode
-        if ($mode === self::MODE_VIEW) {
+        if ($mode === ResourceModeEnum::View) {
             $this->addProperty(new StringProperty('id', 'User UUID'));
         }
 
         $this->addProperty(new StringProperty('email', 'User email address'));
 
         // Password is only for creation
-        if ($mode === self::MODE_CREATE) {
+        if ($mode === ResourceModeEnum::Create) {
             $this->addProperty(new StringProperty('password', 'User password'));
         }
     }
@@ -65,20 +66,25 @@ Property collections are primarily used within `AbstractObjectProperty`.
 
 ```php
 use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
+use apivalk\apivalk\Documentation\Property\AbstractPropertyCollection;
+use apivalk\apivalk\Resource\ResourceModeEnum;
 
 class UserObject extends AbstractObjectProperty
 {
-    private $mode;
-
-    public function __construct(string $mode = self::MODE_VIEW)
+    public function __construct(private readonly ResourceModeEnum $mode = ResourceModeEnum::View)
     {
         parent::__construct('user', 'User object');
-        $this->mode = $mode;
     }
 
     public function getPropertyCollection(): AbstractPropertyCollection
     {
         return new UserPropertyCollection($this->mode);
+    }
+
+    // Required by AbstractObjectProperty. Returns the runtime data, see Response Objects.
+    public function toArray(): array
+    {
+        return [];
     }
 }
 ```

@@ -10,26 +10,26 @@ use apivalk\apivalk\Documentation\OpenAPI\Generator\ResponseGenerator;
 use apivalk\apivalk\Documentation\OpenAPI\Object\HeaderObject;
 use PHPUnit\Framework\TestCase;
 
-class ResponseGeneratorTest extends TestCase
+final class ResponseGeneratorTest extends TestCase
 {
     public function testResponseGenerator(): void
     {
         $generator = new ResponseGenerator();
-        $doc = $this->createMock(ApivalkResponseDocumentation::class);
+        $doc = $this->createStub(ApivalkResponseDocumentation::class);
         $doc->method('getDescription')->willReturn('Response desc');
         $doc->method('getProperties')->willReturn([]);
 
         $response = $generator->generate(200, $doc);
 
-        $this->assertEquals(200, $response->getStatusCode());
-        $this->assertEquals('Response desc', $response->getDescription());
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('Response desc', $response->getDescription());
         $this->assertEmpty($response->getHeaders());
     }
 
     public function testResponseGeneratorWithHeaders(): void
     {
         $generator = new ResponseGenerator();
-        $doc = $this->createMock(ApivalkResponseDocumentation::class);
+        $doc = $this->createStub(ApivalkResponseDocumentation::class);
         $doc->method('getDescription')->willReturn('Response with headers');
         $doc->method('getProperties')->willReturn([]);
 
@@ -40,7 +40,7 @@ class ResponseGeneratorTest extends TestCase
 
         $response = $generator->generate(200, $doc, null, $headers);
 
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
         $this->assertCount(2, $response->getHeaders());
         $this->assertArrayHasKey('Content-Language', $response->getHeaders());
         $this->assertArrayHasKey('X-RateLimit-Limit', $response->getHeaders());

@@ -10,8 +10,9 @@ use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 
 class FilePopulationStrategy implements PopulationStrategyInterface
 {
+    #[\Override]
     public function populate(AbstractApivalkRequest $request, RequestPopulationContext $context): void
     {
-        $request->setFileBag(FileBagFactory::create());
+        $request->setFileBag(FileBagFactory::create($context->getServerRequest()));
     }
 }

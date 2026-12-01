@@ -18,7 +18,7 @@ class CreateAddressController extends AbstractApivalkController
     {
         return Route::post('/v1/api/customers/{customer_id}/addresses')
             ->pathProperty(
-                (new IntegerProperty('customer_id', 'Customer integer ID'))->setMinimumValue(1)
+                new IntegerProperty('customer_id', 'Customer integer ID')->setMinimumValue(1)
             )
             ->routeAuthorization(new RouteAuthorization('bearer', ['api:customers:address'], ['api:customers:address:create']))
             ->rateLimit(new IpRateLimit('create-address', 60, 60));
