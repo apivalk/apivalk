@@ -193,6 +193,75 @@ $configuration->getMiddlewareStack()->add(new RouteSpanMiddleware());
 
 A 404 or 405 never reaches a routed middleware, so its span keeps the plain method name.
 
+### Route match, request population and respond
+
+The PSR-15 instrumentation stops at `handle()` and `process()`. Matching the route (loading the route index from the cache included) and building the typed request happen inside `RoutingHandler`, the controller and the JSON encoding inside `DispatchHandler`, so they only show up as the own time of those spans. The extension's `hook()` gives them spans of their own, without changing Apivalk:
+
+```php
+<?php
+
+// otel-apivalk-hooks.php: require it once after vendor/autoload.php, in a worker before the request loop
+
+declare(strict_types=1);
+
+use apivalk\apivalk\Http\Request\AbstractApivalkRequest;
+use apivalk\apivalk\Http\Response\Responder;
+use apivalk\apivalk\Router\AbstractRouter;
+use OpenTelemetry\API\Globals;
+use OpenTelemetry\API\Trace\Span;
+use OpenTelemetry\API\Trace\StatusCode;
+use OpenTelemetry\Context\Context;
+
+use function OpenTelemetry\Instrumentation\hook;
+
+if (!\extension_loaded('opentelemetry')) {
+    return;
+}
+
+$startSpan = static fn(string $spanName): \Closure => static function () use ($spanName): void {
+    $span = Globals::tracerProvider()->getTracer('apivalk')->spanBuilder($spanName)->startSpan();
+    Context::storage()->attach($span->storeInContext(Context::getCurrent()));
+};
+
+$endSpan = static function (mixed $object, array $params, mixed $returnValue, ?\Throwable $exception): void {
+    $scope = Context::storage()->scope();
+
+    if ($scope === null) {
+        return;
+    }
+
+    $scope->detach();
+    $span = Span::fromContext($scope->context());
+
+    if ($exception !== null) {
+        $span->recordException($exception);
+        $span->setStatus(StatusCode::STATUS_ERROR);
+    }
+
+    $span->end();
+};
+
+hook(AbstractRouter::class, 'match', pre: $startSpan('apivalk.route.match'), post: $endSpan);
+hook(AbstractApivalkRequest::class, 'populate', pre: $startSpan('apivalk.request.populate'), post: $endSpan);
+hook(Responder::class, 'respond', pre: $startSpan('apivalk.respond'), post: $endSpan);
+```
+
+A routed request then looks like this (`MiddlewareChain` spans left out):
+
+```
+GET /pets/{pet_id}                        server span, Apivalk::handle()
+└─ RoutingHandler::handle
+   ├─ apivalk.route.match                 loading the route index from the cache included
+   ├─ apivalk.request.populate            typed request from the PSR-7 request
+   └─ <your routed middleware>
+      └─ DispatchHandler::handle          controller factory, __invoke(), respond
+         └─ apivalk.respond               typed response to PSR-7, the JSON encoding
+```
+
+- The controller has no span of its own: every controller declares its own `__invoke()`, there is no parent method to hook. Its time is `DispatchHandler::handle` minus `apivalk.respond`.
+- `apivalk.respond` also shows up where a middleware answers (401, 403, 422, 429) and directly under `RoutingHandler` for the 404, 405 and the exception handler's 500.
+- The hook on `AbstractRouter::match` covers your own router as well.
+
 ### Without the extension: a span middleware
 
 `open-telemetry/sdk` and an exporter are enough for a server span of your own, the extension is not needed. Add this first to the global stack, so it wraps everything else and every response, the 404 and the 500 included:
