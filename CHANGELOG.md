@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [4.0.0](https://github.com/apivalk/apivalk/compare/v3.3.1...v4.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* requires PHP 8.5. Constants and the HTTP method
+classes are replaced by enums, custom middleware must implement PSR-15
+MiddlewareInterface, renderers and the renderer argument of
+ApivalkConfiguration are removed, the exception handler returns a
+response, File::getTmpName() is replaced by moveTo(), Retry-After is
+seconds, CacheInterface gains increment(), ApivalkRequestInterface
+gains getServerRequest() and getApivalkTraceId() with their setters,
+AbstractRouter takes no controller factory and loses
+getControllerFactory(), setApivalk() and getApivalk(), the built-in
+middleware are final, a sort on a route without sortings is a 422.
+See docs/deprecating-upgrade.mdx for the full list.
+
+### Features
+
+* [#186](https://github.com/apivalk/apivalk/issues/186) apivalk 4.0 on PHP 8.5 with PSR-7 and PSR-15 ([#188](https://github.com/apivalk/apivalk/issues/188)) ([97b1bef](https://github.com/apivalk/apivalk/commit/97b1bef9b6d0a7504c8d0a187b33d6a580a03708))
+* **openapi:** [#176](https://github.com/apivalk/apivalk/issues/176) route metadata and OpenAPIGenerator::onlyWithMetadata() ([#191](https://github.com/apivalk/apivalk/issues/191)) ([2be9956](https://github.com/apivalk/apivalk/commit/2be9956b9499c46e251855fb143902c223f70d01))
+* **openapi:** [#89](https://github.com/apivalk/apivalk/issues/89) pretty print option and unescaped slashes in the generated spec ([#192](https://github.com/apivalk/apivalk/issues/192)) ([3a4449a](https://github.com/apivalk/apivalk/commit/3a4449a46407942b5e6032ca2dcacb218c389d92))
+* **validation:** let apps translate request validation messages ([#184](https://github.com/apivalk/apivalk/issues/184)) ([d1d5e4b](https://github.com/apivalk/apivalk/commit/d1d5e4b73840d9d3a500f1f7c7695014960b4a0e)), closes [#183](https://github.com/apivalk/apivalk/issues/183)
+
+
+### Bug Fixes
+
+* **docblock:** skip abstract controllers in the docblock generator ([#193](https://github.com/apivalk/apivalk/issues/193)) ([1a8c97f](https://github.com/apivalk/apivalk/commit/1a8c97f562983f7779edf7ce75452409bd7abd80))
+* **pagination:** allow null cursors and keep falsy pagination values ([#187](https://github.com/apivalk/apivalk/issues/187)) ([562528d](https://github.com/apivalk/apivalk/commit/562528d7c00dd4f7c34a0af69afc63c6a8a8494e)), closes [#185](https://github.com/apivalk/apivalk/issues/185)
+* **response:** document the error key as key, as responses send it ([#182](https://github.com/apivalk/apivalk/issues/182)) ([dbc572f](https://github.com/apivalk/apivalk/commit/dbc572fb54b16d0b6302b0445127c18b1ebb6b7b)), closes [#181](https://github.com/apivalk/apivalk/issues/181)
+
 ## [3.3.1](https://github.com/apivalk/apivalk/compare/v3.3.0...v3.3.1) (2026-10-22)
 
 ### Bug Fixes
