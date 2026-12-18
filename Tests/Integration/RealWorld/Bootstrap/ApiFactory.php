@@ -24,7 +24,8 @@ class ApiFactory
         ?AuthenticatorInterface $authenticator = null,
         int $rateLimitMax = 1000,
         int $rateLimitWindow = 60,
-        array $trustedProxies = []
+        array $trustedProxies = [],
+        ?\DateTimeZone $dateTimeTimezone = null,
     ): Apivalk {
         $cache ??= new InMemoryCache();
         $authenticator ??= new TestAuthenticator();
@@ -38,6 +39,9 @@ class ApiFactory
 
         $config = new ApivalkConfiguration($router);
         $config->setTrustedProxies($trustedProxies);
+        if ($dateTimeTimezone instanceof \DateTimeZone) {
+            $config->setDateTimeTimezone($dateTimeTimezone);
+        }
         $config->addSecurityScheme(SecuritySchemeObject::http('bearer', 'bearer', 'JWT Bearer token', 'JWT'));
         $config->addSecurityScheme(
             SecuritySchemeObject::http('bearer-dev', 'bearer', 'JWT Bearer token of the dev client', 'JWT', 'dev-client')

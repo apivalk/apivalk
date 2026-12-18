@@ -7,7 +7,7 @@ namespace apivalk\apivalk\Http\Request\Pagination;
 class PagePaginator
 {
     private readonly int $page;
-    private readonly int $limit;
+    private readonly int $pageSize;
 
     public function __construct(int $page, int $limit)
     {
@@ -20,7 +20,7 @@ class PagePaginator
         }
 
         $this->page = $page;
-        $this->limit = $limit;
+        $this->pageSize = $limit;
     }
 
     public function getPage(): int
@@ -28,8 +28,16 @@ class PagePaginator
         return $this->page;
     }
 
+    public function getPageSize(): int
+    {
+        return $this->pageSize;
+    }
+
+    /**
+     * @deprecated since 4.1, removed in 5.0: use getPageSize(). See https://github.com/apivalk/apivalk/issues/194
+     */
     public function getLimit(): int
     {
-        return $this->limit;
+        return $this->getPageSize();
     }
 }

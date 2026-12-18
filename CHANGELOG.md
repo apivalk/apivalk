@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [4.1.0](https://github.com/apivalk/apivalk/compare/v4.0.0...v4.1.0) (2026-12-18)
+
+### Features
+
+* **http:** [#195](https://github.com/apivalk/apivalk/issues/195) date-time timezone and RFC 3339 output ([#199](https://github.com/apivalk/apivalk/issues/199)) ([fe8f729](https://github.com/apivalk/apivalk/commit/fe8f729571544afef3df2f16043c6cb03a2cab79))
+* **pagination:** [#194](https://github.com/apivalk/apivalk/issues/194) read page_size on page pagination ([#200](https://github.com/apivalk/apivalk/issues/200)) ([8b0e358](https://github.com/apivalk/apivalk/commit/8b0e3585b8caa38e40661f25ad0432865154fec2))
+
+### Bug Fixes
+
+* **validation:** [#196](https://github.com/apivalk/apivalk/issues/196) reject equal range bounds with an exclusive side ([#198](https://github.com/apivalk/apivalk/issues/198)) ([5c06190](https://github.com/apivalk/apivalk/commit/5c06190eb43d649d0b427d841215073b13baac70))
+
 ## [4.0.0](https://github.com/apivalk/apivalk/compare/v3.3.1...v4.0.0) (2026-12-08)
 
 

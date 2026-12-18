@@ -77,6 +77,8 @@ public function __invoke(CreatePetRequest $request): AbstractApivalkResponse
 }
 ```
 
+A `DateTimeProperty` value is a `\DateTimeImmutable`. With a [configured timezone](/configuration#date-time-timezone) it is already converted to it; `$request->body()->get('starts_at')->getRawValue()` still has the string the client sent.
+
 Only declared parameters reach the body, query and path bags. A query parameter that is neither a declared query property nor a filter field, or a path segment without a path property, is dropped, and the magic getter returns `null` for anything not in the bag. A body value of `null` is treated as absent. The body is read as JSON whatever the `Content-Type`, and parsed form fields win over JSON keys of the same name. Headers are the exception: every header the client sent is in the header bag, empty values and `"0"` included.
 
 ## Uploaded Files

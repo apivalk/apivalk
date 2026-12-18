@@ -21,6 +21,7 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
         $route = $context->getRoute();
         $body = $this->readQueryBody($context);
         $queryParams = $context->getServerRequest()->getQueryParams();
+        $dateTimeTimezone = $context->getDateTimeTimezone();
 
         foreach ($route->getFilters() as $filter) {
             $field = $filter->getField();
@@ -40,11 +41,16 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
                 // A list has no string keys, so it can never be an operator map. Flat notation
                 // resolves to the first declared operator the same way a scalar does, which
                 // lets `{"status": ["a", "b"]}` and `?status=a,b` mean the same thing.
-                $this->setCondition($clonedFilter, OperatorEnum::In, $supplied);
+                $this->setCondition($clonedFilter, OperatorEnum::In, $supplied, $dateTimeTimezone);
             } elseif (\is_array($supplied)) {
-                $this->populateFromOperatorMap($clonedFilter, $filterBag, $supplied);
+                $this->populateFromOperatorMap($clonedFilter, $filterBag, $supplied, $dateTimeTimezone);
             } elseif (\is_scalar($supplied)) {
-                $this->setCondition($clonedFilter, $clonedFilter->getDefaultOperator(), $supplied);
+                $this->setCondition(
+                    $clonedFilter,
+                    $clonedFilter->getDefaultOperator(),
+                    $supplied,
+                    $dateTimeTimezone,
+                );
             }
 
             $filterBag->set($clonedFilter);
@@ -86,7 +92,8 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
     private function populateFromOperatorMap(
         FilterInterface $filter,
         FilterBag $filterBag,
-        array $supplied
+        array $supplied,
+        ?\DateTimeZone $dateTimeTimezone,
     ): void {
         foreach ($supplied as $wireOperator => $value) {
             $operator = \is_string($wireOperator) ? OperatorEnum::tryFrom($wireOperator) : null;
@@ -103,18 +110,22 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
                 continue;
             }
 
-            $this->setCondition($filter, $operator, $value);
+            $this->setCondition($filter, $operator, $value, $dateTimeTimezone);
         }
     }
 
     /**
      * @param scalar|array<mixed, mixed> $rawValue
      */
-    private function setCondition(FilterInterface $filter, OperatorEnum $operator, $rawValue): void
-    {
+    private function setCondition(
+        FilterInterface $filter,
+        OperatorEnum $operator,
+        $rawValue,
+        ?\DateTimeZone $dateTimeTimezone,
+    ): void {
         $filter->setCondition(
             $operator,
-            $this->castValue($filter, $operator, $rawValue),
+            $this->castValue($filter, $operator, $rawValue, $dateTimeTimezone),
             \is_scalar($rawValue) ? (string)$rawValue : null
         );
     }
@@ -124,8 +135,12 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
      *
      * @return mixed
      */
-    private function castValue(FilterInterface $filter, OperatorEnum $operator, $rawValue)
-    {
+    private function castValue(
+        FilterInterface $filter,
+        OperatorEnum $operator,
+        $rawValue,
+        ?\DateTimeZone $dateTimeTimezone,
+    ) {
         if ($operator === OperatorEnum::Null) {
             if (\is_bool($rawValue)) {
                 return $rawValue;
@@ -146,11 +161,11 @@ class FilteringPopulationStrategy implements PopulationStrategyInterface
 
             return array_map(
                 static fn($item): bool|float|int|\DateTimeImmutable|string|array|null
-                    => ParameterBagFactory::typeCastValueByProperty($item, $property),
+                    => ParameterBagFactory::typeCastValueByProperty($item, $property, $dateTimeTimezone),
                 array_values($items)
             );
         }
 
-        return ParameterBagFactory::typeCastValueByProperty($rawValue, $property);
+        return ParameterBagFactory::typeCastValueByProperty($rawValue, $property, $dateTimeTimezone);
     }
 }

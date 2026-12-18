@@ -14,7 +14,7 @@ Apivalk provides several built-in property classes:
 | `IntegerProperty`        | Whole numbers                  | `int`       | `integer`    |
 | `FloatProperty`          | Decimal numbers                | `float`     | `number`     |
 | `DateProperty`           | Date values (YYYY-MM-DD)       | `\DateTimeImmutable` | `string`     |
-| `DateTimeProperty`       | Date-time values (ISO 8601)    | `\DateTimeImmutable` | `string`     |
+| `DateTimeProperty`       | Date-time values (RFC 3339)    | `\DateTimeImmutable` | `string`     |
 | `ByteProperty`           | Base64-encoded data            | `string`    | `string`     |
 | `BinaryProperty`         | Raw binary data                | `string`    | `string`     |
 | `FileProperty`           | Uploaded file (multipart)      | `File`      | `string`     |
@@ -98,13 +98,17 @@ $prop = new DateProperty('birth_date', 'Date of birth');
 
 ### `DateTimeProperty`
 
-Represents a date-time value in ISO 8601 / RFC 3339 format. Automatically sets the OpenAPI format to `date-time` and includes a built-in pattern.
+Represents a date-time value in RFC 3339 format with an offset: `2026-11-01T10:00:00Z` or `2026-11-01T11:00:00+01:00`. Automatically sets the OpenAPI format to `date-time`, which OpenAPI defines as RFC 3339, and includes a built-in pattern that requires the offset. Your description stays as you wrote it.
 
 * `setDefault(string)`: Set a default date-time value.
 
 ```php
 $prop = new DateTimeProperty('created_at', 'Creation timestamp');
 ```
+
+**In requests** the value arrives as a `\DateTimeImmutable`, converted to the timezone you set with `ApivalkConfiguration::setDateTimeTimezone()`. Set it: without it the value keeps whatever offset the client chose. See [Date-time timezone](/configuration#date-time-timezone). `getRawValue()` on the parameter returns the string as it was sent.
+
+**In responses** put the `\DateTimeInterface` itself into `toArray()` (or the resource). The `Responder` writes it as RFC 3339 with the value's own offset, e.g. `2026-11-01T11:00:00+01:00`, see [Response](/http/response#rendering). A `DateProperty` field in a response should be a `Y-m-d` string: the `Responder` does not know the schema and would write a date object as a full date-time.
 
 ### `ByteProperty`
 

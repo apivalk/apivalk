@@ -377,9 +377,12 @@ This section will contain all features/elements which are deprecated and which w
 
 ### Upcoming removes
 
-| Title   | Deprecated At | Remove at               | Removed | GitHub Issue |
-| :------ | :------------ | :---------------------- | :------ | :----------- |
-| Example | 12-11-2025    | v1.2.1 (~ January 2026) | ❌      | Link         |
+| Title | Deprecated At | Remove at | Removed | GitHub Issue |
+| :---- | :------------ | :-------- | :------ | :----------- |
+| `limit` query parameter as alias for `page_size` on page pagination | 18-12-2026 | v5.0.0 | ❌ | [#194](https://github.com/apivalk/apivalk/issues/194) |
+| `PagePaginator::getLimit()`, use `getPageSize()` | 18-12-2026 | v5.0.0 | ❌ | [#194](https://github.com/apivalk/apivalk/issues/194) |
+
+With the `page_size` parameter, `page_size` is a reserved query parameter too. A route that declares a filter field named `page_size` throws when the route is built, so rename that filter before you update.
 
 ### Removed deprecations
 

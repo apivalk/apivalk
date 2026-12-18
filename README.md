@@ -78,6 +78,9 @@ $container = require __DIR__ . '/config/container.php';
 
 $configuration = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...), $container);
 
+// Every date-time a request carries arrives in this timezone, whatever offset the client sent
+$configuration->setDateTimeTimezone(new \DateTimeZone('UTC'));
+
 $configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 
 new Apivalk($configuration)->run();

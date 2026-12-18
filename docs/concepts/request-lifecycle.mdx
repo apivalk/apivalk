@@ -78,7 +78,7 @@ The `Request` object's `populate()` method then runs a pipeline of small, single
 - `FilteringPopulationStrategy`: clones the route's declared filters and binds values from the query params, or from the body on a `QUERY` request.
 - `PaginationPopulationStrategy`: builds the correct paginator (page / offset / cursor) when the route declares pagination.
 
-Each strategy is independent, easy to test in isolation, and receives a `RequestPopulationContext` carrying the `Route`, the runtime documentation and the PSR-7 server request. Population rewinds the body stream after reading it, so a middleware can still read it with `getBody()->getContents()`.
+Each strategy is independent, easy to test in isolation, and receives a `RequestPopulationContext` carrying the `Route`, the runtime documentation, the PSR-7 server request and the timezone from `ApivalkConfiguration::setDateTimeTimezone()`, which `DateTimeProperty` values are converted to when one is set. Population rewinds the body stream after reading it, so a middleware can still read it with `getBody()->getContents()`.
 
 ### 6. Middleware Pipeline
 
@@ -97,7 +97,7 @@ The innermost handler is the `DispatchHandler`. It creates the controller throug
 The `Responder` turns the typed response into a PSR-7 response:
 
 - Sets the HTTP status code and the response's headers.
-- Serializes `toArray()` (plus the `pagination` block, when attached) to JSON with `Content-Type: application/json`. A `FileApivalkResponse` keeps its own stream and headers instead.
+- Serializes `toArray()` (plus the `pagination` block, when attached) to JSON with `Content-Type: application/json`. Every `\DateTimeInterface` in it is written as an RFC 3339 string with its own offset. A `FileApivalkResponse` keeps its own stream and headers instead.
 
 On the way out the `RoutingHandler` adds the rate-limit headers recorded by `RateLimitMiddleware` and `Content-Language` to every response it produced, 404, 405 and 500 included. A response a global middleware returns before routing gets `Content-Language` from `handle()`. `handle()` returns the PSR-7 response; `run()` sends it through the `SapiEmitter` (`header()`, status code, body in chunks).
 

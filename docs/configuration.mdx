@@ -26,10 +26,13 @@ $router = new Router($classLocator, $routerCache);
 // 2. Create Base Configuration
 $configuration = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...));
 
-// 3. Add Middlewares
+// 3. One timezone for every date-time a request carries
+$configuration->setDateTimeTimezone(new \DateTimeZone('UTC'));
+
+// 4. Add Middlewares
 $configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 
-// 4. Run the App: reads the request from PHP's globals and sends the response
+// 5. Run the App: reads the request from PHP's globals and sends the response
 new Apivalk($configuration)->run();
 ```
 
@@ -90,6 +93,25 @@ $config = new ApivalkConfiguration(
 
 If no `LocalizationConfiguration` is provided, Apivalk defaults to English (`en`). See the [Localization](/http/localization) guide for full details.
 
+## Date-time timezone
+
+Set this in every app. It is the one line that makes date-times boring.
+
+Clients send date-times with whatever offset they like: `2026-11-01T10:00:00Z` and `2026-11-01T11:00:00+01:00` are the same instant. Set the timezone once and every `DateTimeProperty` value of a request (query, body, filters, and resources built with `byRequest()`) arrives converted to it:
+
+```php
+$configuration->setDateTimeTimezone(new \DateTimeZone('UTC'));           // store and compare in UTC (recommended)
+$configuration->setDateTimeTimezone(new \DateTimeZone('Europe/Berlin')); // or the zone your app stores local time in
+```
+
+Pick the timezone your database and your business logic work in. UTC is the safe default.
+
+Without it, a value keeps the offset the client sent, not PHP's `date.timezone`: one request brings `Z`, the next `+01:00`, and every controller has to call `setTimezone()` itself before it queries or compares. Forget it once and a filter runs an hour off without any error.
+
+With `Europe/Berlin`, both values above reach the controller as `2026-11-01T11:00:00+01:00`. The offset follows daylight saving time for each instant. `DateProperty` values are calendar days and are not converted. The value as the client sent it stays available through `$request->body()->get('starts_at')->getRawValue()` and a filter's `raw()`.
+
+Responses need no option: every `\DateTimeInterface` in a response body is written as RFC 3339, see [Response](/http/response#rendering).
+
 ## Middleware Stacks
 
 Both stacks take any PSR-15 middleware (`Psr\Http\Server\MiddlewareInterface`).
@@ -113,7 +135,7 @@ $config->setStreamFactory($streamFactory);     // Psr\Http\Message\StreamFactory
 
 ## Set everything before `new Apivalk()`
 
-`new Apivalk($configuration)` reads the trusted proxies, the PSR-17 factories and the controller factory once, in its constructor. Call `setTrustedProxies()`, `setResponseFactory()`, `setStreamFactory()` and `setControllerFactory()` before that; a later call has no effect on the instance you already built.
+`new Apivalk($configuration)` reads the trusted proxies, the PSR-17 factories, the controller factory and the date-time timezone once, in its constructor. Call `setTrustedProxies()`, `setResponseFactory()`, `setStreamFactory()`, `setControllerFactory()` and `setDateTimeTimezone()` before that; a later call has no effect on the instance you already built.
 
 ## Trace id
 

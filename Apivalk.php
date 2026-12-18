@@ -47,7 +47,8 @@ class Apivalk implements RequestHandlerInterface
             $this->configuration->getLocalizationConfiguration(),
             new IpResolver($this->configuration->getTrustedProxies()),
             $this->configuration->getControllerFactory(),
-            $this->respondToThrowable(...)
+            $this->respondToThrowable(...),
+            $this->configuration->getDateTimeTimezone(),
         );
 
         $this->configuration->getSecuritySchemes()->assertRoutesResolvable($this->configuration->getRouter());

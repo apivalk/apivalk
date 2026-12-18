@@ -11,8 +11,13 @@ use Psr\Http\Message\ServerRequestInterface;
 
 final readonly class RequestPopulationContext
 {
+    /** Request attribute RoutingHandler sets to ApivalkConfiguration::getDateTimeTimezone(). */
+    public const string DATE_TIME_TIMEZONE_ATTRIBUTE = 'apivalk.datetime_timezone';
+
     /** @var array<array-key, mixed> */
     private array $bodyValues;
+
+    private ?\DateTimeZone $dateTimeTimezone;
 
     public function __construct(
         private Route $route,
@@ -21,6 +26,9 @@ final readonly class RequestPopulationContext
     ) {
         // Read once: the body bag and the filters of a QUERY request both need it.
         $this->bodyValues = ParameterBagFactory::readBodyValues($serverRequest);
+
+        $dateTimeTimezone = $serverRequest->getAttribute(self::DATE_TIME_TIMEZONE_ATTRIBUTE);
+        $this->dateTimeTimezone = $dateTimeTimezone instanceof \DateTimeZone ? $dateTimeTimezone : null;
     }
 
     public function getRoute(): Route
@@ -46,5 +54,11 @@ final readonly class RequestPopulationContext
     public function getBodyValues(): array
     {
         return $this->bodyValues;
+    }
+
+    /** The timezone DateTimeProperty values are converted to, null to keep the client's offset. */
+    public function getDateTimeTimezone(): ?\DateTimeZone
+    {
+        return $this->dateTimeTimezone;
     }
 }

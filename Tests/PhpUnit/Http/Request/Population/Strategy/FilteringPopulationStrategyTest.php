@@ -7,6 +7,7 @@ namespace apivalk\apivalk\Tests\PhpUnit\Http\Request\Population\Strategy;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\Property\BooleanProperty;
 use apivalk\apivalk\Documentation\Property\DateProperty;
+use apivalk\apivalk\Documentation\Property\DateTimeProperty;
 use apivalk\apivalk\Documentation\Property\EnumProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
@@ -16,6 +17,7 @@ use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 use apivalk\apivalk\Http\Request\Population\Strategy\FilteringPopulationStrategy;
 use apivalk\apivalk\Router\Route\Filter\BooleanFilter;
 use apivalk\apivalk\Router\Route\Filter\DateFilter;
+use apivalk\apivalk\Router\Route\Filter\DateTimeFilter;
 use apivalk\apivalk\Router\Route\Filter\EnumFilter;
 use apivalk\apivalk\Router\Route\Filter\FilterBag;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
@@ -34,9 +36,13 @@ final class FilteringPopulationStrategyTest extends TestCase
     /** @var array<string, string> */
     private array $serverParams = [];
 
+    private ?\DateTimeZone $dateTimeTimezone = null;
+
     private function serverRequest(): ServerRequest
     {
-        return new ServerRequest('GET', '/', [], null, '1.1', $this->serverParams)->withQueryParams($this->query);
+        return new ServerRequest('GET', '/', [], null, '1.1', $this->serverParams)
+            ->withQueryParams($this->query)
+            ->withAttribute(RequestPopulationContext::DATE_TIME_TIMEZONE_ATTRIBUTE, $this->dateTimeTimezone);
     }
 
     /**
@@ -162,6 +168,38 @@ final class FilteringPopulationStrategyTest extends TestCase
         $filters = $this->populate([new DateFilter(new DateProperty('born'), OperatorEnum::Gt)]);
 
         $this->assertInstanceOf(\DateTimeImmutable::class, $filters->born->greaterThan);
+    }
+
+    public function testDateTimeValuesAreConvertedToTheConfiguredTimezone(): void
+    {
+        $this->dateTimeTimezone = new \DateTimeZone('Europe/Berlin');
+        $this->query['paid_at'] = ['gte' => '2026-11-01T10:00:00Z'];
+
+        $filters = $this->populate([
+            new DateTimeFilter(new DateTimeProperty('paid_at'), OperatorEnum::Gte, OperatorEnum::In),
+        ]);
+
+        $this->assertSame(
+            '2026-11-01T11:00:00+01:00',
+            $filters->paid_at->greaterThanOrEqual->format(\DateTimeInterface::RFC3339)
+        );
+        $this->assertSame('2026-11-01T10:00:00Z', $filters->get('paid_at')->raw(OperatorEnum::Gte));
+    }
+
+    public function testDateTimeInListItemsAreConvertedToTheConfiguredTimezone(): void
+    {
+        $this->dateTimeTimezone = new \DateTimeZone('Europe/Berlin');
+        $this->query['paid_at'] = ['in' => '2026-11-01T10:00:00Z,2026-07-01T10:00:00Z'];
+
+        $filters = $this->populate([new DateTimeFilter(new DateTimeProperty('paid_at'), OperatorEnum::In)]);
+
+        $this->assertSame(
+            ['2026-11-01T11:00:00+01:00', '2026-07-01T12:00:00+02:00'],
+            array_map(
+                static fn(\DateTimeImmutable $value): string => $value->format(\DateTimeInterface::RFC3339),
+                $filters->paid_at->in
+            )
+        );
     }
 
     public function testInIsSplitOnCommasAndCastPerItem(): void

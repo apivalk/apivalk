@@ -8,6 +8,7 @@ use apivalk\apivalk\Documentation\Property\AbstractObjectProperty;
 use apivalk\apivalk\Router\Route\Filter\FilterInterface;
 use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\ArrayProperty;
+use apivalk\apivalk\Documentation\Property\DateTimeProperty;
 use apivalk\apivalk\Documentation\Property\SimpleArrayItemTypeEnum;
 use apivalk\apivalk\Documentation\Property\SimpleArrayProperty;
 use apivalk\apivalk\Router\Route\Route;
@@ -35,8 +36,12 @@ final class ParameterBagFactory
      * @param AbstractProperty[]      $queryProperties
      * @param array<array-key, mixed> $queryParams
      */
-    public static function createQueryBag(Route $route, array $queryProperties, array $queryParams): ParameterBag
-    {
+    public static function createQueryBag(
+        Route $route,
+        array $queryProperties,
+        array $queryParams,
+        ?\DateTimeZone $dateTimeTimezone = null,
+    ): ParameterBag {
         $queryBag = new ParameterBag();
 
         foreach ($queryParams as $key => $value) {
@@ -54,7 +59,7 @@ final class ParameterBagFactory
                 $queryBag->set(
                     new Parameter(
                         $key,
-                        self::typeCastValueByProperty($value, $queryProperties[$key]),
+                        self::typeCastValueByProperty($value, $queryProperties[$key], $dateTimeTimezone),
                         $value
                     )
                 );
@@ -67,7 +72,7 @@ final class ParameterBagFactory
                     $queryBag->set(
                         new Parameter(
                             $key,
-                            self::typeCastValueByProperty($value, $filter->getProperty()),
+                            self::typeCastValueByProperty($value, $filter->getProperty(), $dateTimeTimezone),
                             $value
                         )
                     );
@@ -174,8 +179,11 @@ final class ParameterBagFactory
      * @param AbstractProperty[]      $bodyProperties
      * @param array<array-key, mixed> $inputValues
      */
-    public static function createBodyBag(array $bodyProperties, array $inputValues): ParameterBag
-    {
+    public static function createBodyBag(
+        array $bodyProperties,
+        array $inputValues,
+        ?\DateTimeZone $dateTimeTimezone = null,
+    ): ParameterBag {
         $inputBag = new ParameterBag();
 
         foreach ($bodyProperties as $inputProperty) {
@@ -188,7 +196,7 @@ final class ParameterBagFactory
             $inputBag->set(
                 new Parameter(
                     $inputProperty->getPropertyName(),
-                    self::typeCastValueByProperty($value, $inputProperty),
+                    self::typeCastValueByProperty($value, $inputProperty, $dateTimeTimezone),
                     $value
                 )
             );
@@ -200,10 +208,16 @@ final class ParameterBagFactory
     /**
      * ToDo: Refactor this, move this to a class. Something like PropertyTypeCaster or so
      *
+     * @param \DateTimeZone|null $dateTimeTimezone converts a DateTimeProperty value to this timezone, null keeps
+     *                                             the offset the value was sent with
+     *
      * @return bool|float|int|\DateTimeImmutable|array<mixed>|string|null
      */
-    public static function typeCastValueByProperty(mixed $value, AbstractProperty $property): bool|float|int|\DateTimeImmutable|array|string|null
-    {
+    public static function typeCastValueByProperty(
+        mixed $value,
+        AbstractProperty $property,
+        ?\DateTimeZone $dateTimeTimezone = null,
+    ): bool|float|int|\DateTimeImmutable|array|string|null {
         if (($property instanceof ArrayProperty)
             && \is_string($value)) {
             $value = json_decode($value, true);
@@ -274,10 +288,17 @@ final class ParameterBagFactory
                 }
 
                 try {
-                    return new \DateTimeImmutable($value);
+                    $dateTime = new \DateTimeImmutable($value);
                 } catch (\Exception) {
                     return null;
                 }
+
+                // A DateProperty is a calendar day; converting its midnight would move it to another day.
+                if ($dateTimeTimezone instanceof \DateTimeZone && $property instanceof DateTimeProperty) {
+                    return $dateTime->setTimezone($dateTimeTimezone);
+                }
+
+                return $dateTime;
             default:
                 return null;
         }

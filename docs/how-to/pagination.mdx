@@ -11,7 +11,7 @@ Pagination is route-level. The framework resolves query parameters into a typed 
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
 use apivalk\apivalk\Router\Route\Route;
 
-// Page pagination — ?page=1&limit=20
+// Page pagination — ?page=1&page_size=20
 Route::get('/api/v1/animals')
     ->pagination(Pagination::page()->setMaxLimit(50));
 
@@ -24,7 +24,7 @@ Route::get('/api/v1/animals')
     ->pagination(Pagination::cursor()->setMaxLimit(50));
 ```
 
-`setMaxLimit()` caps what a client can request; the default max is `100`. `RequestValidationMiddleware` rejects `limit` values above that with `422`. Without `limit` the paginator uses `50`, or the max limit when that is lower. `page` defaults to `1`, `offset` to `0` and `cursor` to `null`.
+`setMaxLimit()` caps what a client can request; the default max is `100`. `RequestValidationMiddleware` rejects `page_size` and `limit` values above that with `422`. Without them the paginator uses `50`, or the max limit when that is lower. `page` defaults to `1`, `offset` to `0` and `cursor` to `null`.
 
 ### When to pick which
 
@@ -45,18 +45,18 @@ public function __invoke(ResourceRequest $request): AbstractApivalkResponse
 {
     $paginator = $request->paginator(); // PagePaginator
 
-    $page  = $paginator->getPage();   // int — 1-based
-    $limit = $paginator->getLimit();  // int — capped by setMaxLimit
+    $page = $paginator->getPage(); // int — 1-based
+    $pageSize = $paginator->getPageSize(); // int — capped by setMaxLimit
 
-    $rows  = $this->animals->findPage(($page - 1) * $limit, $limit);
+    $rows  = $this->animals->findPage(($page - 1) * $pageSize, $pageSize);
     $total = $this->animals->count();
-    $totalPages = (int)\ceil($total / $limit);
+    $totalPages = (int)\ceil($total / $pageSize);
 
     $response = new ListAnimalsResponse($rows);
     $response->setPaginationResponse(
         new PagePaginationResponse(
             $page,
-            $limit,
+            $pageSize,
             $page < $totalPages,
             $totalPages
         )

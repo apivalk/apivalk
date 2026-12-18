@@ -160,6 +160,8 @@ final class InvoicePdfResponse extends FileApivalkResponse
 
 The `Responder` (`$apivalk->getResponder()`) turns a typed response into a PSR-7 response. It JSON-encodes the array from `toArray()`, appends the `pagination` block when one is attached, and sets the status code, your headers and `Content-Type: application/json`. Invalid UTF-8 in the body, e.g. client input echoed in a validation error, is replaced with U+FFFD instead of failing the response.
 
+Every `\DateTimeInterface` in the body, nested arrays included, is written as RFC 3339 with the value's own offset (`2026-11-01T11:00:00+01:00`), the format `DateTimeProperty` documents. Strings are left as they are. A Carbon instance is a `\DateTimeInterface` too, so it goes out as `2026-11-01T10:00:00+00:00` instead of Carbon's own `2026-11-01T10:00:00.000000Z`: same instant, no fractional seconds. If your clients depend on Carbon's format, return `$carbon->toJSON()` as a string instead.
+
 A `204` or `304`, such as `DeletedApivalkResponse`, goes out without a body and without `Content-Type`, as RFC 9110 requires. Its own headers are kept.
 
 A `FileApivalkResponse` keeps its own stream and headers instead. Error responses on a download route (404, 401, 422, ...) are ordinary responses and therefore still go out as JSON.

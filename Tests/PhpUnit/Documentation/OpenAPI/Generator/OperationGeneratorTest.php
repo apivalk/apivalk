@@ -9,6 +9,7 @@ use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
 use apivalk\apivalk\Documentation\OpenAPI\Generator\OperationGenerator;
 use apivalk\apivalk\Documentation\OpenAPI\Object\OperationObject;
+use apivalk\apivalk\Documentation\Property\AbstractProperty;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
@@ -16,6 +17,7 @@ use apivalk\apivalk\Router\RateLimit\RateLimitInterface;
 use apivalk\apivalk\Router\Route\Filter\IntegerFilter;
 use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
+use apivalk\apivalk\Router\Route\Pagination\Pagination;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\Sort\Sort;
 use apivalk\apivalk\Security\RouteAuthorization;
@@ -575,6 +577,65 @@ final class OperationGeneratorTest extends TestCase
             []
         );
         $this->assertSame([404, 405, 422], $this->getStatusCodes($withPathProperty));
+    }
+
+    public function testPagePaginationDocumentsPageSizeAndNotLimit(): void
+    {
+        $route = Route::get('/test')->pagination(Pagination::page()->setMaxLimit(40));
+
+        $properties = $this->getPropertiesByName(OperationGenerator::getPaginationProperties($route));
+
+        $this->assertSame(['page_size', 'page'], array_keys($properties));
+        $this->assertInstanceOf(IntegerProperty::class, $properties['page_size']);
+        $this->assertSame(1, $properties['page_size']->getMinimumValue());
+        $this->assertSame(40, $properties['page_size']->getMaximumValue());
+    }
+
+    public function testOffsetAndCursorPaginationKeepLimit(): void
+    {
+        $offsetRoute = Route::get('/test')->pagination(Pagination::offset());
+        $cursorRoute = Route::get('/test')->pagination(Pagination::cursor());
+
+        $offsetProperties = $this->getPropertiesByName(OperationGenerator::getPaginationProperties($offsetRoute));
+        $cursorProperties = $this->getPropertiesByName(OperationGenerator::getPaginationProperties($cursorRoute));
+
+        $this->assertSame(['limit', 'offset'], array_keys($offsetProperties));
+        $this->assertSame(['limit', 'cursor'], array_keys($cursorProperties));
+    }
+
+    public function testPaginationAliasIsLimitWithThePageSizeRangeOnPageRoutesOnly(): void
+    {
+        $pageRoute = Route::get('/test')->pagination(Pagination::page()->setMaxLimit(40));
+
+        $aliases = $this->getPropertiesByName(OperationGenerator::getPaginationAliasProperties($pageRoute));
+
+        $this->assertSame(['limit'], array_keys($aliases));
+        $this->assertInstanceOf(IntegerProperty::class, $aliases['limit']);
+        $this->assertSame(1, $aliases['limit']->getMinimumValue());
+        $this->assertSame(40, $aliases['limit']->getMaximumValue());
+
+        $this->assertSame([], OperationGenerator::getPaginationAliasProperties(
+            Route::get('/test')->pagination(Pagination::offset())
+        ));
+        $this->assertSame([], OperationGenerator::getPaginationAliasProperties(
+            Route::get('/test')->pagination(Pagination::cursor())
+        ));
+        $this->assertSame([], OperationGenerator::getPaginationAliasProperties(Route::get('/test')));
+    }
+
+    /**
+     * @param array<int, AbstractProperty> $properties
+     *
+     * @return array<string, AbstractProperty>
+     */
+    private function getPropertiesByName(array $properties): array
+    {
+        $byName = [];
+        foreach ($properties as $property) {
+            $byName[$property->getPropertyName()] = $property;
+        }
+
+        return $byName;
     }
 
     /**
