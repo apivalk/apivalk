@@ -123,6 +123,13 @@ Content-Length: 0
 | 429 | Too Many Requests | Rate limit exceeded |
 | 500 | Internal Server Error | Unexpected backend failure |
 
+### Dates and times
+
+- Date-times are RFC 3339 strings with an explicit offset, in requests and responses: `2026-11-01T10:00:00Z` or `2026-11-01T11:00:00+01:00`. Never a local time without an offset, never a Unix timestamp in one field and a string in another.
+- Accept any offset and normalize it on the server, instead of telling clients which timezone to send. Apivalk does that with `ApivalkConfiguration::setDateTimeTimezone()`.
+- Dates without a time are `YYYY-MM-DD` (`format: date`). Don't send them as midnight date-times, a timezone conversion can move that to another day.
+- Compare and sort instants as parsed values, not as strings. Two RFC 3339 strings of the same instant can differ in their offset.
+
 ## Rate limiting
 
 All REST APIs should expose standardized rate-limit information via HTTP response headers.

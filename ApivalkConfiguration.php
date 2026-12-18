@@ -36,6 +36,7 @@ class ApivalkConfiguration
     private LocalizationConfiguration $localizationConfiguration;
     private ?ApivalkControllerFactoryInterface $controllerFactory = null;
     private ?string $traceIdResponseHeaderName = null;
+    private ?\DateTimeZone $dateTimeTimezone = null;
     private readonly SecuritySchemeCollection $securitySchemes;
 
     /**
@@ -159,6 +160,21 @@ class ApivalkConfiguration
     public function getTrustedProxies(): array
     {
         return $this->trustedProxies;
+    }
+
+    /**
+     * Converts every DateTimeProperty value of a request (query, body, filters) to this timezone, so
+     * 2026-11-01T10:00:00Z and 2026-11-01T11:00:00+01:00 reach the controller as the same value. Without it a
+     * value keeps the offset the client sent. Parameter::getRawValue() and a filter's raw() keep the original.
+     */
+    public function setDateTimeTimezone(\DateTimeZone $dateTimeTimezone): void
+    {
+        $this->dateTimeTimezone = $dateTimeTimezone;
+    }
+
+    public function getDateTimeTimezone(): ?\DateTimeZone
+    {
+        return $this->dateTimeTimezone;
     }
 
     public function getContainer(): ?ContainerInterface

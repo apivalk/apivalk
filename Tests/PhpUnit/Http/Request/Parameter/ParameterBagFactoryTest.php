@@ -20,6 +20,7 @@ use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Http\Request\Parameter\ParameterBagFactory;
 use apivalk\apivalk\Router\Route\Route;
 use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ParameterBagFactoryTest extends TestCase
@@ -264,5 +265,99 @@ final class ParameterBagFactoryTest extends TestCase
         $result = ParameterBagFactory::typeCastValueByProperty('2023-12-20T14:00:00+00:00', $dateTimeProp);
         $this->assertInstanceOf(\DateTimeImmutable::class, $result);
         $this->assertSame('2023-12-20T14:00:00+00:00', $result->format(\DateTime::ATOM));
+    }
+
+    public function testTypeCastDateTimeKeepsTheClientOffsetWithoutATimezone(): void
+    {
+        $result = ParameterBagFactory::typeCastValueByProperty('2026-11-01T11:00:00+01:00', new DateTimeProperty('test'));
+
+        $this->assertInstanceOf(\DateTimeImmutable::class, $result);
+        $this->assertSame('2026-11-01T11:00:00+01:00', $result->format(\DateTimeInterface::RFC3339));
+        $this->assertSame('+01:00', $result->getTimezone()->getName());
+    }
+
+    public function testTypeCastDateTimeConvertsDifferentOffsetsOfOneInstantToTheSameValue(): void
+    {
+        $timezone = new \DateTimeZone('Europe/Berlin');
+        $property = new DateTimeProperty('test');
+
+        $zulu = ParameterBagFactory::typeCastValueByProperty('2026-11-01T10:00:00Z', $property, $timezone);
+        $offset = ParameterBagFactory::typeCastValueByProperty('2026-11-01T11:00:00+01:00', $property, $timezone);
+
+        $this->assertInstanceOf(\DateTimeImmutable::class, $zulu);
+        $this->assertInstanceOf(\DateTimeImmutable::class, $offset);
+        $this->assertSame('Europe/Berlin', $zulu->getTimezone()->getName());
+        $this->assertSame('Europe/Berlin', $offset->getTimezone()->getName());
+        $this->assertSame('2026-11-01T11:00:00+01:00', $zulu->format(\DateTimeInterface::RFC3339));
+        $this->assertSame('2026-11-01T11:00:00+01:00', $offset->format(\DateTimeInterface::RFC3339));
+    }
+
+    /**
+     * @return \Iterator<string, array{string, string}>
+     */
+    public static function dstTransitions(): \Iterator
+    {
+        yield 'summer time' => ['2026-07-01T10:00:00Z', '2026-07-01T12:00:00+02:00'];
+        yield 'winter time' => ['2026-01-15T10:00:00Z', '2026-01-15T11:00:00+01:00'];
+        yield 'repeated hour, first pass' => ['2026-10-25T00:30:00Z', '2026-10-25T02:30:00+02:00'];
+        yield 'repeated hour, second pass' => ['2026-10-25T01:30:00Z', '2026-10-25T02:30:00+01:00'];
+    }
+
+    #[DataProvider('dstTransitions')]
+    public function testTypeCastDateTimeUsesTheOffsetValidAtThatInstant(string $input, string $expected): void
+    {
+        $result = ParameterBagFactory::typeCastValueByProperty(
+            $input,
+            new DateTimeProperty('test'),
+            new \DateTimeZone('Europe/Berlin')
+        );
+
+        $this->assertInstanceOf(\DateTimeImmutable::class, $result);
+        $this->assertSame($expected, $result->format(\DateTimeInterface::RFC3339));
+    }
+
+    public function testTypeCastDateIgnoresTheTimezoneSoTheDayStaysTheSame(): void
+    {
+        $result = ParameterBagFactory::typeCastValueByProperty(
+            '2026-11-01',
+            new DateProperty('test'),
+            new \DateTimeZone('America/Los_Angeles')
+        );
+
+        $this->assertInstanceOf(\DateTimeImmutable::class, $result);
+        $this->assertSame('2026-11-01', $result->format('Y-m-d'));
+    }
+
+    public function testTypeCastDateTimeReturnsNullForAnUnparseableValueWithATimezone(): void
+    {
+        $this->assertNull(ParameterBagFactory::typeCastValueByProperty(
+            'not-a-date',
+            new DateTimeProperty('test'),
+            new \DateTimeZone('Europe/Berlin')
+        ));
+    }
+
+    public function testCreateBodyBagConvertsDateTimeValuesToTheTimezone(): void
+    {
+        $bag = ParameterBagFactory::createBodyBag(
+            [new DateTimeProperty('starts_at')],
+            ['starts_at' => '2026-11-01T10:00:00Z'],
+            new \DateTimeZone('Europe/Berlin')
+        );
+
+        $this->assertSame('2026-11-01T11:00:00+01:00', $bag->starts_at->format(\DateTimeInterface::RFC3339));
+        $this->assertSame('2026-11-01T10:00:00Z', $bag->get('starts_at')->getRawValue());
+    }
+
+    public function testCreateQueryBagConvertsDateTimeValuesToTheTimezone(): void
+    {
+        $bag = ParameterBagFactory::createQueryBag(
+            Route::get('/events'),
+            ['from' => new DateTimeProperty('from')],
+            ['from' => '2026-11-01T10:00:00Z'],
+            new \DateTimeZone('Europe/Berlin')
+        );
+
+        $this->assertSame('2026-11-01T11:00:00+01:00', $bag->from->format(\DateTimeInterface::RFC3339));
     }
 }

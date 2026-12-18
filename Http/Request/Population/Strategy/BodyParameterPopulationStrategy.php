@@ -16,7 +16,8 @@ class BodyParameterPopulationStrategy implements PopulationStrategyInterface
         $request->setBodyParameterBag(
             ParameterBagFactory::createBodyBag(
                 $context->getDocumentation()->getBodyProperties(),
-                $context->getBodyValues()
+                $context->getBodyValues(),
+                $context->getDateTimeTimezone(),
             )
         );
     }
