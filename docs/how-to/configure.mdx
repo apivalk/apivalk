@@ -21,7 +21,7 @@ new ApivalkConfiguration(
 );
 ```
 
-The PSR-17 factories (`setResponseFactory()`, `setStreamFactory()`, nyholm/psr7 by default), the trusted proxies (`setTrustedProxies()`), the controller factory (`setControllerFactory()`) and both middleware stacks are set on the configuration after construction. Set the factories, the proxies and the controller factory before `new Apivalk($configuration)`, it reads them once, see [Configuration](/configuration).
+The date-time timezone (`setDateTimeTimezone()`), the PSR-17 factories (`setResponseFactory()`, `setStreamFactory()`, nyholm/psr7 by default), the trusted proxies (`setTrustedProxies()`), the controller factory (`setControllerFactory()`) and both middleware stacks are set on the configuration after construction. Set the timezone, the factories, the proxies and the controller factory before `new Apivalk($configuration)`, it reads them once, see [Configuration](/configuration).
 
 ## Minimal bootstrap
 
@@ -51,14 +51,19 @@ $router       = new Router($classLocator, $routerCache);
 // 2. Build the configuration
 $configuration = new ApivalkConfiguration($router, ApivalkExceptionHandler::handle(...));
 
-// 3. Register middlewares — order matters (see below)
+// 3. Convert every request date-time to one timezone
+$configuration->setDateTimeTimezone(new \DateTimeZone('UTC'));
+
+// 4. Register middlewares — order matters (see below)
 $configuration->getMiddlewareStack()->add(new RequestValidationMiddleware());
 
-// 4. Run: reads the request from PHP's globals and sends the response
+// 5. Run: reads the request from PHP's globals and sends the response
 new Apivalk($configuration)->run();
 ```
 
 Running inside a PSR-15 host or a runtime that hands you a PSR-7 request? Call `$apivalk->handle($serverRequest)` instead of `run()` and emit the returned response yourself.
+
+Keep step 3 in every app. Without it a `DateTimeProperty` value keeps whatever offset the client sent, and every controller has to normalize it before it queries or compares. Use UTC, or the timezone your app stores local time in, see [Date-time timezone](/configuration#date-time-timezone).
 
 That's a complete, public-only API. Hitting a configured `GET /health` route goes through `Validate → Controller` and returns JSON.
 

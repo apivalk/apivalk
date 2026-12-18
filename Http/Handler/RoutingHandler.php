@@ -12,6 +12,7 @@ use apivalk\apivalk\Http\i18n\Locale;
 use apivalk\apivalk\Http\i18n\LocaleResolver;
 use apivalk\apivalk\Http\i18n\LocalizationConfiguration;
 use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
+use apivalk\apivalk\Http\Request\Population\RequestPopulationContext;
 use apivalk\apivalk\Http\Request\RequestClassResolver;
 use apivalk\apivalk\Http\Response\Responder;
 use apivalk\apivalk\Middleware\MiddlewareStack;
@@ -44,7 +45,8 @@ final readonly class RoutingHandler implements RequestHandlerInterface
         private LocalizationConfiguration $localizationConfiguration,
         private IpResolver $ipResolver,
         ApivalkControllerFactoryInterface $controllerFactory,
-        private \Closure $failureResponder
+        private \Closure $failureResponder,
+        private ?\DateTimeZone $dateTimeTimezone = null,
     ) {
         $this->dispatchHandler = new DispatchHandler($controllerFactory);
     }
@@ -106,6 +108,15 @@ final readonly class RoutingHandler implements RequestHandlerInterface
         // Apivalk::handle() sets it; a caller that drives the handler directly still gets a valid id.
         $request->setApivalkTraceId(ApivalkTraceId::fromRequest($serverRequest) ?? ApivalkTraceId::generate());
         $request->setIp($this->ipResolver->resolve($serverRequest));
+
+        // An attribute, because populate() is part of ApivalkRequestInterface and stays as it is.
+        if ($this->dateTimeTimezone instanceof \DateTimeZone) {
+            $serverRequest = $serverRequest->withAttribute(
+                RequestPopulationContext::DATE_TIME_TIMEZONE_ATTRIBUTE,
+                $this->dateTimeTimezone,
+            );
+        }
+
         $request->populate($routeMatch->route, $documentation, $serverRequest);
 
         return $request;

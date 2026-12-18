@@ -34,7 +34,7 @@ final readonly class Responder
             return $this->withHeaders($response->getHeaders(), $response->getStatusCode());
         }
 
-        $body = $response->toArray();
+        $body = $this->formatDateTimes($response->toArray());
 
         $paginationResponse = $response->getPaginationResponse();
         if ($paginationResponse instanceof PaginationResponseInterface) {
@@ -50,6 +50,27 @@ final readonly class Responder
                 // the 422 into a 500.
                 json_encode($body, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)
             ));
+    }
+
+    /**
+     * json_encode() would turn a \DateTimeInterface into {"date", "timezone_type", "timezone"}, or into whatever a
+     * JsonSerializable date such as Carbon picks. RFC 3339 with the value's own offset matches the documented
+     * DateTimeProperty format; strings are left as they are.
+     *
+     * @param array<array-key, mixed> $values
+     *
+     * @return array<array-key, mixed>
+     */
+    private function formatDateTimes(array $values): array
+    {
+        return array_map(
+            fn(mixed $value): mixed => match (true) {
+                $value instanceof \DateTimeInterface => $value->format(\DateTimeInterface::RFC3339),
+                \is_array($value) => $this->formatDateTimes($value),
+                default => $value,
+            },
+            $values
+        );
     }
 
     /**

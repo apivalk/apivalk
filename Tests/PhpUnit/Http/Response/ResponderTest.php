@@ -10,6 +10,7 @@ use apivalk\apivalk\Http\Response\FileApivalkResponse;
 use apivalk\apivalk\Http\Response\Pagination\PagePaginationResponse;
 use apivalk\apivalk\Http\Response\Responder;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ResponderTest extends TestCase
@@ -85,6 +86,71 @@ final class ResponderTest extends TestCase
         $this->assertSame('yes', $response->getHeaderLine('X-Deleted'));
     }
 
+    public function testDateTimeValuesAtTheTopLevelAreSerializedAsRfc3339WithTheirOwnOffset(): void
+    {
+        $body = [
+            'immutable' => new \DateTimeImmutable('2026-11-01T10:00:00Z'),
+            'mutable' => new \DateTime('2026-11-01T11:00:00', new \DateTimeZone('Europe/Berlin')),
+            'subclass' => new ResponderTestDateTime('2026-11-01T05:00:00-05:00'),
+        ];
+
+        $response = $this->responder()->respond($this->typedResponse(200, $body, []));
+
+        $this->assertSame(
+            '{"immutable":"2026-11-01T10:00:00+00:00","mutable":"2026-11-01T11:00:00+01:00",'
+            . '"subclass":"2026-11-01T05:00:00-05:00"}',
+            (string)$response->getBody()
+        );
+    }
+
+    public function testNestedDateTimeValuesAreSerializedAsRfc3339(): void
+    {
+        $body = [
+            'data' => [
+                ['uuid' => 'a', 'paid_at' => new \DateTimeImmutable('2026-11-01T10:00:00Z')],
+                ['uuid' => 'b', 'history' => ['created_at' => new \DateTime('2026-07-01T12:00:00+02:00')]],
+            ],
+        ];
+
+        $response = $this->responder()->respond($this->typedResponse(200, $body, []));
+
+        $this->assertSame(
+            '{"data":[{"uuid":"a","paid_at":"2026-11-01T10:00:00+00:00"},'
+            . '{"uuid":"b","history":{"created_at":"2026-07-01T12:00:00+02:00"}}]}',
+            (string)$response->getBody()
+        );
+    }
+
+    public function testADateThatIsAlreadyAStringIsLeftUnchanged(): void
+    {
+        $body = ['due_date' => '2026-11-01', 'paid_at' => '2026-11-01T10:00:00.123456Z'];
+
+        $response = $this->responder()->respond($this->typedResponse(200, $body, []));
+
+        $this->assertSame('{"due_date":"2026-11-01","paid_at":"2026-11-01T10:00:00.123456Z"}', (string)$response->getBody());
+    }
+
+    /**
+     * @return \Iterator<string, array{string, string}>
+     */
+    public static function dstInstants(): \Iterator
+    {
+        yield 'summer time' => ['2026-07-01T10:00:00Z', '2026-07-01T12:00:00+02:00'];
+        yield 'winter time' => ['2026-01-15T10:00:00Z', '2026-01-15T11:00:00+01:00'];
+        yield 'repeated hour, first pass' => ['2026-10-25T00:30:00Z', '2026-10-25T02:30:00+02:00'];
+        yield 'repeated hour, second pass' => ['2026-10-25T01:30:00Z', '2026-10-25T02:30:00+01:00'];
+    }
+
+    #[DataProvider('dstInstants')]
+    public function testADateTimeIsSerializedWithTheOffsetValidAtThatInstant(string $utc, string $expected): void
+    {
+        $value = new \DateTimeImmutable($utc)->setTimezone(new \DateTimeZone('Europe/Berlin'));
+
+        $response = $this->responder()->respond($this->typedResponse(200, ['at' => $value], []));
+
+        $this->assertSame(\sprintf('{"at":"%s"}', $expected), (string)$response->getBody());
+    }
+
     private function responder(): Responder
     {
         $factory = new Psr17Factory();
@@ -127,4 +193,8 @@ final class ResponderTest extends TestCase
 
         return $response;
     }
+}
+
+final class ResponderTestDateTime extends \DateTimeImmutable
+{
 }

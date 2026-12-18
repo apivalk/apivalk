@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Integration\RealWorld\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Integration\RealWorld\Bootstrap\ApiFactory;
+use Tests\Integration\RealWorld\Bootstrap\InMemoryCache;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 
 final class InvoiceIntegrationTest extends TestCase
@@ -254,6 +256,26 @@ final class InvoiceIntegrationTest extends TestCase
         $body = array_merge(self::VALID_INVOICE_BODY, ['paid_at' => '2024-03-15T10:00:00Z']);
         $response = $this->makeRequest('POST', $this->listUrl(), [], $body, 'admin-token');
         $this->assertSame(201, $response->getStatusCode());
+    }
+
+    public function testCreateInvoicePaidAtIsSerializedAsRfc3339(): void
+    {
+        $body = array_merge(self::VALID_INVOICE_BODY, ['paid_at' => '2024-03-15T10:00:00Z']);
+        $response = $this->makeRequest('POST', $this->listUrl(), [], $body, 'admin-token');
+
+        $this->assertSame(201, $response->getStatusCode());
+        $this->assertSame('2024-03-15T10:00:00+00:00', $this->json($response)['data']['paid_at']);
+    }
+
+    public function testCreateInvoicePaidAtIsConvertedToTheConfiguredTimezone(): void
+    {
+        $this->apivalk = ApiFactory::create(new InMemoryCache(), dateTimeTimezone: new \DateTimeZone('Europe/Berlin'));
+        $body = array_merge(self::VALID_INVOICE_BODY, ['paid_at' => '2024-03-15T10:00:00Z']);
+
+        $response = $this->makeRequest('POST', $this->listUrl(), [], $body, 'admin-token');
+
+        $this->assertSame(201, $response->getStatusCode());
+        $this->assertSame('2024-03-15T11:00:00+01:00', $this->json($response)['data']['paid_at']);
     }
 
     public function testCreateInvoice_emptyBody_returns422(): void

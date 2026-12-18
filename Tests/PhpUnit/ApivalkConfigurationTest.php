@@ -51,6 +51,17 @@ final class ApivalkConfigurationTest extends TestCase
         $this->assertInstanceOf(NullLogger::class, $config->getLogger());
         $this->assertInstanceOf(Psr17Factory::class, $config->getResponseFactory());
         $this->assertInstanceOf(Psr17Factory::class, $config->getStreamFactory());
+        $this->assertNull($config->getDateTimeTimezone());
+    }
+
+    public function testDateTimeTimezoneIsConfigurable(): void
+    {
+        $timezone = new \DateTimeZone('Europe/Berlin');
+        $config = new ApivalkConfiguration($this->createStub(AbstractRouter::class));
+
+        $config->setDateTimeTimezone($timezone);
+
+        $this->assertSame($timezone, $config->getDateTimeTimezone());
     }
 
     public function testPsr17FactoriesAreReplaceable(): void

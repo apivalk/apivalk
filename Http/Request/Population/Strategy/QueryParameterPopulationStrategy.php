@@ -17,7 +17,8 @@ class QueryParameterPopulationStrategy implements PopulationStrategyInterface
             ParameterBagFactory::createQueryBag(
                 $context->getRoute(),
                 $context->getDocumentation()->getQueryProperties(),
-                $context->getServerRequest()->getQueryParams()
+                $context->getServerRequest()->getQueryParams(),
+                $context->getDateTimeTimezone(),
             )
         );
     }
