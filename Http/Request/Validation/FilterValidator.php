@@ -18,7 +18,7 @@ use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
 final readonly class FilterValidator
 {
     /**
-     * Ordered operator pairs where the left bound must not exceed the right one.
+     * Lower and upper bound operator pairs.
      *
      * @var list<array{OperatorEnum, OperatorEnum}>
      */
@@ -136,7 +136,13 @@ final readonly class FilterValidator
                 continue;
             }
 
-            if ($conditions[$lower->value] > $conditions[$upper->value]) {
+            // Equal bounds select exactly one value when both are inclusive, and nothing when either is exclusive.
+            $isInclusive = $lower === OperatorEnum::Gte && $upper === OperatorEnum::Lte;
+            $isEmpty = $isInclusive
+                ? $conditions[$lower->value] > $conditions[$upper->value]
+                : $conditions[$lower->value] >= $conditions[$upper->value];
+
+            if ($isEmpty) {
                 $violations[] = $this->logicViolation($filter, $lower, $upper);
             }
         }
