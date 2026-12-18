@@ -7,7 +7,7 @@ description: "Apivalk provides built-in support for different pagination types: 
 
 ## Route Configuration
 
-To enable pagination for a specific route, you use the `pagination()` method on the `Route` object. This automatically handles the documentation and request parameter resolution (like `page`, `limit`, `offset`, or `cursor`).
+To enable pagination for a specific route, you use the `pagination()` method on the `Route` object. This automatically handles the documentation and request parameter resolution (like `page`, `page_size`, `limit`, `offset`, or `cursor`).
 
 ```php
 use apivalk\apivalk\Router\Route\Pagination\Pagination;
@@ -22,11 +22,11 @@ public static function getRoute(): Route
 
 ### Supported Types
 
-- `Pagination::page()`: Standard page-based pagination (uses `page` and `limit`).
+- `Pagination::page()`: Standard page-based pagination (uses `page` and `page_size`).
 - `Pagination::offset()`: Offset-based pagination (uses `offset` and `limit`).
 - `Pagination::cursor()`: Cursor-based pagination (uses `cursor` and `limit`).
 
-`setMaxLimit()` defaults to `100`. Without a `limit` parameter the paginator uses `50`, or the max limit if that is lower. `RequestValidationMiddleware` answers `422` for a `limit` outside `1` to the max limit, a `page` below `1` or a negative `offset`. Without it, these values are clamped into range. `page` defaults to `1` and `offset` to `0`, and a missing or empty `cursor` is `null`.
+`setMaxLimit()` defaults to `100`. Without a `page_size` (page) or `limit` (offset, cursor) parameter the paginator uses `50`, or the max limit if that is lower. `RequestValidationMiddleware` answers `422` for a `page_size` or `limit` outside `1` to the max limit, a `page` below `1` or a negative `offset`. Without it, these values are clamped into range. `page` defaults to `1` and `offset` to `0`, and a missing or empty `cursor` is `null`.
 
 ---
 
@@ -46,8 +46,8 @@ public function __invoke(ApivalkRequestInterface $request): AbstractApivalkRespo
     
     // Example for PagePaginator
     $pets = $this->petRepository->findAll(
-        ($paginator->getPage() - 1) * $paginator->getLimit(),
-        $paginator->getLimit()
+        ($paginator->getPage() - 1) * $paginator->getPageSize(),
+        $paginator->getPageSize()
     );
     
     // ...
@@ -63,14 +63,14 @@ use apivalk\apivalk\Http\Response\Pagination\PagePaginationResponse;
 
 // Inside Controller:
 $totalEntries = $this->petRepository->count();
-$totalPages = (int)ceil($totalEntries / $paginator->getLimit());
+$totalPages = (int)ceil($totalEntries / $paginator->getPageSize());
 $hasMore = $paginator->getPage() < $totalPages;
 
 $response = new GetPetsResponse($pets);
 $response->setPaginationResponse(
     new PagePaginationResponse(
         $paginator->getPage(),
-        $paginator->getLimit(),
+        $paginator->getPageSize(),
         $hasMore,
         $totalPages
     )

@@ -118,9 +118,9 @@ final class AddressIntegrationTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
     }
 
-    public function testListAddresses_pagePage1Limit10_returns200(): void
+    public function testListAddresses_pagePage1PageSize10_returns200(): void
     {
-        $response = $this->makeRequest('GET', $this->listUrl(), ['page' => 1, 'limit' => 10], [], 'admin-token');
+        $response = $this->makeRequest('GET', $this->listUrl(), ['page' => 1, 'page_size' => 10], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
     }
 

@@ -46,11 +46,40 @@ final class PaginatorFactoryTest extends TestCase
 
     public function testPage(): void
     {
-        $request = $this->createRequestWithQuery(['limit' => 10, 'page' => 3]);
+        $request = $this->createRequestWithQuery(['page_size' => 10, 'page' => 3]);
         $paginator = PaginatorFactory::page($request);
 
-        $this->assertSame(10, $paginator->getLimit());
+        $this->assertSame(10, $paginator->getPageSize());
         $this->assertSame(3, $paginator->getPage());
+    }
+
+    public function testPageReadsTheDeprecatedLimitAliasWithoutPageSize(): void
+    {
+        $paginator = PaginatorFactory::page($this->createRequestWithQuery(['limit' => 10]));
+
+        $this->assertSame(10, $paginator->getPageSize());
+    }
+
+    public function testPagePrefersPageSizeOverTheLimitAlias(): void
+    {
+        $paginator = PaginatorFactory::page($this->createRequestWithQuery(['page_size' => 10, 'limit' => 30]));
+
+        $this->assertSame(10, $paginator->getPageSize());
+    }
+
+    public function testPageSizeIsCappedAtTheMaxLimit(): void
+    {
+        $paginator = PaginatorFactory::page($this->createRequestWithQuery(['page_size' => 200]), 100);
+
+        $this->assertSame(100, $paginator->getPageSize());
+    }
+
+    public function testOffsetAndCursorIgnorePageSize(): void
+    {
+        $request = $this->createRequestWithQuery(['page_size' => 10]);
+
+        $this->assertSame(50, PaginatorFactory::offset($request)->getLimit());
+        $this->assertSame(50, PaginatorFactory::cursor($request)->getLimit());
     }
 
     public function testPageDefaults(): void
@@ -58,7 +87,7 @@ final class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery([]);
         $paginator = PaginatorFactory::page($request);
 
-        $this->assertSame(50, $paginator->getLimit());
+        $this->assertSame(50, $paginator->getPageSize());
         $this->assertSame(1, $paginator->getPage());
     }
 
@@ -85,7 +114,7 @@ final class PaginatorFactoryTest extends TestCase
         $request = $this->createRequestWithQuery(['limit' => 200]);
         $paginator = PaginatorFactory::page($request, 100);
 
-        $this->assertSame(100, $paginator->getLimit());
+        $this->assertSame(100, $paginator->getPageSize());
     }
 
     public function testAListInsteadOfANumberFallsBackLikeANonNumericValue(): void

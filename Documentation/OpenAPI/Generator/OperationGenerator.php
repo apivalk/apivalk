@@ -293,21 +293,19 @@ class OperationGenerator
 
         $properties = [];
         $paginationType = $route->getPagination()->getType();
+        $maxLimit = $route->getPagination()->getMaxLimit();
 
-        $limitProperty = new IntegerProperty(
-            'limit',
-            \sprintf(
-                'Maximum number of items per page. Maximum value is %s.',
-                $route->getPagination()->getMaxLimit()
-            ),
-            IntegerFormatEnum::Int64
-        );
-        $limitProperty->setExample('10');
-        $limitProperty->setMinimumValue(1);
-        $limitProperty->setMaximumValue($route->getPagination()->getMaxLimit());
-        $limitProperty->setIsRequired(false);
-
-        $properties[] = $limitProperty;
+        $properties[] = $paginationType === PaginationTypeEnum::Page
+            ? self::createItemCountProperty(
+                'page_size',
+                \sprintf('Number of items per page. Maximum value is %s.', $maxLimit),
+                $maxLimit
+            )
+            : self::createItemCountProperty(
+                'limit',
+                \sprintf('Maximum number of items per page. Maximum value is %s.', $maxLimit),
+                $maxLimit
+            );
 
         switch ($paginationType) {
             case PaginationTypeEnum::Offset:
@@ -355,6 +353,43 @@ class OperationGenerator
         }
 
         return $properties;
+    }
+
+    /**
+     * Query parameters a route still accepts but no longer documents in the OpenAPI spec.
+     * The request documentation needs them, or the query bag drops them unvalidated.
+     *
+     * @deprecated since 4.1, removed in 5.0 together with the `limit` alias of `page_size`.
+     *             See https://github.com/apivalk/apivalk/issues/194
+     *
+     * @return AbstractProperty[]
+     */
+    public static function getPaginationAliasProperties(Route $route): array
+    {
+        $pagination = $route->getPagination();
+
+        if (!$pagination instanceof Pagination || $pagination->getType() !== PaginationTypeEnum::Page) {
+            return [];
+        }
+
+        return [
+            self::createItemCountProperty(
+                'limit',
+                'Deprecated alias for `page_size`, removed in 5.0.',
+                $pagination->getMaxLimit()
+            ),
+        ];
+    }
+
+    private static function createItemCountProperty(string $name, string $description, int $maxLimit): IntegerProperty
+    {
+        $property = new IntegerProperty($name, $description, IntegerFormatEnum::Int64);
+        $property->setExample('10');
+        $property->setMinimumValue(1);
+        $property->setMaximumValue($maxLimit);
+        $property->setIsRequired(false);
+
+        return $property;
     }
 
     public static function getOrderProperty(Route $route): ?StringProperty

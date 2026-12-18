@@ -36,22 +36,27 @@ class PaginatorFactory
 
     public static function page(AbstractApivalkRequest $apivalkRequest, int $maxLimit = 100): PagePaginator
     {
-        $limit = self::resolveLimit($apivalkRequest, $maxLimit);
+        // `limit` is the deprecated alias of `page_size`, removed in 5.0 (#194).
+        $pageSizeParameter = $apivalkRequest->query()->has('page_size') ? 'page_size' : 'limit';
+        $pageSize = self::resolveLimit($apivalkRequest, $maxLimit, $pageSizeParameter);
         $page = 1;
 
         if ($apivalkRequest->query()->has('page')) {
             $page = max(1, self::queryInt($apivalkRequest, 'page'));
         }
 
-        return new PagePaginator($page, $limit);
+        return new PagePaginator($page, $pageSize);
     }
 
-    private static function resolveLimit(AbstractApivalkRequest $apivalkRequest, int $maxLimit): int
-    {
+    private static function resolveLimit(
+        AbstractApivalkRequest $apivalkRequest,
+        int $maxLimit,
+        string $parameter = 'limit'
+    ): int {
         $maxLimit = max(1, $maxLimit);
 
-        if ($apivalkRequest->query()->has('limit')) {
-            return min($maxLimit, max(1, self::queryInt($apivalkRequest, 'limit')));
+        if ($apivalkRequest->query()->has($parameter)) {
+            return min($maxLimit, max(1, self::queryInt($apivalkRequest, $parameter)));
         }
 
         return min(50, $maxLimit);
