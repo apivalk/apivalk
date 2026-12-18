@@ -27,7 +27,7 @@ class Route
      *
      * @var string[]
      */
-    public const RESERVED_QUERY_PARAMETERS = ['order_by', 'offset', 'cursor', 'page', 'limit'];
+    public const RESERVED_QUERY_PARAMETERS = ['order_by', 'offset', 'cursor', 'page', 'page_size', 'limit'];
 
     private bool $queryEnabled = false;
     /** @var AbstractProperty[] */

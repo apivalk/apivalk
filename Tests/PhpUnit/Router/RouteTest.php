@@ -9,6 +9,8 @@ use apivalk\apivalk\Documentation\OpenAPI\Object\TagObject;
 use apivalk\apivalk\Documentation\Property\IntegerProperty;
 use apivalk\apivalk\Documentation\Property\StringProperty;
 use apivalk\apivalk\Router\RateLimit\IpRateLimit;
+use apivalk\apivalk\Router\Route\Filter\OperatorEnum;
+use apivalk\apivalk\Router\Route\Filter\StringFilter;
 use apivalk\apivalk\Router\Route\Route;
 use apivalk\apivalk\Router\Route\RouteJsonSerializer;
 use apivalk\apivalk\Security\RouteAuthorization;
@@ -73,6 +75,14 @@ final class RouteTest extends TestCase
         $this->assertCount(2, $route2->getPathProperties());
         $this->assertArrayHasKey('org', $route2->getPathProperties());
         $this->assertArrayHasKey('user', $route2->getPathProperties());
+    }
+
+    public function testFilterNamedPageSizeIsRejectedAsReserved(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('Filter field "page_size" collides with the reserved query parameter');
+
+        Route::get('/users')->filtering([new StringFilter(new StringProperty('page_size'), OperatorEnum::Eq)]);
     }
 
     public function testExcludeFromDocumentation(): void

@@ -55,22 +55,22 @@ final class ValidationIntegrationTest extends TestCase
 
     // --- Query parameter validation ---
 
-    public function testQuery_paginationLimitBelowMin_returns422(): void
+    public function testQuery_paginationPageSizeBelowMin_returns422(): void
     {
-        $response = $this->makeRequest('GET', '/v1/api/customers', ['limit' => 0], [], 'admin-token');
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['page_size' => 0], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
     }
 
-    public function testQuery_paginationLimitAtMax_returns200(): void
+    public function testQuery_paginationPageSizeAtMax_returns200(): void
     {
         // max limit for customers is 100; exactly at max is valid
-        $response = $this->makeRequest('GET', '/v1/api/customers', ['limit' => 100], [], 'admin-token');
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['page_size' => 100], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
     }
 
-    public function testQuery_paginationLimitAboveMax_returns422(): void
+    public function testQuery_paginationPageSizeAboveMax_returns422(): void
     {
-        $response = $this->makeRequest('GET', '/v1/api/customers', ['limit' => 101], [], 'admin-token');
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['page_size' => 101], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
     }
 

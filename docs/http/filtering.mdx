@@ -76,7 +76,7 @@ Each filter class supports the subset that makes sense for its type:
 
 Passing an operator a class does not support throws when the route is built, as does declaring the same field twice or declaring a filter with no operator at all. `getRoute()` runs when the route cache is built, and again on every request to the route, so a bad declaration fails at boot or at the latest on the first request to that route, never silently.
 
-Filter field names must not collide with the query parameters the framework reads itself: `order_by`, `offset`, `cursor`, `page` and `limit`. A filter on one of those throws with the reserved list in the message.
+Filter field names must not collide with the query parameters the framework reads itself: `order_by`, `offset`, `cursor`, `page`, `page_size` and `limit`. A filter on one of those throws with the reserved list in the message.
 
 ## Client-Side Usage
 

@@ -22,6 +22,7 @@ use apivalk\apivalk\Http\Request\ApivalkRequestInterface;
 use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
 use apivalk\apivalk\Documentation\ApivalkRequestDocumentation;
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
+use apivalk\apivalk\Router\Route\Pagination\Pagination;
 use apivalk\apivalk\Router\Route\Route;
 use PHPUnit\Framework\TestCase;
 
@@ -130,5 +131,16 @@ final class RequestDocumentationFactoryTest extends TestCase
         $pathProperties = $documentation->getPathProperties();
         $this->assertArrayHasKey('slug', $pathProperties);
         $this->assertArrayNotHasKey('id', $pathProperties);
+    }
+
+    public function testBuildRuntimeDocumentationAcceptsTheLimitAliasOnPageRoutes(): void
+    {
+        $route = Route::get('/items/{slug}')->pagination(Pagination::page());
+
+        $documentation = RequestDocumentationFactory::buildRuntimeDocumentation($route, FactoryTestController::class);
+
+        $queryProperties = $documentation->getQueryProperties();
+        $this->assertArrayHasKey('page_size', $queryProperties);
+        $this->assertArrayHasKey('limit', $queryProperties);
     }
 }

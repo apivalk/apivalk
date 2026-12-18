@@ -366,7 +366,8 @@ final class PathItemGeneratorTest extends TestCase
             }
         }
 
-        $this->assertContains('limit', $names);
+        $this->assertContains('page_size', $names);
         $this->assertContains('page', $names);
+        $this->assertNotContains('limit', $names);
     }
 }

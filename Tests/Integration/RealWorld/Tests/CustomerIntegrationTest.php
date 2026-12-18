@@ -124,15 +124,36 @@ final class CustomerIntegrationTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
     }
 
-    public function testListCustomers_pagePage2Limit5_returns200(): void
+    public function testListCustomers_pagePage2PageSize5_returns200WithPageSize(): void
+    {
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['page' => 2, 'page_size' => 5], [], 'admin-token');
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(5, $this->json($response)['pagination']['page_size']);
+    }
+
+    public function testListCustomers_pageSizeExceedsMax_returns422(): void
+    {
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['page_size' => 999], [], 'admin-token');
+        $this->assertSame(422, $response->getStatusCode());
+    }
+
+    public function testListCustomers_deprecatedLimitAlias_returns200WithPageSize(): void
     {
         $response = $this->makeRequest('GET', '/v1/api/customers', ['page' => 2, 'limit' => 5], [], 'admin-token');
         $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(5, $this->json($response)['pagination']['page_size']);
     }
 
-    public function testListCustomers_limitExceedsMax_returns422(): void
+    public function testListCustomers_pageSizeAndLimit_pageSizeWins(): void
     {
-        // The limit query property has setMaximumValue(100), so values above max are rejected
+        $response = $this->makeRequest('GET', '/v1/api/customers', ['page_size' => 5, 'limit' => 30], [], 'admin-token');
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(5, $this->json($response)['pagination']['page_size']);
+    }
+
+    public function testListCustomers_deprecatedLimitAliasExceedsMax_returns422(): void
+    {
+        // The alias keeps the page_size range until it is removed in v5
         $response = $this->makeRequest('GET', '/v1/api/customers', ['limit' => 999], [], 'admin-token');
         $this->assertSame(422, $response->getStatusCode());
     }

@@ -52,7 +52,7 @@ class ListCustomersController extends AbstractApivalkController
         $customers = $this->applySorts($customers, $request);
 
         $response = new CustomerListResponse($customers);
-        $response->setPaginationResponse(new PagePaginationResponse(count($customers), 25, false, 1));
+        $response->setPaginationResponse(new PagePaginationResponse(count($customers), $request->paginator()->getPageSize(), false, 1));
 
         return $response;
     }

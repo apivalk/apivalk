@@ -87,6 +87,10 @@ final class RequestDocumentationFactory
             $documentation->addQueryProperty($property);
         }
 
+        foreach (OperationGenerator::getPaginationAliasProperties($route) as $property) {
+            $documentation->addQueryProperty($property);
+        }
+
         $orderProperty = OperationGenerator::getOrderProperty($route);
         if ($orderProperty instanceof StringProperty) {
             // The pattern documents the syntax in OpenAPI. At runtime RequestValidator checks every

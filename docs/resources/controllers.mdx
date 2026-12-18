@@ -317,13 +317,13 @@ final class ListAnimalController extends AbstractListResourceController
             $resources[] = AnimalResource::byArray($row);
         }
 
-        $totalPages = (int)\ceil($total / $paginator->getLimit());
+        $totalPages = (int)\ceil($total / $paginator->getPageSize());
 
         return new ResourceListResponse(
             $resources,
             new PagePaginationResponse(
                 $paginator->getPage(),
-                $paginator->getLimit(),
+                $paginator->getPageSize(),
                 $paginator->getPage() < $totalPages,
                 $totalPages
             )
