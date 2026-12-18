@@ -111,7 +111,7 @@ Both notations produce the same `FilterBag`. Sending both for one field is a cli
 
 - the client sends an operator the field does not declare
 - a value fails the property's own validation (wrong type, outside `minimum`, not in the enum, …)
-- two conditions can never match at once, for example `amount[gte]=100&amount[lte]=10`, `eq` equal to `neq`, or `eq` outside a declared range
+- two conditions can never match at once, for example `amount[gte]=100&amount[lte]=10`, equal bounds with an exclusive side such as `amount[gt]=5&amount[lt]=5` (`gte`/`lte` with equal bounds matches that one value), `eq` equal to `neq`, or `eq` outside a declared range
 - an `IN` list is empty
 - a `NULL` value is not a boolean
 
