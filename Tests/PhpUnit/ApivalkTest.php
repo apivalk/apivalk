@@ -77,7 +77,7 @@ final class ApivalkTest extends TestCase
         $this->assertSame(404, $response->getStatusCode());
         $this->assertSame('application/json', $response->getHeaderLine('Content-Type'));
         $this->assertSame('en', $response->getHeaderLine('Content-Language'));
-        $this->assertSame('{"error":"Not found"}', (string)$response->getBody());
+        $this->assertSame('{"error":{"key":"not_found","message":"Not found"}}', (string)$response->getBody());
     }
 
     public function testHandleNamesTheLanguageResolvedFromAcceptLanguage(): void
@@ -127,7 +127,7 @@ final class ApivalkTest extends TestCase
             ->handle(new ServerRequest('GET', '/'));
 
         $this->assertSame(400, $response->getStatusCode());
-        $this->assertSame('{"error":"invalid state"}', (string)$response->getBody());
+        $this->assertSame('{"error":{"key":"bad_request","message":"invalid state"}}', (string)$response->getBody());
     }
 
     public function testTheGlobalMiddlewareStackRunsBeforeRouting(): void
@@ -259,7 +259,7 @@ final class ApivalkTest extends TestCase
         $response = new Apivalk(new ApivalkConfiguration($router, $exceptionHandler))
             ->handle(new ServerRequest('GET', '/', ['X-Request-Id' => 'abc']));
 
-        $this->assertSame('{"error":"abc"}', (string)$response->getBody());
+        $this->assertSame('{"error":{"key":"bad_request","message":"abc"}}', (string)$response->getBody());
     }
 
     /** @return \Iterator<string, array{\Closure}> */
@@ -330,7 +330,7 @@ final class ApivalkTest extends TestCase
 
         $response = new Apivalk($config)->handle(new ServerRequest('GET', '/echo'));
 
-        $this->assertSame('{"error":"abc acme"}', (string)$response->getBody());
+        $this->assertSame('{"error":{"key":"bad_request","message":"abc acme"}}', (string)$response->getBody());
     }
 
     public function testEveryRequestGetsATraceIdThatControllerAndMiddlewareSee(): void
@@ -351,7 +351,7 @@ final class ApivalkTest extends TestCase
 
         $traceId = $response->getHeaderLine('X-Seen-By-Middleware');
         $this->assertMatchesRegularExpression(self::UUID_V7, $traceId);
-        $this->assertSame(\sprintf('{"error":"%s"}', $traceId), (string)$response->getBody());
+        $this->assertSame(\sprintf('{"error":{"key":"bad_request","message":"%s"}}', $traceId), (string)$response->getBody());
         $this->assertFalse($response->hasHeader('X-Apivalk-Trace-Id'), 'the response header is opt-in');
     }
 
@@ -407,7 +407,7 @@ final class ApivalkTest extends TestCase
         $response = new Apivalk(new ApivalkConfiguration($router, $exceptionHandler, null, $logger))
             ->handle(new ServerRequest('GET', '/'));
 
-        $this->assertSame(\sprintf('{"error":"%s"}', $loggedTraceId), (string)$response->getBody());
+        $this->assertSame(\sprintf('{"error":{"key":"bad_request","message":"%s"}}', $loggedTraceId), (string)$response->getBody());
     }
 
     public function testResponsesAreBuiltWithTheConfiguredPsr17Factories(): void
@@ -426,7 +426,7 @@ final class ApivalkTest extends TestCase
 
         $response = new Apivalk($config)->handle(new ServerRequest('GET', '/missing'));
 
-        $this->assertSame('{"error":"Not found"}', (string)$response->getBody());
+        $this->assertSame('{"error":{"key":"not_found","message":"Not found"}}', (string)$response->getBody());
     }
 
     public function testControllersComeFromTheConfiguredContainer(): void
@@ -440,7 +440,7 @@ final class ApivalkTest extends TestCase
 
         $response = new Apivalk(new ApivalkConfiguration($router, null, $container))->handle(new ServerRequest('GET', '/hello'));
 
-        $this->assertSame('{"error":"built by the container"}', (string)$response->getBody());
+        $this->assertSame('{"error":{"key":"bad_request","message":"built by the container"}}', (string)$response->getBody());
     }
 
     public function testAConfiguredControllerFactoryWinsOverTheContainer(): void
@@ -459,7 +459,7 @@ final class ApivalkTest extends TestCase
 
         $response = new Apivalk($config)->handle(new ServerRequest('GET', '/hello'));
 
-        $this->assertSame('{"error":"built by the configured factory"}', (string)$response->getBody());
+        $this->assertSame('{"error":{"key":"bad_request","message":"built by the configured factory"}}', (string)$response->getBody());
     }
 
     #[RunInSeparateProcess]
@@ -476,7 +476,7 @@ final class ApivalkTest extends TestCase
         ob_start();
         new Apivalk(new ApivalkConfiguration($router))->run();
 
-        $this->assertSame('{"error":"No route for \/missing"}', ob_get_clean());
+        $this->assertSame('{"error":{"key":"not_found","message":"No route for \/missing"}}', ob_get_clean());
     }
 
     #[RunInSeparateProcess]
@@ -499,7 +499,7 @@ final class ApivalkTest extends TestCase
         ob_start();
         new Apivalk(new ApivalkConfiguration($router, null, null, $logger))->run();
 
-        $this->assertSame('{"error":"Bad request"}', ob_get_clean());
+        $this->assertSame('{"error":{"key":"bad_request","message":"Bad request"}}', ob_get_clean());
         $this->assertSame(400, http_response_code());
     }
 }

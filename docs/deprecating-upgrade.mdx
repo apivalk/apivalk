@@ -4,7 +4,42 @@ title: "Deprecation & Upgrade"
 
 ## Upgrade Guides
 
-This section contains upgrade guides between major versions.
+This section contains upgrade guides between major versions, and for minor versions that change what clients receive.
+
+### v4.1 to v4.2
+
+**Check your clients before you update.** Apivalk's built-in error responses send `error` as an object with `key` and `message`, no longer as a plain string. It is the format the [best practices](/open-api-best-practices/05-responses-errors-status-codes) recommend. A client that reads `error` as a string gets an object now. No class or method signature changed, so your PHP code only needs a change where point 3 or 4 below applies.
+
+```json
+// 4.1
+{"error": "Not found"}
+
+// 4.2
+{"error": {"key": "not_found", "message": "Not found"}}
+```
+
+| Status | Response | `error.key` |
+| :----- | :------- | :---------- |
+| 400 | `BadRequestApivalkResponse` | `bad_request` |
+| 401 | `UnauthorizedApivalkResponse` | `unauthorized` |
+| 403 | `ForbiddenApivalkResponse` | `forbidden` |
+| 404 | `NotFoundApivalkResponse` | `not_found` |
+| 405 | `MethodNotAllowedApivalkResponse` | `method_not_allowed` |
+| 429 | `TooManyRequestsApivalkResponse` | `too_many_requests` |
+| 500 | `InternalServerErrorApivalkResponse` | `internal_server_error` |
+
+What to do:
+
+1. **Clients:** read `error.message` where you read `error`, and compare `error.key` instead of the message text. A client that has to work with both versions checks whether `error` is a string.
+2. **Generated SDKs:** the OpenAPI document describes `error` as an object too. Generate the document and your SDKs again.
+3. **Subclasses:** if a class of yours extends one of the seven and overrides only `toArray()` or only `getDocumentation()`, change it to the new format as well. Otherwise the response and the OpenAPI document differ. Code that reads `toArray()['error']`, `parent::toArray()['error']` included, gets an array now, the text is in `toArray()['error']['message']`.
+4. **Middleware and tests** that read or compare the body of these errors need the new format.
+
+What stays the same: status codes, headers, the default messages, `setErrorMessage()`, the top-level `context` of the 500, and the 422 with its `errors` list and its keys.
+
+### v4.0 to v4.1
+
+**Date-times in responses are RFC 3339.** Every `\DateTimeInterface` in a response body is sent as an RFC 3339 string with its own offset, for example `2026-11-01T10:00:00+00:00`. That changes the output of native `DateTime` objects, which were sent as an object with `date`, `timezone_type` and `timezone`, and of Carbon's JSON format. See [Rendering](/http/response#rendering).
 
 ### v3 to v4
 
@@ -248,9 +283,9 @@ It cannot rewrite the following, do these by hand:
 - request bags: `$request->body()->name`, `query()`, `path()`, `header()`, `file()`, `sorting()`, `filtering()`
 - response classes and the `AbstractApivalkResponse::HTTP_*` status constants, which stay `int`
 - `AuthenticatorInterface` and the constructors of the built-in middleware
-- the error bodies: `{"error": "..."}` and the 422 `{"errors": [{"parameter", "message", "key"}]}`
+- the 422 body `{"errors": [{"parameter", "message", "key"}]}`. The other error bodies stay `{"error": "..."}` in 4.0 and 4.1 only. **From 4.2 on `error` is an object**, and `^4.0` installs the latest 4.x, so follow "v4.1 to v4.2" above as well
 - the validation error `key` clients receive, apart from unknown sort fields, and `ValidatorResult::getErrorKey()`, which still returns it as a string
-- the wire format: OpenAPI output, error keys, headers and the route cache format, apart from the behaviour changes listed above
+- the wire format: OpenAPI output, error keys, headers and the route cache format, apart from the behaviour changes listed above and the changes in later 4.x versions
 
 #### Checklist
 
@@ -262,7 +297,7 @@ It cannot rewrite the following, do these by hand:
 6. Fix what the Rector config leaves: `Operator::*` and `ValidatorResult::*` constants, `GetMethod::class` and mocks of the method classes, string return types and comparisons of migrated constants, and string-typed operator or mode parameters.
 7. Regenerate request docblocks and shapes with the docblock generator, then move your `@param` imports to the resource requests in the new `Request/` folders and delete the old ones.
 8. Behind a load balancer, configure `setTrustedProxies()`.
-9. Run your tests and your static analysis; check clients that relied on a missing `has_more` or matched the old unknown sort field key.
+9. Run your tests and your static analysis; check clients that relied on a missing `has_more` or matched the old unknown sort field key. `^4.0` installs the latest 4.x, so also check them against "v4.1 to v4.2" (`error` is an object) and "v4.0 to v4.1" (date-times).
 10. In a FrankenPHP worker, the loop body becomes `$apivalk->run()`; the `try`/`catch` for application failures can go, see the [worker guide](/how-to/frankenphp-worker).
 
 ### v2 to v3

@@ -22,6 +22,14 @@ final class ErrorObjectTest extends TestCase
         $this->assertSame('Name is required.', $obj->getMessage());
     }
 
+    public function testCreateReturnsAPopulatedError(): void
+    {
+        $errorObject = ErrorObject::create('pet_not_found', 'This pet does not exist.');
+
+        $this->assertSame('pet_not_found', $errorObject->getErrorKey());
+        $this->assertSame('This pet does not exist.', $errorObject->getMessage());
+    }
+
     public function testToArray(): void
     {
         $obj = new ErrorObject();

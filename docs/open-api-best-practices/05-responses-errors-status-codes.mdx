@@ -57,7 +57,7 @@ Empty response must be an empty array:
 ```json
 {
   "error": {
-    "key": "USER_NOT_FOUND",
+    "key": "user_not_found",
     "message": "The specified user does not exist."
   }
 }
@@ -65,10 +65,11 @@ Empty response must be an empty array:
 
 Rules:
 
-- error.key is mandatory and machine-readable
+- error.key is mandatory, machine-readable and lowercase snake_case, like `user_not_found`
+- error.key is stable. Clients branch on it, never on the message
 - error.message is human-readable and should be localized
 
-Apivalk's own error responses (`UnauthorizedApivalkResponse`, `NotFoundApivalkResponse`, `TooManyRequestsApivalkResponse`, ...) send `error` as a plain string, for example `{"error": "Too many requests"}`, not this object. Its 422 response follows the validation format below.
+Apivalk's own error responses send this object too, for example `{"error": {"key": "not_found", "message": "Not found"}}`. See the [built-in keys](/http/response#built-in-error-responses). Before 4.2.0 they sent `error` as a plain string, see the [upgrade guide](/deprecating-upgrade). The 422 response follows the validation format below.
 
 ### Base deleted response (204)
 
@@ -81,8 +82,8 @@ HTTP 204 responses have no body.
   "errors": [
     {
       "parameter": "user_name",
-      "message": "User name is not long enough.",
-      "key": "USER_NAME_NOT_LONG_ENOUGH"
+      "message": "This value is shorter than the minimum length.",
+      "key": "value_is_shorter_than_min_length"
     }
   ]
 }
@@ -92,7 +93,7 @@ Rules:
 
 - parameter should use snake_case and match the request field name where possible
 - message should be localized
-- key should be stable and machine-readable
+- key should be stable, machine-readable and lowercase snake_case. It names the rule that failed, `parameter` already names the field
 
 ### Base OPTIONS response
 
@@ -165,8 +166,8 @@ X-RateLimit-Reset: 1705228800
 ```json
 {
   "error": {
-    "key": "RATE_LIMIT_EXCEEDED",
-    "message": "Too many requests. Please retry after the rate limit window resets."
+    "key": "too_many_requests",
+    "message": "Too many requests"
   }
 }
 ```

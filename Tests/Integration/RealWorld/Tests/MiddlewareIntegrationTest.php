@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\RealWorld\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Integration\RealWorld\Bootstrap\RequestTrait;
 
@@ -186,5 +187,31 @@ final class MiddlewareIntegrationTest extends TestCase
             $response = $this->makeRequest('GET', '/v1/api/customers/42', [], [], 'admin-token');
             $this->assertSame(200, $response->getStatusCode());
         }
+    }
+
+    #[DataProvider('rejectedRequests')]
+    public function testRejectedRequestsCarryAnErrorObject(
+        string $method,
+        string $path,
+        ?string $token,
+        int $statusCode,
+        string $key,
+        string $message
+    ): void {
+        $response = $this->makeRequest($method, $path, [], [], $token);
+
+        $this->assertSame($statusCode, $response->getStatusCode());
+        $this->assertSame(['error' => ['key' => $key, 'message' => $message]], $this->json($response));
+    }
+
+    /** @return \Iterator<string, array{string, string, string|null, int, string, string}> */
+    public static function rejectedRequests(): \Iterator
+    {
+        yield 'no token' => ['GET', '/v1/api/customers', null, 401, 'unauthorized', 'Unauthorized'];
+        yield 'missing scope' => ['GET', '/v1/api/customers', 'no-scope-token', 403, 'forbidden', 'Forbidden'];
+        yield 'unknown path' => ['GET', '/v1/api/unknown', 'admin-token', 404, 'not_found', 'Not found'];
+        yield 'unsupported method' => [
+            'PUT', '/v1/api/customers', 'admin-token', 405, 'method_not_allowed', 'Method not allowed',
+        ];
     }
 }

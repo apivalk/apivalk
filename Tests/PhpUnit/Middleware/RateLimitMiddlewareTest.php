@@ -71,7 +71,10 @@ final class RateLimitMiddlewareTest extends TestCase
         $response = $this->runMiddleware($this->middleware, $typedRequest, $this->routeLimitedTo(1));
 
         $this->assertSame(429, $response->getStatusCode());
-        $this->assertSame(['error' => 'Too many requests'], $this->jsonOf($response));
+        $this->assertSame(
+            ['error' => ['key' => 'too_many_requests', 'message' => 'Too many requests']],
+            $this->jsonOf($response)
+        );
     }
 
     private function routeLimitedTo(int $maxAttempts): Route

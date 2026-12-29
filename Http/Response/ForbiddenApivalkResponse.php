@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Http\Response;
 
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
-use apivalk\apivalk\Documentation\Property\StringProperty;
+use apivalk\apivalk\Documentation\Response\ErrorObject;
 
 class ForbiddenApivalkResponse extends AbstractApivalkResponse
 {
@@ -15,7 +15,7 @@ class ForbiddenApivalkResponse extends AbstractApivalkResponse
         $responseDocumentation = new ApivalkResponseDocumentation();
 
         $responseDocumentation->setDescription('Forbidden');
-        $responseDocumentation->addProperty(new StringProperty('error', 'Error message'));
+        $responseDocumentation->addProperty(new ErrorObject());
 
         return $responseDocumentation;
     }
@@ -26,12 +26,11 @@ class ForbiddenApivalkResponse extends AbstractApivalkResponse
         return self::HTTP_403_FORBIDDEN;
     }
 
-    /** @return array<string, string> */
     #[\Override]
     public function toArray(): array
     {
         return [
-            'error' => 'Forbidden'
+            'error' => ErrorObject::create('forbidden', 'Forbidden')->toArray(),
         ];
     }
 }

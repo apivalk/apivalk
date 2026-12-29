@@ -18,6 +18,14 @@ class ErrorObject extends AbstractObjectProperty
         parent::__construct('error', 'Error');
     }
 
+    public static function create(string $errorKey, string $message): self
+    {
+        $errorObject = new self();
+        $errorObject->populate($errorKey, $message);
+
+        return $errorObject;
+    }
+
     public function populate(string $errorKey, string $message): void
     {
         $this->errorKey = $errorKey;

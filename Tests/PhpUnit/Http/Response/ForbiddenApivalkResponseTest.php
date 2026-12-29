@@ -25,6 +25,23 @@ final class ForbiddenApivalkResponseTest extends TestCase
     public function testToArray(): void
     {
         $response = new ForbiddenApivalkResponse();
-        $this->assertEquals(['error' => 'Forbidden'], $response->toArray());
+        $this->assertSame(
+            ['error' => ['key' => 'forbidden', 'message' => 'Forbidden']],
+            $response->toArray()
+        );
+    }
+
+    public function testDocumentsTheErrorAsAnObjectWithKeyAndMessage(): void
+    {
+        $properties = ForbiddenApivalkResponse::getDocumentation()->getProperties();
+
+        $this->assertCount(1, $properties);
+        $this->assertSame('error', $properties[0]->getPropertyName());
+        $this->assertTrue($properties[0]->isRequired());
+
+        $schema = $properties[0]->getDocumentationArray();
+        $this->assertSame('object', $schema['type']);
+        $this->assertSame(['key', 'message'], array_keys($schema['properties']));
+        $this->assertSame(['key', 'message'], $schema['required']);
     }
 }
