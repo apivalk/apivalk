@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [4.2.0](https://github.com/apivalk/apivalk/compare/v4.1.0...v4.2.0) (2026-12-29)
+
+
+### Features
+
+* **http:** [#202](https://github.com/apivalk/apivalk/issues/202) send built-in errors as object ([#203](https://github.com/apivalk/apivalk/issues/203)) ([0b60e97](https://github.com/apivalk/apivalk/commit/0b60e978f64a2d89db681850d8818e8fae1fbba5))
+
 ## [4.1.0](https://github.com/apivalk/apivalk/compare/v4.0.0...v4.1.0) (2026-12-18)
 
 ### Features
