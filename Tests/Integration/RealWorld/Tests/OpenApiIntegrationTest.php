@@ -457,6 +457,32 @@ final class OpenApiIntegrationTest extends TestCase
         }
     }
 
+    public function testBuiltInErrorsAreDocumentedAsAnObjectWithKeyAndMessage(): void
+    {
+        $documentedStatusCodes = [];
+
+        foreach ($this->operations() as [$path, $method, $operation]) {
+            foreach ($operation['responses'] as $status => $response) {
+                if (!\in_array($status, [401, 403, 404, 405, 429], true)) {
+                    continue;
+                }
+
+                $documentedStatusCodes[$status] = true;
+                $schema = $response['content']['application/json']['schema'];
+                $error = $schema['properties']['error'];
+                $context = \sprintf('%s %s response %d', strtoupper($method), $path, $status);
+
+                $this->assertSame(['error'], $schema['required'], $context);
+                $this->assertSame('object', $error['type'], $context);
+                $this->assertSame(['key', 'message'], array_keys($error['properties']), $context);
+                $this->assertSame(['key', 'message'], $error['required'], $context);
+            }
+        }
+
+        ksort($documentedStatusCodes);
+        $this->assertSame([401, 403, 404, 405, 429], array_keys($documentedStatusCodes));
+    }
+
     public function testExcludedRoutesAreNotDocumented(): void
     {
         $json = json_encode(self::$document);

@@ -16,7 +16,12 @@ final class ApivalkExceptionHandlerTest extends TestCase
 
         $this->assertInstanceOf(InternalServerErrorApivalkResponse::class, $response);
         $this->assertSame(
-            ['error' => "We've run into an unknown error, please try again later."],
+            [
+                'error' => [
+                    'key' => 'internal_server_error',
+                    'message' => "We've run into an unknown error, please try again later.",
+                ],
+            ],
             $response->toArray()
         );
     }

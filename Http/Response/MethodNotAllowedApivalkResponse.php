@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Http\Response;
 
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
-use apivalk\apivalk\Documentation\Property\StringProperty;
+use apivalk\apivalk\Documentation\Response\ErrorObject;
 
 class MethodNotAllowedApivalkResponse extends AbstractApivalkResponse
 {
@@ -15,7 +15,7 @@ class MethodNotAllowedApivalkResponse extends AbstractApivalkResponse
         $responseDocumentation = new ApivalkResponseDocumentation();
 
         $responseDocumentation->setDescription('Method not allowed');
-        $responseDocumentation->addProperty(new StringProperty('error', 'Error message'));
+        $responseDocumentation->addProperty(new ErrorObject());
 
         return $responseDocumentation;
     }
@@ -30,7 +30,7 @@ class MethodNotAllowedApivalkResponse extends AbstractApivalkResponse
     public function toArray(): array
     {
         return [
-            'error' => 'Method not allowed'
+            'error' => ErrorObject::create('method_not_allowed', 'Method not allowed')->toArray(),
         ];
     }
 }

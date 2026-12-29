@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Http\Response;
 
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
-use apivalk\apivalk\Documentation\Property\StringProperty;
+use apivalk\apivalk\Documentation\Response\ErrorObject;
 
 class UnauthorizedApivalkResponse extends AbstractApivalkResponse
 {
@@ -15,7 +15,7 @@ class UnauthorizedApivalkResponse extends AbstractApivalkResponse
         $responseDocumentation = new ApivalkResponseDocumentation();
 
         $responseDocumentation->setDescription('Unauthorized');
-        $responseDocumentation->addProperty(new StringProperty('error', 'Error message'));
+        $responseDocumentation->addProperty(new ErrorObject());
 
         return $responseDocumentation;
     }
@@ -30,7 +30,7 @@ class UnauthorizedApivalkResponse extends AbstractApivalkResponse
     public function toArray(): array
     {
         return [
-            'error' => 'Unauthorized'
+            'error' => ErrorObject::create('unauthorized', 'Unauthorized')->toArray(),
         ];
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Http\Response;
 
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
-use apivalk\apivalk\Documentation\Property\StringProperty;
+use apivalk\apivalk\Documentation\Response\ErrorObject;
 
 class InternalServerErrorApivalkResponse extends AbstractApivalkResponse
 {
@@ -19,7 +19,7 @@ class InternalServerErrorApivalkResponse extends AbstractApivalkResponse
         $responseDocumentation = new ApivalkResponseDocumentation();
 
         $responseDocumentation->setDescription('Internal server error');
-        $responseDocumentation->addProperty(new StringProperty('error', 'Error message'));
+        $responseDocumentation->addProperty(new ErrorObject());
 
         return $responseDocumentation;
     }
@@ -47,7 +47,7 @@ class InternalServerErrorApivalkResponse extends AbstractApivalkResponse
     public function toArray(): array
     {
         $response = [
-            'error' => $this->errorMessage,
+            'error' => ErrorObject::create('internal_server_error', $this->errorMessage)->toArray(),
         ];
 
         if ($this->context !== []) {

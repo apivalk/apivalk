@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace apivalk\apivalk\Http\Response;
 
 use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
-use apivalk\apivalk\Documentation\Property\StringProperty;
+use apivalk\apivalk\Documentation\Response\ErrorObject;
 
 class BadRequestApivalkResponse extends AbstractApivalkResponse
 {
@@ -17,7 +17,7 @@ class BadRequestApivalkResponse extends AbstractApivalkResponse
         $responseDocumentation = new ApivalkResponseDocumentation();
 
         $responseDocumentation->setDescription('Bad request');
-        $responseDocumentation->addProperty(new StringProperty('error', 'Error message'));
+        $responseDocumentation->addProperty(new ErrorObject());
 
         return $responseDocumentation;
     }
@@ -39,7 +39,7 @@ class BadRequestApivalkResponse extends AbstractApivalkResponse
     public function toArray(): array
     {
         return [
-            'error' => $this->errorMessage
+            'error' => ErrorObject::create('bad_request', $this->errorMessage)->toArray(),
         ];
     }
 }

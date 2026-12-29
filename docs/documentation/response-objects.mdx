@@ -9,6 +9,47 @@ Reusable response objects are implemented as subclasses of `AbstractObjectProper
 
 ## Built-in Examples
 
+### `ErrorObject`
+
+The `error` object of every [built-in error response](/http/response#built-in-error-responses) except the 422. Use it when your API needs an error key of its own.
+
+**Structure:**
+
+* `key` (string): The machine-readable error key, lowercase snake_case.
+* `message` (string): The human-readable error message.
+
+**Usage in a response class:**
+
+```php
+use apivalk\apivalk\Documentation\ApivalkResponseDocumentation;
+use apivalk\apivalk\Documentation\Response\ErrorObject;
+use apivalk\apivalk\Http\Response\AbstractApivalkResponse;
+
+final class UserNotFoundResponse extends AbstractApivalkResponse
+{
+    public static function getDocumentation(): ApivalkResponseDocumentation
+    {
+        $responseDocumentation = new ApivalkResponseDocumentation();
+        $responseDocumentation->setDescription('User not found');
+        $responseDocumentation->addProperty(new ErrorObject());
+
+        return $responseDocumentation;
+    }
+
+    public static function getStatusCode(): int
+    {
+        return self::HTTP_404_NOT_FOUND;
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'error' => ErrorObject::create('user_not_found', 'The specified user does not exist.')->toArray(),
+        ];
+    }
+}
+```
+
 ### `ValidationErrorObject`
 
 This object is used to represent a single validation error or a generic error message.

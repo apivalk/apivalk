@@ -69,14 +69,30 @@ See [Resource Responses](/resources/responses).
 
 Apivalk provides several pre-defined error responses for common scenarios:
 
-* `BadRequestApivalkResponse` (400)
-* `UnauthorizedApivalkResponse` (401)
-* `ForbiddenApivalkResponse` (403)
-* `NotFoundApivalkResponse` (404)
-* `MethodNotAllowedApivalkResponse` (405)
-* `TooManyRequestsApivalkResponse` (429)
-* `InternalServerErrorApivalkResponse` (500)
-* `BadValidationApivalkResponse` (422) - Used automatically by the `RequestValidationMiddleware`.
+| Response | Status | `error.key` |
+| :------- | :----- | :---------- |
+| `BadRequestApivalkResponse` | 400 | `bad_request` |
+| `UnauthorizedApivalkResponse` | 401 | `unauthorized` |
+| `ForbiddenApivalkResponse` | 403 | `forbidden` |
+| `NotFoundApivalkResponse` | 404 | `not_found` |
+| `MethodNotAllowedApivalkResponse` | 405 | `method_not_allowed` |
+| `TooManyRequestsApivalkResponse` | 429 | `too_many_requests` |
+| `InternalServerErrorApivalkResponse` | 500 | `internal_server_error` |
+
+They all send `error` in this format, and the generated OpenAPI document describes it the same way. Only the 500 can carry more: a top-level `context` when you call `setContext()`, which is not part of the OpenAPI document.
+
+```json
+{
+  "error": {
+    "key": "not_found",
+    "message": "Not found"
+  }
+}
+```
+
+The key is fixed per class. `setErrorMessage()` on the 400, 404 and 500 only changes the message. For a key of your own, such as `user_not_found`, write a response class with an [`ErrorObject`](/documentation/response-objects#errorobject).
+
+`BadValidationApivalkResponse` (422) is used automatically by the `RequestValidationMiddleware` and sends a list of `errors` instead, see [Request Validation](/middleware/request-validation).
 
 ## Headers
 

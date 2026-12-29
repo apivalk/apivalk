@@ -94,10 +94,14 @@ This specialized response object is used for 500 errors. It ensures that even er
 
 * **Status Code**: 500 Internal Server Error.
 * **Default Message**: "We've run into an unknown error, please try again later."
-* **Structure**:
+* **Key**: always `internal_server_error`. `setErrorMessage()` only changes the message.
+* **Structure** (`context` is only sent when you call `setContext()`):
   ```json
   {
-      "error": "Message here",
+      "error": {
+          "key": "internal_server_error",
+          "message": "Message here"
+      },
       "context": { "additional": "info" }
   }
   ```
